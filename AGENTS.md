@@ -1,0 +1,61 @@
+# Working on Locally
+
+Locally is an open source translation management system built with Laravel 13, React 19, Inertia 3, and
+MongoDB. This file is the working agreement for anyone changing the code, human or AI agent. The design lives
+in [`docs/`](docs/README.md); read the relevant page before changing behaviour.
+
+## Current state
+
+The repository is the Laravel React starter kit (authentication, 2FA, passkeys, teams) on SQLite. Everything
+in `docs/` marked **Planned** is not built yet. The first milestone is moving the starter kit to MongoDB with
+all existing tests passing ([decision 0001](docs/decisions/0001-mongodb-only.md)).
+
+## Commands
+
+| Task | Command |
+|---|---|
+| First setup | `composer run setup` |
+| Run app, queue, logs, and Vite together | `composer run dev` |
+| Backend tests only | `php artisan test` |
+| PHP format, static analysis, and tests | `composer test` |
+| Fix PHP formatting | `composer lint` |
+| Frontend lint and format check | `npm run check` |
+| Frontend type check | `npm run types:check` |
+| Everything CI runs | `composer ci:check` |
+
+Run `composer ci:check` before declaring a change done.
+
+## Rules
+
+1. **Business logic lives in Actions** (`app/Actions/<Domain>`). Controllers validate, authorize, call one
+   Action, and return a response. See [backend layers](docs/architecture/backend.md#layers).
+2. **Every Action that changes data records an audit event** in the same transaction, and its test asserts the
+   event. Never write to `audit_events` anywhere else, and never update or delete an audit event. See
+   [audit log](docs/architecture/audit.md).
+3. **Writes to edited documents are version-checked.** Use the document's `version`; return a conflict instead
+   of overwriting. See [concurrency](docs/architecture/data-model.md#concurrency).
+4. **Actions take an explicit actor.** Do not read `auth()` inside an Action.
+5. **Use generated routes in React.** Import from `@/routes` or `@/actions` (Wayfinder); never hard-code URLs.
+   Do not edit generated files in `resources/js/routes` or `resources/js/actions`.
+6. **Shape props and API responses with Resources.** Do not send raw models or MongoDB documents to the browser
+   or API clients.
+7. **Keep docs in step.** When you build a Planned item, change its marker to Implemented and correct any detail
+   that changed. When you make a decision the docs leave open, record it where the open question was.
+8. **Ask instead of guessing** when the docs mark something as an open question and your change depends on it.
+9. **No secrets in the repository.** Use placeholders in docs and `.env.example`.
+10. **English** for code, comments, commit messages, and documentation.
+
+## Where things are
+
+| Path | Contains |
+|---|---|
+| `app/Actions` | Use cases. |
+| `app/Http/Controllers` | Web controllers; API controllers will live under `Api/V1`. |
+| `app/Http/Middleware/EnsureTeamMembership.php` | Team access check for every `{current_team}` route and the `settings/teams/{team}` routes. |
+| `app/Models` | Eloquent models. |
+| `app/Enums` | `TeamRole`, `TeamPermission`. |
+| `resources/js/pages` | Inertia pages. |
+| `resources/js/components/ui` | shadcn/ui primitives. |
+| `routes/web.php`, `routes/settings.php` | Web routes. |
+| `tests/Feature`, `tests/Unit` | PHPUnit-style test classes run by Pest. |
+| `docs/` | Architecture, API contract, decisions. |

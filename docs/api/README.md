@@ -1,0 +1,320 @@
+# Locally API
+
+**Planned.** Nothing in this document is implemented yet. It is the contract the implementation must meet.
+
+This API is how anything that is not a person in a browser works with Locally: build pipelines pulling
+translations, CLIs pushing new keys, apps fetching strings at runtime, and AI agents reading or proposing
+translations. It is written to be followed by a person or by an agent without other context.
+
+## Basics
+
+| | |
+|---|---|
+| Base URL | `https://<your-locally-host>/api/v1` |
+| Format | JSON in and out, UTF-8. Send `Content-Type: application/json` and `Accept: application/json`. |
+| Authentication | `Authorization: Bearer <token>` with a project API token. |
+| Versioning | The major version is in the path. Additive changes (new fields, new endpoints) happen within `v1`; anything that breaks a client gets `v2`. |
+| Identifiers | Projects by `slug`. Keys by `namespace` and `key`, joined in the path as `namespace:key` and URL-encoded. Locales by BCP 47 tag (`pt-BR`). |
+| Times | ISO 8601 in UTC, for example `2026-12-05T08:02:00Z`. |
+
+Clients must ignore fields they do not recognise. Locally adds fields within `v1` without notice.
+
+## Authentication
+
+Create a token in the web app under **Project → API tokens**. The token is shown once; store it in your
+secret manager or CI secrets. Tokens look like `lcl_` followed by random characters, so secret scanners can
+recognise a leaked one.
+
+```bash
+curl https://<your-locally-host>/api/v1/projects/checkout-app \
+  -H "Authorization: Bearer $LOCALLY_TOKEN" \
+  -H "Accept: application/json"
+```
+
+A token belongs to exactly one project. Calling another project's endpoints returns `404`, not `403`, so a
+token cannot be used to discover which projects exist.
+
+### Scopes
+
+| Scope | Allows |
+|---|---|
+| `translations:read` | Read project info, keys, translations; export. |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete. |
+| `keys:delete` | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
+| `audit:read` | Read the project's audit events. |
+
+Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
+
+## Endpoints
+
+### Project
+
+```
+GET /projects/{project}
+```
+
+Scope: `translations:read`.
+
+```json
+{
+  "data": {
+    "slug": "checkout-app",
+    "name": "Checkout app",
+    "base_locale": "en",
+    "locales": ["en", "pt-BR", "es"],
+    "require_review": true,
+    "updated_at": "2026-12-05T11:30:00Z"
+  }
+}
+```
+
+### Export translations for one locale
+
+```
+GET /projects/{project}/locales/{locale}/translations
+```
+
+Scope: `translations:read`. This is the endpoint apps and build steps call.
+
+| Query parameter | Default | Meaning |
+|---|---|---|
+| `format` | `json` | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
+| `states` | `approved` (or `approved,reviewed,draft` when the project does not require review) | Comma-separated states to include. |
+| `namespace` | all | Restrict to one namespace. |
+| `fallback` | `true` | Fill missing values from the project's fallback locale. |
+
+Response with `format=json`:
+
+```json
+{
+  "checkout": {
+    "button": {
+      "pay": "Pagar agora",
+      "cancel": "Cancel"
+    }
+  }
+}
+```
+
+**Open question:** whether `outdated` values (the source changed after approval) are exported by default or
+fall back, and what happens when the fallback value itself is not in the requested states.
+
+The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
+no body when nothing changed. Polling clients must do this.
+
+### List keys
+
+```
+GET /projects/{project}/keys
+```
+
+Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
+
+| Query parameter | Meaning |
+|---|---|
+| `namespace` | Filter by namespace. |
+| `tag` | Filter by tag. Repeat for AND. |
+| `missing` | A locale; returns keys without a value in it. |
+| `state` | `locale:state`, for example `pt-BR:outdated`. |
+| `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
+| `q` | Search in key, description, and values. |
+
+```json
+{
+  "data": [
+    {
+      "id": "checkout:button.pay",
+      "namespace": "checkout",
+      "key": "button.pay",
+      "description": "Primary button on the payment step. Max 20 characters.",
+      "tags": ["mobile", "critical"],
+      "max_length": 20,
+      "version": 3,
+      "translations": {
+        "en":    { "value": "Pay now",     "state": "approved", "version": 2, "updated_at": "2026-12-04T09:10:00Z" },
+        "pt-BR": { "value": "Pagar agora", "state": "reviewed", "version": 7, "updated_at": "2026-12-05T08:02:00Z" }
+      },
+      "updated_at": "2026-12-05T08:05:00Z"
+    }
+  ],
+  "next_cursor": "eyJpZCI6IjY2NWYxYzJlOWIxZThhM2Q0YzJhMDMwMCJ9"
+}
+```
+
+### Get one key
+
+```
+GET /projects/{project}/keys/{namespace:key}
+```
+
+Scope: `translations:read`. Returns the same object as one item of the list, under `data`.
+
+### Create a key
+
+```
+POST /projects/{project}/keys
+```
+
+Scope: `translations:write`.
+
+```json
+{
+  "namespace": "checkout",
+  "key": "button.retry",
+  "description": "Shown after a failed payment.",
+  "tags": ["mobile"],
+  "translations": { "en": "Try again" }
+}
+```
+
+Returns `201` with the key. Returns `409` if the key already exists; use the update endpoint instead.
+
+### Update a translation
+
+```
+PUT /projects/{project}/keys/{namespace:key}/translations/{locale}
+```
+
+Scope: `translations:write`.
+
+```json
+{ "value": "Pagar já", "expected_version": 7 }
+```
+
+`expected_version` is required. It is this locale's translation `version` you last read
+(`translations.pt-BR.version`), not the key's top-level `version`. Edits to other locales of the same key do
+not conflict with yours. Locally applies the change only if this translation has not changed since:
+
+- `200` with the updated key (this translation's `version` is now 8) when it matched;
+- `409` with the current key when someone else changed it first. Read the current value, decide, and retry
+  with the new version. Do not retry blindly with the version from the error, or you overwrite their change.
+
+Updating a value sets that locale's state to `draft`. Updating the base locale marks other `reviewed` or
+`approved` locales as `outdated`.
+
+### Change a translation's state
+
+```
+POST /projects/{project}/keys/{namespace:key}/translations/{locale}/state
+```
+
+Scope: `translations:write`.
+
+```json
+{ "state": "reviewed", "expected_version": 8 }
+```
+
+**Open question:** whether API tokens may approve, or only people in the web app. Allowing it lets CI
+pipelines bypass review.
+
+### Import
+
+```
+POST /projects/{project}/imports
+```
+
+Scope: `translations:write`. Multipart upload with `file`, `locale`, `format` (same formats as export), and
+`mode`:
+
+| Mode | Behaviour |
+|---|---|
+| `add_missing` | Creates keys and fills empty values. Never overwrites. Safe default for CI. |
+| `overwrite` | Also replaces existing values. Each replaced value is audited. |
+
+Imports run in the background. The response is `202` with an import id:
+
+```json
+{ "data": { "id": "imp_665f1c2e9b1e8a3d4c2a0a00", "status": "queued" } }
+```
+
+Poll `GET /projects/{project}/imports/{id}` until `status` is `completed` or `failed`. The completed import
+reports counts of created, updated, and skipped keys and any rejected rows.
+
+### Delete and restore a key
+
+```
+DELETE /projects/{project}/keys/{namespace:key}
+POST   /projects/{project}/keys/{namespace:key}/restore
+```
+
+Scope: `keys:delete`. Deleting is soft: the key disappears from exports and the editor but keeps its history.
+
+### Audit events
+
+```
+GET /projects/{project}/audit-events
+```
+
+Scope: `audit:read`. Cursor-paginated, newest first. Filters: `key` (`namespace:key`), `actor`, `action`,
+`locale`, `since`, `until`. Each item has the shape described in [the audit log design](../architecture/audit.md#event-shape),
+with IDs as strings.
+
+## Pagination
+
+List endpoints return at most `limit` items (default 100, maximum 500) and a `next_cursor`. Pass it back as
+`cursor` to get the next page. `next_cursor` is `null` on the last page. Cursors are opaque; do not build or
+parse them.
+
+## Errors
+
+Errors use the Problem Details format (RFC 9457) with `Content-Type: application/problem+json`:
+
+```json
+{
+  "type": "https://<your-locally-host>/docs/errors/version-conflict",
+  "title": "The key changed since you read it",
+  "status": 409,
+  "detail": "Translation checkout:button.pay in pt-BR is at version 8; you sent expected_version 7.",
+  "current": { "id": "checkout:button.pay", "version": 3, "translations": { "pt-BR": { "value": "Pagar", "state": "draft", "version": 8 } } }
+}
+```
+
+| Status | When | What the client should do |
+|---|---|---|
+| `400` | Malformed JSON or parameters | Fix the request. |
+| `401` | Missing, invalid, expired, or revoked token | Stop. Get a new token. |
+| `403` | Token lacks the scope | Stop. Use a token with the right scope. |
+| `404` | Project, key, or locale not found, or not this token's project | Stop. Check identifiers. |
+| `409` | Version conflict, or key already exists | Re-read, decide, retry with the new version. |
+| `422` | Validation failed; `errors` lists each field | Fix the values. |
+| `429` | Rate limited | Wait for `Retry-After` seconds, then retry. |
+| `5xx` | Server error | Retry with exponential backoff, at most 5 times. Writes are safe to retry because they carry `expected_version`. |
+
+## Rate limits
+
+Each token gets 600 requests per minute; exports with a matching `ETag` count too, so cache. Responses include
+`RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset`. **Open question:** final numbers, and
+whether self-hosters configure them.
+
+## Guidance for AI agents
+
+Agents use the same API and tokens as any other client. Additional rules:
+
+- **Ask for the smallest token.** Reading to answer questions needs `translations:read`. Proposing
+  translations needs `translations:write`. Never request `keys:delete` unless a person asked for deletions.
+- **Read before you write.** Always `GET` the key first, use its `version` as `expected_version`, and respect
+  `description` and `max_length`: they are instructions from the people who own the string.
+- **Keep placeholders intact.** Every `{name}`, `{count, plural, ...}`, `%s`, `%1$d`, and HTML tag in the base
+  value must appear in your translation, unchanged.
+- **Your writes are drafts.** Updating a value sets it to `draft`, and the audit log records your token as the
+  actor. Do not change states to `reviewed` or `approved` unless a person told you to.
+- **On `409`, stop and re-read.** Someone else edited the string. Do not overwrite a person's change to make
+  your write succeed.
+- **Prefer `add_missing` imports** over `overwrite` when filling many strings at once.
+
+## Example: CI pipeline
+
+Push new English keys from the codebase, then download every locale for the build:
+
+```bash
+# Push keys added in this commit without touching existing values.
+curl -X POST "https://<your-locally-host>/api/v1/projects/checkout-app/imports" \
+  -H "Authorization: Bearer $LOCALLY_TOKEN" \
+  -F file=@lang/en.json -F locale=en -F format=json -F mode=add_missing
+
+# Pull approved translations for each locale.
+for locale in en pt-BR es; do
+  curl -sf "https://<your-locally-host>/api/v1/projects/checkout-app/locales/$locale/translations?format=json" \
+    -H "Authorization: Bearer $LOCALLY_TOKEN" -o "lang/$locale.json"
+done
+```

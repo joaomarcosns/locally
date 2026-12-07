@@ -1,0 +1,188 @@
+# Audit log
+
+**Planned.**
+
+## Purpose
+
+Translations are product copy. When a checkout button suddenly says the wrong thing in Spanish, the team
+needs to answer within minutes: who changed it, when, from what, through which channel, and how to put it
+back. The audit log answers that for every change in Locally, from the UI or from the API.
+
+Requirements:
+
+- **Complete.** Every change to team membership, projects, keys, translations, tokens, and settings produces
+  an event. A change without an event is a bug.
+- **Immutable.** Nobody can edit or delete an event through the application, including team owners and the
+  application's own database user.
+- **Atomic with the change.** The change and its event commit together or not at all.
+- **Readable by humans.** The key history page in the editor is built from audit events; there is no second
+  history store.
+
+Non-goals: recording reads (who viewed or exported what), and replacing infrastructure logs. Requests,
+errors, and performance belong in application logs, not here.
+
+## Event shape
+
+```json
+{
+  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0900" },
+  "occurred_at": { "$date": "2026-12-05T08:02:00.123Z" },
+  "action": "translation.updated",
+  "actor": {
+    "type": "user",
+    "id": { "$oid": "665f1c2e9b1e8a3d4c2a0101" },
+    "display": "Maria Souza"
+  },
+  "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+  "subject": {
+    "type": "translation_key",
+    "id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
+    "label": "checkout:button.pay",
+    "locale": "pt-BR"
+  },
+  "changes": {
+    "value": { "before": "Pagar", "after": "Pagar agora" },
+    "state": { "before": "approved", "after": "draft" }
+  },
+  "subject_version": 5,
+  "context": {
+    "channel": "web",
+    "request_id": "01JF3Z8Q4W6X9V2N7C5B1M0K8D",
+    "ip": "203.0.113.24",
+    "user_agent": "Mozilla/5.0 (Macintosh; ...)"
+  },
+  "schema_version": 1
+}
+```
+
+| Field | Notes |
+|---|---|
+| `action` | `<subject>.<verb>` in past tense. The catalogue below is the full list; adding one is a code change. |
+| `actor.type` | `user`, `api_token`, or `system` (scheduled jobs, migrations). |
+| `actor.display` | Snapshot of the name or token name at the time. Stays readable after the user is renamed or deleted. |
+| `subject.label` | Snapshot of a human-readable identifier, for the same reason. |
+| `changes` | Only the fields that changed, each with `before` and `after`. Creation has `before: null`; deletion has `after: null`. |
+| `subject_version` | The version of the changed unit after the change: the translation's version when `subject.locale` is set, otherwise the key's or project's `version`. `null` for subjects without a version (teams, members, invitations, tokens). |
+| `context.channel` | `web`, `api`, `cli`, `import`, or `system`. |
+| `context.request_id` | Ties the event to application logs for the same request. |
+| `schema_version` | Version of this event shape. Readers must handle every version ever written. |
+
+Secrets never enter `changes`. Password hashes, 2FA secrets, token hashes, and passkey material are recorded
+as `"[redacted]"` so the event still shows that they changed.
+
+## Action catalogue
+
+| Action | Subject |
+|---|---|
+| `team.created`, `team.updated`, `team.deleted` | team |
+| `member.added`, `member.role_changed`, `member.removed` | team (member in `changes`) |
+| `invitation.created`, `invitation.cancelled`, `invitation.accepted`, `invitation.declined` | team invitation |
+| `project.created`, `project.updated`, `project.deleted`, `project.locale_added`, `project.locale_removed` | project |
+| `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored` | translation key |
+| `translation.updated`, `translation.state_changed` | translation key with `locale` |
+| `import.completed` | project (counts in `changes`, one `key.*` or `translation.*` event per key as well) |
+| `api_token.created`, `api_token.revoked` | API token |
+| `user.deleted` | user (one event per team the user leaves, so each team's log explains the lost member) |
+
+Deliberately **not** audited, because they are bookkeeping rather than content changes: `api_tokens.last_used_at`
+updates, and `current_team_id` switches done by `EnsureTeamMembership`.
+
+Account events (login, password change, 2FA enabled) are **open question**: they are security-relevant but
+are about the user, not team content. They may belong in a separate security log.
+
+## How events are written
+
+The rule: **only Actions write audit events, and every Action that changes data writes one.** Controllers,
+jobs, and console commands never write to `audit_events` directly; they call an Action.
+
+```php
+final class UpdateTranslation
+{
+    public function __construct(private AuditRecorder $audit) {}
+
+    public function handle(TranslationKey $key, string $locale, string $value, int $expectedVersion, Actor $actor): TranslationKey
+    {
+        return DB::connection('mongodb')->transaction(function () use ($key, $locale, $value, $expectedVersion, $actor) {
+            $before = $key->translation($locale);
+
+            $updated = $key->updateTranslationIfVersion($locale, $value, $expectedVersion)
+                ?? throw new VersionConflict($key->fresh());
+
+            $this->audit->record(
+                action: 'translation.updated',
+                actor: $actor,
+                subject: $updated,
+                locale: $locale,
+                changes: AuditChanges::diff($before, $updated->translation($locale)),
+            );
+
+            return $updated;
+        });
+    }
+}
+```
+
+This sketch shows the shape, not final signatures.
+
+Why Actions and not Eloquent model observers:
+
+- Observers do not fire for mass updates (`TranslationKey::where(...)->update(...)`) or raw driver calls, so a
+  bulk import would leave no trace.
+- Observers do not know the actor, channel, or request; they would read them from global state.
+- Writing the event explicitly next to the change makes a missing event visible in code review.
+
+See [decision 0002](../decisions/0002-append-only-audit.md) for the full reasoning.
+
+### Atomicity
+
+The change and the event are written in one MongoDB multi-document transaction. If the event insert fails,
+the change rolls back and the user sees an error. Locally never accepts a change it cannot audit.
+
+Bulk imports run in batches of at most 500 keys. Each batch is one transaction holding the batch's changes and
+their per-key events, so every change is still atomic with its own event. A failed batch rolls back only
+itself. After the last batch, the job writes the `import.completed` summary (with counts and the list of failed
+batches) in a final, separate transaction together with the `imports` document update. The summary describes
+the batches; it is not atomic with them, and does not need to be.
+
+## Immutability
+
+Three layers, from weakest to strongest:
+
+1. **Code.** The `AuditEvent` model throws on `update()`, `save()` of an existing document, and `delete()`.
+2. **Database permissions.** The application connects as a MongoDB user whose role grants only `insert` and
+   `find` on `audit_events`. Migrations that create indexes run with a separate, privileged user. Both users
+   exist in every environment, including local Docker Compose and CI, so a test that tries to modify an event
+   fails the same way production would.
+3. **Schema validation.** The collection has a `$jsonSchema` validator requiring `action`, `actor`,
+   `occurred_at`, `subject`, and `schema_version`, so malformed events are rejected by the database.
+
+**Open question:** tamper evidence against someone with database admin access, for example chaining each
+event to the hash of the previous one per project, or periodic export to write-once storage.
+
+## Indexes
+
+| Index | Serves |
+|---|---|
+| `{ project_id: 1, occurred_at: -1 }` | Project activity feed. |
+| `{ "subject.id": 1, occurred_at: -1 }` | Key history page in the editor. |
+| `{ team_id: 1, occurred_at: -1 }` | Team-wide audit view for owners and admins. |
+| `{ "actor.id": 1, occurred_at: -1 }` | "What did this user or token change?" |
+
+## Reading the log
+
+- **Key history** (editor): every event for one key, newest first, rendered as a diff per locale. A
+  "restore this value" button calls `UpdateTranslation` with the old value, which itself produces a new
+  event; history is never rewritten.
+- **Project and team activity** (owners and admins): filter by actor, action, locale, and date range.
+- **API**: `GET /api/v1/projects/{project}/audit-events`, described in [the API docs](../api/README.md#audit-events).
+
+Who can read: team owners and admins see team and project events; members see events for projects they can
+access. Reading the log is not itself audited.
+
+## Retention
+
+Audit events are kept as long as their project exists. Deleting a project keeps its events (they are needed
+to explain the deletion). **Open question:** retention after project deletion and whether self-hosters can
+configure it, which interacts with data protection requests for deleted users (the `actor.display`
+snapshot is personal data).

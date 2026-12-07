@@ -1,0 +1,284 @@
+# Data model
+
+**Planned.** Today the starter kit stores everything in SQLite. The target is MongoDB for every
+collection, as decided in [decision 0001](../decisions/0001-mongodb-only.md).
+
+## Design rules
+
+1. **Model around reads.** The editor loads one key with all its locales at once, and the API exports one
+   locale for a whole project. Documents are shaped for those two reads.
+2. **Embed what is owned and bounded; reference what is shared or unbounded.** A key owns its translations
+   (bounded by the number of locales), so they are embedded. A team's members are bounded and read together,
+   so they are embedded. Audit events are unbounded, so they live in their own collection.
+3. **Every unit that users edit concurrently carries a `version` integer**: each translation (one key in one
+   locale), each key's metadata, and each project. See [concurrency](#concurrency).
+4. **IDs are MongoDB `ObjectId`s.** Public URLs use slugs or the key string, never raw IDs, where the
+   starter kit already does so (teams use `slug`).
+5. **Timestamps are UTC `Date` values** named `created_at`, `updated_at`, matching Laravel conventions.
+6. **No cascading deletes in the database.** MongoDB has none; deletes that span collections run in an
+   Action, inside a transaction, and are audited.
+
+## Collections
+
+```mermaid
+erDiagram
+    users ||--o{ teams : "member of (embedded members[])"
+    teams ||--o{ team_invitations : has
+    teams ||--o{ projects : owns
+    projects ||--o{ translation_keys : contains
+    projects ||--o{ api_tokens : "is accessed by"
+    users ||--o{ passkeys : registers
+    translation_keys ||--o{ audit_events : "is subject of"
+    projects ||--o{ audit_events : scopes
+```
+
+| Collection | Origin | Holds |
+|---|---|---|
+| `users` | Starter kit | Account, password hash, 2FA secret, `current_team_id`. |
+| `passkeys` | Starter kit | WebAuthn credentials per user. |
+| `teams` | Starter kit, reshaped | Team plus embedded `members[]` (replaces the `team_members` pivot table). |
+| `team_invitations` | Starter kit | Pending invitations by email. |
+| `projects` | New | Translatable product: locales, base locale, settings. |
+| `translation_keys` | New | One document per key, with every locale's translation embedded. |
+| `api_tokens` | New | Hashed project-scoped tokens with scopes. |
+| `imports` | New | One document per import job: status, counts, rejected rows. |
+| `audit_events` | New | Insert-only change log. See [audit log](audit.md). |
+| `sessions`, `cache`, `jobs`, `failed_jobs` | Framework | Laravel infrastructure, stored in MongoDB. |
+
+## Documents
+
+### `teams`
+
+The starter kit keeps membership in a `team_members` pivot table with a `role` column. In MongoDB the
+members are embedded, because a team page always needs them and a team has tens of members, not thousands.
+
+```json
+{
+  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+  "name": "Acme Mobile",
+  "slug": "acme-mobile",
+  "is_personal": false,
+  "members": [
+    { "user_id": { "$oid": "665f1c2e9b1e8a3d4c2a0100" }, "role": "owner", "created_at": { "$date": "2026-12-01T10:00:00Z" }, "updated_at": { "$date": "2026-12-01T10:00:00Z" } },
+    { "user_id": { "$oid": "665f1c2e9b1e8a3d4c2a0101" }, "role": "member", "created_at": { "$date": "2026-12-03T14:20:00Z" }, "updated_at": { "$date": "2026-12-03T14:20:00Z" } }
+  ],
+  "created_at": { "$date": "2026-12-01T10:00:00Z" },
+  "updated_at": { "$date": "2026-12-03T14:20:00Z" },
+  "deleted_at": null
+}
+```
+
+Each embedded member keeps the pivot's `created_at` and `updated_at` (the starter kit uses `withTimestamps()`).
+The pivot's own auto-increment `id` is dropped: a member is identified by `user_id` within the team, and
+`members.user_id` is kept unique per team by the Actions that add members.
+
+Roles stay the starter kit's `owner`, `admin`, `member` (`App\Enums\TeamRole`). Translation-specific
+permissions are an **open question**: whether to add roles such as `translator` and `reviewer`, or
+per-project grants on top of team roles.
+
+### `projects`
+
+```json
+{
+  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+  "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+  "slug": "checkout-app",
+  "name": "Checkout app",
+  "base_locale": "en",
+  "locales": ["en", "pt-BR", "es"],
+  "settings": {
+    "require_review": true,
+    "fallback_locale": "en"
+  },
+  "version": 3,
+  "created_at": { "$date": "2026-12-04T09:00:00Z" },
+  "updated_at": { "$date": "2026-12-05T11:30:00Z" }
+}
+```
+
+Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
+the data is a separate, audited action.
+
+### `translation_keys`
+
+The central collection. One document is one key in one project, with all its locales.
+
+```json
+{
+  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
+  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+  "namespace": "checkout",
+  "key": "button.pay",
+  "description": "Primary button on the payment step. Max 20 characters.",
+  "tags": ["mobile", "critical"],
+  "max_length": 20,
+  "translations": {
+    "en":    { "value": "Pay now",     "state": "approved", "version": 2, "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0100" }, "updated_at": { "$date": "2026-12-04T09:10:00Z" } },
+    "pt-BR": { "value": "Pagar agora", "state": "reviewed", "version": 4, "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0101" }, "updated_at": { "$date": "2026-12-05T08:02:00Z" } },
+    "es":    { "value": "Pagar ahora", "state": "draft",    "version": 1, "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0101" }, "updated_at": { "$date": "2026-12-05T08:05:00Z" } }
+  },
+  "version": 3,
+  "created_at": { "$date": "2026-12-04T09:10:00Z" },
+  "updated_at": { "$date": "2026-12-05T08:05:00Z" },
+  "deleted_at": null
+}
+```
+
+The top-level `version` covers the key's own metadata (`description`, `tags`, `max_length`, rename). Each
+translation has its own `version`, so a pt-BR save never conflicts with an es save on the same key.
+
+**Key identity.** `namespace` is required; keys created without one go to `common`. Namespaces match
+`[a-z0-9_-]+` and never contain `:`, which is why `namespace:key` is an unambiguous identifier in URLs and
+exports. Keys match `[A-Za-z0-9_.-]+`. These rules are the builder's call made here; change them only together
+with the API docs.
+
+Why embed translations instead of one document per locale:
+
+- The editor's main read is "this key in every locale". Embedding makes it one document fetch.
+- A key has at most a few dozen locales, each a short string, so the document stays far below MongoDB's
+  16 MB limit.
+- Changing several locales of one key is a single-document write, which MongoDB applies atomically.
+
+The cost: exporting one locale reads every key document and projects only that locale
+(`{"translations.pt-BR": 1, "key": 1, "namespace": 1}`). The index below keeps that a single index-backed
+scan per project.
+
+Values are plain strings. ICU MessageFormat placeholders and plurals (`{count, plural, one {# item} other {# items}}`)
+are stored as written and validated on save. **Open question:** whether to parse and validate ICU syntax
+server-side or only in the editor.
+
+#### Translation states
+
+```mermaid
+stateDiagram-v2
+    [*] --> missing
+    missing --> draft: value saved
+    draft --> reviewed: reviewer accepts
+    reviewed --> approved: approver accepts
+    draft --> draft: value edited
+    reviewed --> draft: value edited
+    approved --> draft: value edited
+    approved --> outdated: base locale value changed
+    reviewed --> outdated: base locale value changed
+    outdated --> draft: value edited
+```
+
+`missing` is not stored: a locale absent from `translations` is missing. Editing the base locale moves every
+other locale that was `reviewed` or `approved` to `outdated`, in the same write. When
+`settings.require_review` is `false`, the API exports `draft` values too.
+
+### `api_tokens`
+
+```json
+{
+  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" },
+  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+  "name": "GitHub Actions",
+  "token_hash": "sha256:<hex digest>",
+  "prefix": "lcl_8f3a",
+  "scopes": ["translations:read", "translations:write"],
+  "created_by": { "$oid": "665f1c2e9b1e8a3d4c2a0100" },
+  "last_used_at": { "$date": "2026-12-06T22:00:00Z" },
+  "expires_at": null,
+  "revoked_at": null,
+  "created_at": { "$date": "2026-12-04T09:20:00Z" }
+}
+```
+
+The plain token is shown once at creation and never stored. `prefix` lets users recognise a token in the UI
+and lets secret scanners match leaked tokens. Scopes are listed in [the API docs](../api/README.md#scopes).
+
+### `imports`
+
+```json
+{
+  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0a00" },
+  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+  "locale": "en",
+  "format": "json",
+  "mode": "add_missing",
+  "status": "completed",
+  "counts": { "created": 12, "updated": 0, "skipped": 340, "rejected": 1 },
+  "failed_batches": [],
+  "rejected_rows": [{ "key": "checkout:Bad Key", "reason": "Key contains invalid characters." }],
+  "actor": { "type": "api_token", "id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" } },
+  "created_at": { "$date": "2026-12-06T22:00:00Z" },
+  "finished_at": { "$date": "2026-12-06T22:00:04Z" }
+}
+```
+
+`status` moves `queued` → `running` → `completed` or `failed`. The uploaded file is stored on the local
+filesystem disk and deleted when the job finishes, whatever the outcome; only this summary is kept.
+
+### `audit_events`
+
+Described in full in [audit log](audit.md#event-shape).
+
+## Indexes
+
+| Collection | Index | Why |
+|---|---|---|
+| `users` | `{ email: 1 }` unique | Login lookup; one account per email. |
+| `teams` | `{ slug: 1 }` unique | Teams are routed by slug. |
+| `teams` | `{ "members.user_id": 1 }` | "Which teams am I in?" |
+| `team_invitations` | `{ code: 1 }` unique | The invitation link's code (starter kit). |
+| `team_invitations` | `{ team_id: 1, email: 1 }` (not unique) | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of *pending* invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
+| `projects` | `{ team_id: 1, slug: 1 }` unique | Project URLs are unique per team. |
+| `translation_keys` | `{ project_id: 1, namespace: 1, key: 1 }` unique | Key identity and the export scan. |
+| `translation_keys` | `{ project_id: 1, updated_at: -1 }` | "Recently changed" list and incremental sync. |
+| `translation_keys` | `{ project_id: 1, tags: 1 }` | Tag filters in the editor. |
+| `translation_keys` | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only). |
+| `api_tokens` | `{ token_hash: 1 }` unique | Authenticate a request in one lookup. |
+| `audit_events` | see [audit log](audit.md#indexes) | |
+
+Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every
+environment gets the same set. A migration that adds a unique index to existing data must first check for
+duplicates and fail with a clear message.
+
+## Concurrency
+
+Translators edit the same keys at the same time. Last write wins would lose work silently, so every write is
+conditional on the version of the unit being changed. Saving one translation checks only that locale's version:
+
+```js
+db.translation_keys.updateOne(
+  { _id: ObjectId("665f1c2e9b1e8a3d4c2a0300"), "translations.pt-BR.version": 4 },
+  {
+    $set: { "translations.pt-BR.value": "Pagar já", "translations.pt-BR.state": "draft", updated_at: new Date() },
+    $inc: { "translations.pt-BR.version": 1 }
+  }
+)
+```
+
+Editing key metadata checks the top-level `version`. Editing the **base locale** value also moves the other
+`reviewed` and `approved` locales to `outdated` and increments their versions in the same write: a translator
+saving against the old source text then gets a conflict and sees the new source, which is the intended
+behaviour. Version scope (per translation, not per key) is the builder's call made here.
+
+`matchedCount: 0` means someone else saved first. The Action raises `VersionConflict`; the web UI shows both
+values and the API answers `409 Conflict` with the current document. The client retries with the new version
+only after a person (or the calling program) decides which value wins.
+
+## Transactions
+
+MongoDB applies a single-document write atomically. Anything that touches more than one document runs in a
+multi-document transaction:
+
+- a translation change plus its audit event (always, see [audit log: atomicity](audit.md#atomicity));
+- bulk imports, in batches of at most 500 keys per transaction to stay within transaction time and size limits;
+- deleting a project, which soft-deletes its keys and revokes its tokens.
+
+Transactions need a replica set. This is why production and local development both run MongoDB as a replica
+set, even with one node.
+
+## Deleting a team
+
+**Open question.** Teams are soft-deleted in the starter kit, but `TeamController::destroy` hard-deletes
+memberships and invitations, so a restored team has no members. What happens to a deleted team's projects,
+keys, and tokens (tokens must stop working at once) needs a decision before projects exist.
+
+## Soft deletes
+
+`teams` (already, in the starter kit) and `translation_keys` and `projects` (planned) use `deleted_at`.
+Soft-deleted keys are excluded from the editor and from exports but keep their history. Purging is an
+explicit, audited admin action. **Open question:** retention period before automatic purge.
