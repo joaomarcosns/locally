@@ -8,6 +8,8 @@
 Locally stores translation keys whose shape varies per project (locales, tags, metadata) and an audit log
 that grows without bound. The project started from the Laravel React starter kit, which stores users,
 teams, memberships, passkeys, sessions, cache, and jobs in a relational database (SQLite by default).
+The application later moved to Laravel for Go ([decision 0003](0003-laravel-for-go.md)); this decision
+still holds there.
 
 Three options were considered:
 
@@ -20,7 +22,7 @@ Three options were considered:
 ## Decision
 
 Option B. Every collection, including authentication, teams, sessions, cache, and queues, lives in MongoDB,
-accessed through `mongodb/laravel-mongodb`.
+accessed through `github.com/reusserdesign/laravel-go-mongodb` (originally `mongodb/laravel-mongodb` in PHP).
 
 ## Consequences
 
@@ -33,15 +35,15 @@ Positive:
 
 Negative, and how each is handled:
 
-- **Porting the starter kit.** Models switch base class; the `team_members` pivot becomes an embedded
-  `members` array; integer IDs become ObjectIds. The existing test suite must pass against MongoDB before
-  new features are built. See [backend: models](../architecture/backend.md#models).
+- **No ready-made auth and teams.** With the move to Go, the starter kit's auth and teams are rebuilt on
+  MongoDB rather than ported; teams embed a `members` array and IDs are ObjectIds. See
+  [backend: models and documents](../architecture/backend.md#models-and-documents).
 - **Replica set required.** Transactions need it, so even local development runs a single-node replica set.
 - **No foreign keys or cascades.** Referential integrity is the Actions' job, enforced in transactions and
   covered by tests.
-- **Fewer Laravel packages work unchanged.** Any package that ships SQL migrations or uses SQL-specific queries
-  needs checking before adoption. Passkey support is the first one to verify.
-- **Test isolation changes.** `RefreshDatabase` does not apply; tests clear collections instead.
+- **Fewer framework features work unchanged.** Anything built on the SQL store (factories' `Create`, the
+  failed-job store) needs a MongoDB path.
+- **Test isolation changes.** Each test gets its own database from `mongodbtest.Database(t)`.
 
 ## Revisit when
 

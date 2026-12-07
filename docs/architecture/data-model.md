@@ -1,7 +1,7 @@
 # Data model
 
-**Planned.** Today the starter kit stores everything in SQLite. The target is MongoDB for every
-collection, as decided in [decision 0001](../decisions/0001-mongodb-only.md).
+**Implemented** for `users`, sessions, cache, and jobs; **Planned** for the rest. Every collection lives in
+MongoDB, as decided in [decision 0001](../decisions/0001-mongodb-only.md).
 
 ## Design rules
 
@@ -12,8 +12,8 @@ collection, as decided in [decision 0001](../decisions/0001-mongodb-only.md).
    so they are embedded. Audit events are unbounded, so they live in their own collection.
 3. **Every unit that users edit concurrently carries a `version` integer**: each translation (one key in one
    locale), each key's metadata, and each project. See [concurrency](#concurrency).
-4. **IDs are MongoDB `ObjectId`s.** Public URLs use slugs or the key string, never raw IDs, where the
-   starter kit already does so (teams use `slug`).
+4. **IDs are MongoDB `ObjectId`s.** Public URLs use slugs or the key string, never raw IDs (teams use
+   `slug`).
 5. **Timestamps are UTC `Date` values** named `created_at`, `updated_at`, matching Laravel conventions.
 6. **No cascading deletes in the database.** MongoDB has none; deletes that span collections run in an
    Action, inside a transaction, and are audited.
@@ -34,10 +34,10 @@ erDiagram
 
 | Collection | Origin | Holds |
 |---|---|---|
-| `users` | Starter kit | Account, password hash, 2FA secret, `current_team_id`. |
-| `passkeys` | Starter kit | WebAuthn credentials per user. |
-| `teams` | Starter kit, reshaped | Team plus embedded `members[]` (replaces the `team_members` pivot table). |
-| `team_invitations` | Starter kit | Pending invitations by email. |
+| `users` | Implemented | Account, password hash, remember token, email verification; planned: 2FA secret, `current_team_id`. |
+| `passkeys` | Planned | WebAuthn credentials per user. |
+| `teams` | Planned | Team plus embedded `members[]`. |
+| `team_invitations` | Planned | Pending invitations by email. |
 | `projects` | New | Translatable product: locales, base locale, settings. |
 | `translation_keys` | New | One document per key, with every locale's translation embedded. |
 | `api_tokens` | New | Hashed project-scoped tokens with scopes. |
@@ -49,8 +49,7 @@ erDiagram
 
 ### `teams`
 
-The starter kit keeps membership in a `team_members` pivot table with a `role` column. In MongoDB the
-members are embedded, because a team page always needs them and a team has tens of members, not thousands.
+Members are embedded, because a team page always needs them and a team has tens of members, not thousands.
 
 ```json
 {
@@ -68,11 +67,10 @@ members are embedded, because a team page always needs them and a team has tens 
 }
 ```
 
-Each embedded member keeps the pivot's `created_at` and `updated_at` (the starter kit uses `withTimestamps()`).
-The pivot's own auto-increment `id` is dropped: a member is identified by `user_id` within the team, and
-`members.user_id` is kept unique per team by the Actions that add members.
+Each embedded member keeps its own `created_at` and `updated_at`. A member is identified by `user_id` within
+the team, and `members.user_id` is kept unique per team by the actions that add members.
 
-Roles stay the starter kit's `owner`, `admin`, `member` (`App\Enums\TeamRole`). Translation-specific
+Roles are `owner`, `admin`, `member`. Translation-specific
 permissions are an **open question**: whether to add roles such as `translator` and `reviewer`, or
 per-project grants on top of team roles.
 
@@ -221,8 +219,8 @@ Described in full in [audit log](audit.md#event-shape).
 | `users` | `{ email: 1 }` unique | Login lookup; one account per email. |
 | `teams` | `{ slug: 1 }` unique | Teams are routed by slug. |
 | `teams` | `{ "members.user_id": 1 }` | "Which teams am I in?" |
-| `team_invitations` | `{ code: 1 }` unique | The invitation link's code (starter kit). |
-| `team_invitations` | `{ team_id: 1, email: 1 }` (not unique) | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of *pending* invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
+| `team_invitations` | `{ code: 1 }` unique | The invitation link's code. |
+| `team_invitations` | `{ team_id: 1, email: 1 }` (not unique) | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of *pending* invitations per lowercased email is enforced by the invite action's validation, not by an index. |
 | `projects` | `{ team_id: 1, slug: 1 }` unique | Project URLs are unique per team. |
 | `translation_keys` | `{ project_id: 1, namespace: 1, key: 1 }` unique | Key identity and the export scan. |
 | `translation_keys` | `{ project_id: 1, updated_at: -1 }` | "Recently changed" list and incremental sync. |
@@ -273,12 +271,12 @@ set, even with one node.
 
 ## Deleting a team
 
-**Open question.** Teams are soft-deleted in the starter kit, but `TeamController::destroy` hard-deletes
-memberships and invitations, so a restored team has no members. What happens to a deleted team's projects,
+**Open question.** Teams are soft-deleted. Whether deleting a team also removes its members and
+invitations (so a restored team is empty), and what happens to a deleted team's projects,
 keys, and tokens (tokens must stop working at once) needs a decision before projects exist.
 
 ## Soft deletes
 
-`teams` (already, in the starter kit) and `translation_keys` and `projects` (planned) use `deleted_at`.
+`teams`, `translation_keys`, and `projects` (all planned) use `deleted_at`.
 Soft-deleted keys are excluded from the editor and from exports but keep their history. Purging is an
 explicit, audited admin action. **Open question:** retention period before automatic purge.

@@ -11,7 +11,7 @@ coding agents working in this repository.
 
 ## Status markers
 
-Locally starts from the Laravel React starter kit. Most of the product is still
+Locally is built on Laravel for Go with MongoDB. Most of the product is still
 being built, so every section carries one of these markers:
 
 | Marker | Meaning |
@@ -27,8 +27,8 @@ When you build a **Planned** item, update its marker in the same change.
 1. [Architecture overview](architecture/overview.md): what the system is made of and how a request flows through it.
 2. [Data model](architecture/data-model.md): MongoDB collections, document shapes, indexes, and consistency rules.
 3. [Audit log](architecture/audit.md): what is recorded, how it is kept immutable, and how it is queried.
-4. [Backend](architecture/backend.md): Laravel layers, MongoDB integration, authentication, queues.
-5. [Frontend](architecture/frontend.md): React with Inertia, pages, the translation editor, typed routes.
+4. [Backend](architecture/backend.md): Laravel for Go layers, MongoDB integration, authentication, queues, CI.
+5. [Frontend](architecture/frontend.md): React with Inertia, pages, the translation editor.
 6. [Public API](api/README.md): how apps, CLIs, CI pipelines, and agents read and write translations.
 7. [Decision records](decisions/): why the big choices were made and what they cost.
 
@@ -39,7 +39,7 @@ human or agent, changing the code.
 
 | Term | Meaning |
 |---|---|
-| Team | A group of users that owns projects. Comes from the starter kit. |
+| Team | A group of users that owns projects. |
 | Project | One product whose strings are translated, for example a mobile app. Belongs to one team. |
 | Locale | A language and optional region, written as a BCP 47 tag such as `en`, `pt-BR`, `zh-Hant`. |
 | Base locale | The locale the source strings are written in. Every project has exactly one. |

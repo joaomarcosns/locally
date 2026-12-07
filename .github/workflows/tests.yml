@@ -1,38 +1,54 @@
 name: tests
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
+    push:
+        branches:
+            - main
+    pull_request:
 
 permissions:
-  contents: read
+    contents: read
 
 jobs:
-  ci:
-    runs-on: ubuntu-latest
+    ci:
+        runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-        with:
-          php-version: '8.6'
-          tools: composer:v2
-          coverage: none
+            - name: Setup Go
+              uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+              with:
+                  go-version-file: go.mod
 
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
+            - name: Setup Node
+              uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version: '22'
+                  cache: npm
 
-      - name: Setup Application
-        run: composer setup
+            # Same single-node replica set as local development: transactions need one.
+            - name: Start MongoDB
+              run: docker compose up -d --wait mongo
 
-      - name: Run CI Checks
-        run: composer ci:check
+            - name: Install frontend dependencies
+              run: npm ci
+
+            - name: Check formatting
+              run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+            - name: Vet
+              run: go vet ./...
+
+            - name: Test against MongoDB
+              run: go test ./...
+              env:
+                  LARAVEL_GO_MONGODB_TEST_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+
+            - name: Check frontend
+              run: |
+                  npm run types:check
+                  npm run check

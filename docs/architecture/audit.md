@@ -86,49 +86,44 @@ as `"[redacted]"` so the event still shows that they changed.
 | `user.deleted` | user (one event per team the user leaves, so each team's log explains the lost member) |
 
 Deliberately **not** audited, because they are bookkeeping rather than content changes: `api_tokens.last_used_at`
-updates, and `current_team_id` switches done by `EnsureTeamMembership`.
+updates, and `current_team_id` switches done by the team membership middleware.
 
 Account events (login, password change, 2FA enabled) are **open question**: they are security-relevant but
 are about the user, not team content. They may belong in a separate security log.
 
 ## How events are written
 
-The rule: **only Actions write audit events, and every Action that changes data writes one.** Controllers,
-jobs, and console commands never write to `audit_events` directly; they call an Action.
+The rule: **only actions write audit events, and every action that changes data writes one.** Handlers,
+jobs, and console commands never write to `audit_events` directly; they call an action.
 
-```php
-final class UpdateTranslation
-{
-    public function __construct(private AuditRecorder $audit) {}
+```go
+// translations/update.go
+func Update(ctx context.Context, key *models.TranslationKey, locale, value string, expectedVersion int, actor audit.Actor) error {
+	return mongodb.Transaction(ctx, func(ctx context.Context) error {
+		before := key.Translation(locale)
 
-    public function handle(TranslationKey $key, string $locale, string $value, int $expectedVersion, Actor $actor): TranslationKey
-    {
-        return DB::connection('mongodb')->transaction(function () use ($key, $locale, $value, $expectedVersion, $actor) {
-            $before = $key->translation($locale);
+		updated, err := key.UpdateTranslationIfVersion(ctx, locale, value, expectedVersion)
+		if err != nil {
+			return err // ErrVersionConflict carries the current document
+		}
 
-            $updated = $key->updateTranslationIfVersion($locale, $value, $expectedVersion)
-                ?? throw new VersionConflict($key->fresh());
-
-            $this->audit->record(
-                action: 'translation.updated',
-                actor: $actor,
-                subject: $updated,
-                locale: $locale,
-                changes: AuditChanges::diff($before, $updated->translation($locale)),
-            );
-
-            return $updated;
-        });
-    }
+		return audit.Record(ctx, audit.Event{
+			Action:  "translation.updated",
+			Actor:   actor,
+			Subject: updated,
+			Locale:  locale,
+			Changes: audit.Diff(before, updated.Translation(locale)),
+		})
+	})
 }
 ```
 
 This sketch shows the shape, not final signatures.
 
-Why Actions and not Eloquent model observers:
+Why actions and not model hooks or MongoDB change streams:
 
-- Observers do not fire for mass updates (`TranslationKey::where(...)->update(...)`) or raw driver calls, so a
-  bulk import would leave no trace.
+- Hooks do not fire for bulk updates or raw driver calls, so a bulk import would leave no trace. Change
+  streams fire after the commit, outside the transaction.
 - Observers do not know the actor, channel, or request; they would read them from global state.
 - Writing the event explicitly next to the change makes a missing event visible in code review.
 

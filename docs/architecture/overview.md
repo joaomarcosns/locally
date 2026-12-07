@@ -53,12 +53,12 @@ flowchart TB
     end
 
     subgraph laravel[Laravel application]
-        webroutes[Web routes<br/>session auth, Fortify]
+        webroutes[Web routes<br/>session auth]
         apiroutes[API routes<br/>token auth, rate limited]
-        controllers[Controllers<br/>thin, validate input]
+        controllers[Handlers<br/>thin, validate input]
         actions[Actions<br/>business rules, one use case each]
         audit[AuditRecorder]
-        models[Eloquent models<br/>mongodb/laravel-mongodb]
+        models[Models<br/>laravel-go-mongodb documents]
         jobs[Queued jobs<br/>import, export, mail]
     end
 
@@ -85,12 +85,12 @@ flowchart TB
 
 | Component | Status | Responsibility |
 |---|---|---|
-| React pages and Inertia client | Implemented (auth, settings, teams) | Render screens; send form posts and visits through Inertia. |
-| Web routes and Fortify | Implemented | Login, registration, 2FA, passkeys, email verification, team membership checks. |
-| Actions (`app/Actions`) | Implemented pattern, Planned for translations | One class per use case. The only place business rules and audit writes live. |
+| React pages and Inertia client | Implemented (welcome page only) | Render screens; send form posts and visits through Inertia. |
+| Web routes and session auth | Implemented (session middleware, MongoDB user provider); Planned (login, registration, verification pages, 2FA, passkeys, teams) | Authenticate browsers and check team membership. |
+| Actions (domain packages) | Planned | One function per use case. The only place business rules and audit writes live. |
 | AuditRecorder | Planned | Builds and writes audit events inside the same transaction as the change. |
 | API routes | Planned | Token-authenticated JSON API described in [the API docs](../api/README.md). |
-| MongoDB models | Planned | Every model moves from SQLite to MongoDB. See [decision 0001](../decisions/0001-mongodb-only.md). |
+| MongoDB models | Implemented (users, sessions, cache, queue) | Every collection lives in MongoDB. See [decision 0001](../decisions/0001-mongodb-only.md). |
 
 ## A change, end to end
 
