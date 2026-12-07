@@ -18,5 +18,13 @@ services:
       retries: 20
       start_period: 10s
 
+  mailpit:
+    # Catches every email the app sends; nothing leaves the machine.
+    image: axllent/mailpit:v1.27
+    # Host ports 1026/8026 instead of the defaults 1025/8025 to coexist with other local stacks.
+    ports:
+      - "127.0.0.1:1026:1025" # SMTP
+      - "127.0.0.1:8026:8025" # Web inbox
+
 volumes:
   mongo-data:

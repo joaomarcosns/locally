@@ -14,7 +14,8 @@ all existing tests passing ([decision 0001](docs/decisions/0001-mongodb-only.md)
 
 | Task | Command |
 |---|---|
-| Start MongoDB (single-node replica set, Docker) | `docker compose up -d --wait` |
+| Start MongoDB (single-node replica set) and Mailpit in Docker | `docker compose up -d --wait` |
+| Read emails sent by the app locally | Open `http://localhost:8026` (Mailpit) |
 | First setup | `composer run setup` |
 | Run app, queue, logs, and Vite together | `composer run dev` |
 | Backend tests only | `php artisan test` |

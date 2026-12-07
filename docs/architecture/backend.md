@@ -117,6 +117,12 @@ Local MongoDB has no authentication yet. **Planned:** the two database users des
 
 To start from an empty database, `docker compose down -v` removes the container and its volume.
 
+The same Compose file runs **Mailpit**, which catches every email the app sends (invitations, password resets,
+verification) so nothing reaches a real inbox. `.env.example` points Laravel at it with `MAIL_MAILER=smtp`,
+`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1026`. Read the caught emails at `http://localhost:8026`. Host ports are
+1026 and 8026 rather than Mailpit's defaults (1025, 8025) so Locally can run next to other local stacks that
+already use them. Tests are unaffected: `phpunit.xml` sets `MAIL_MAILER=array`.
+
 ### Testing
 
 Laravel's `RefreshDatabase` trait wraps each test in a SQL transaction, which does not apply to MongoDB. Tests
