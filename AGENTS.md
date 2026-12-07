@@ -60,6 +60,8 @@ Before declaring a change done, run what CI runs (`.github/workflows/tests.yml`)
   `Destroy`). An operation that does not fit becomes a sub-resource handler package.
 - Write direct, idiomatic Go: clear domain names, short functions, no speculative repositories or wrappers.
   Comment only a non-obvious why.
+- Put every test under `tests/`, never next to the code: `tests/feature` for HTTP, `tests/<package>` for unit
+  tests (external `<package>_test` packages using exported names only).
 - Test app behaviour: HTTP feature tests through `tests.New(t)` with subsystem fakes (`queuetest.New`,
   `mailtest.New`), jobs and listeners tested directly. Do not test the framework.
 
@@ -83,12 +85,13 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 | `bootstrap/app.go` | Application options: packages (MongoDB), routes, middleware, user provider, seeders, jobs. |
 | `routes/` | `web.go`, `api.go`, `channels.go`. |
 | `handlers/` | Request handlers, one package per resource. |
-| `models/` | Document structs, `CurrentUser`, the MongoDB auth provider `Users`. |
+| `models/` | Document structs and `CurrentUser`. |
+| `providers/` | Framework adapters: `Users`, the MongoDB auth user provider. |
 | `database/migrations` | MongoDB migrations (`migrations.All`). |
 | `database/seeders`, `database/factories` | Seed data; factories build structs only. |
 | `mails/` | Mail transports; `SMTP` delivers to Mailpit locally. |
 | `jobs/`, `events/`, `listeners/`, `commands/` | Queue, events, console commands, schedule. |
 | `resources/js/pages` | Inertia pages. |
-| `tests/` | `tests.New(t)` and feature tests. |
+| `tests/` | Every test: `tests.New(t)`, `tests/feature` (HTTP), `tests/<package>` (unit tests of that package). |
 | `compose.yaml` | Local MongoDB replica set and Mailpit. |
 | `docs/` | Architecture, API contract, decisions. |

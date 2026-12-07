@@ -28,7 +28,8 @@ flowchart LR
 | Middleware | `bootstrap/app.go`, domain packages | Session auth (`auth.Session[models.User]`), team membership, request id. | Business rules. |
 | Handler | `handlers/<resource>` | Glue: validate with `r.Validate`, authorize, call one action, shape the response. Standard verbs only (`Index`, `Show`, `Store`, `Update`, `Destroy`). | Write documents or hold business rules. |
 | Action | Domain package, e.g. `translations/` | One use case: rules, writes, audit event, transaction. | Read the request or return HTTP responses. |
-| Model | `models/` | Document structs, queries, the auth provider (`models.Users`). | Write audit events or call actions. |
+| Model | `models/` | Document structs and their queries. | Write audit events or call actions. |
+| Provider | `providers/` | Adapters the framework calls, such as the auth user provider `providers.Users`. | Business rules. |
 | Job | `jobs/` | Long or retryable work (imports, mail). Calls actions. | Write documents directly. |
 
 Actions receive an explicit `Actor` value (user, API token, or system) instead of reading
@@ -67,7 +68,7 @@ err := document.Create(ctx, &user)
 err := document.Update(ctx, &user, mongodb.Values{"password": hash})
 ```
 
-IDs are strings (ObjectId hex). `models.Users` implements the framework's `auth.Users[User]` and
+IDs are strings (ObjectId hex). `providers.Users` implements the framework's `auth.Users[User]` and
 `auth.EmailVerifier[User]` interfaces on top of `document`, so session login, remember-me, password reset, and
 email verification read and write MongoDB. A missing document comes back as `nil, nil` through `auth.Found`.
 
@@ -134,7 +135,9 @@ inbox (SMTP on `127.0.0.1:1026`, inbox at `http://localhost:8026`). Laravel for 
 ### Testing
 
 `tests.New(t)` boots the application with `bootstrap.Mongo(mongodbtest.Database(t))`: each test gets its own
-fresh database, in memory by default. Model tests use `mongodbtest.Context(t)` directly.
+fresh database, in memory by default. Every test lives under `tests/`: HTTP feature tests in `tests/feature`,
+unit tests in a folder named after the package they test (`tests/providers`), using `mongodbtest.Context(t)`
+directly. Tests use only exported names, so they never need to sit next to the code.
 
 To run against a real server (what CI does), set the test URI; each test still gets its own database:
 
@@ -158,7 +161,7 @@ the PHP starter kit provided, are **Planned** and must be rebuilt.
 
 | Caller | Authenticates with | Implemented by |
 |---|---|---|
-| Browser | Session cookie after login | `auth.Session[models.User]` middleware, `models.Users` provider |
+| Browser | Session cookie after login | `auth.Session[models.User]` middleware, `providers.Users` provider |
 | Machine (CLI, CI, app, agent) | `Authorization: Bearer lcl_...` project token | Planned: custom middleware reading `api_tokens` |
 
 Authorization runs in two steps:

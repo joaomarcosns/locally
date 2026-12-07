@@ -1,4 +1,4 @@
-package models_test
+package providers_test
 
 import (
 	"testing"
@@ -7,6 +7,7 @@ import (
 	"github.com/reusserdesign/laravel-go-mongodb/mongodbtest"
 
 	"app/models"
+	"app/providers"
 )
 
 func TestUsersFindsAccountsStoredInMongoDB(t *testing.T) {
@@ -15,7 +16,7 @@ func TestUsersFindsAccountsStoredInMongoDB(t *testing.T) {
 	if err := document.Create(ctx, &user); err != nil {
 		t.Fatal(err)
 	}
-	users := models.Users{}
+	users := providers.Users{}
 
 	byID, err := users.Find(ctx, user.ID)
 	if err != nil || byID == nil || byID.Email != "ana@example.com" {

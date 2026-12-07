@@ -16,6 +16,7 @@ import (
 	"app/listeners"
 	"app/mails"
 	"app/models"
+	"app/providers"
 	"app/resources"
 	"app/routes"
 	"app/services"
@@ -45,7 +46,7 @@ func Options() laravel.Options {
 				ErrorPage: "Error",
 			})
 		},
-		Users: []laravel.UserProvider{laravel.Users[models.User](models.Users{})},
+		Users: []laravel.UserProvider{laravel.Users[models.User](providers.Users{})},
 		Views: resources.Views,
 
 		// No SQL driver: every collection lives in MongoDB (docs/decisions/0001).
