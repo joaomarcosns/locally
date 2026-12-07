@@ -14,6 +14,7 @@ all existing tests passing ([decision 0001](docs/decisions/0001-mongodb-only.md)
 
 | Task | Command |
 |---|---|
+| Start MongoDB (single-node replica set, Docker) | `docker compose up -d --wait` |
 | First setup | `composer run setup` |
 | Run app, queue, logs, and Vite together | `composer run dev` |
 | Backend tests only | `php artisan test` |

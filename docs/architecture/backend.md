@@ -100,16 +100,22 @@ version installed, and adjust the `.env` keys above in the same change.
 
 ### Local setup
 
-MongoDB must run as a replica set because transactions (used by every audited write) need one. A single node
-is enough locally:
+**Implemented.** MongoDB must run as a replica set because transactions (used by every audited write) need
+one. A single node is enough locally. `compose.yaml` at the repository root runs MongoDB 8 as the
+single-node replica set `rs0`, initiates it on first start, and keeps data in the `mongo-data` volume:
 
 ```bash
-docker run -d --name locally-mongo -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
-docker exec locally-mongo mongosh --quiet --eval 'rs.initiate({_id: "rs0", members: [{_id: 0, host: "localhost:27017"}]})'
+docker compose up -d --wait
 ```
 
-**Planned:** a `compose.yaml` that does this and the replica-set init automatically, so `docker compose up`
-is the whole setup.
+It listens on `127.0.0.1:27017` only. The local connection string is
+`mongodb://localhost:27017/locally?replicaSet=rs0`. The replica set member is registered as `localhost`,
+because the Laravel app runs on the host, not in Docker.
+
+Local MongoDB has no authentication yet. **Planned:** the two database users described in
+[audit log: immutability](audit.md#immutability), created by the same Compose setup.
+
+To start from an empty database, `docker compose down -v` removes the container and its volume.
 
 ### Testing
 
