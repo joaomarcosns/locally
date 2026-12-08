@@ -6,18 +6,18 @@ use App\Enums\TeamRole;
 use Database\Factories\TeamInvitationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use MongoDB\Laravel\Eloquent\Model;
 
 /**
- * @property int $id
+ * @property string $id
  * @property string $code
- * @property int $team_id
+ * @property string $team_id
  * @property string $email
  * @property TeamRole $role
- * @property int $invited_by
+ * @property string $invited_by
  * @property Carbon|null $expires_at
  * @property Carbon|null $accepted_at
  * @property Carbon|null $created_at

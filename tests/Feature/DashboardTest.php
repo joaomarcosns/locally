@@ -6,13 +6,13 @@ use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshMongoDatabase;
 
     public function test_guests_are_redirected_to_the_login_page()
     {
@@ -41,7 +41,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create(['name' => 'Laravel Team']);
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -71,7 +71,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         TeamInvitation::factory()->accepted()->create([
             'team_id' => $team->id,
@@ -96,7 +96,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->expired()->create([
             'team_id' => $team->id,
@@ -125,7 +125,7 @@ class DashboardTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->expired()->create([
             'team_id' => $team->id,

@@ -6,12 +6,12 @@ use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
 class PruneExpiredTeamInvitationsTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshMongoDatabase;
 
     public function test_expired_invitations_are_deleted_by_the_scheduled_cleanup(): void
     {
@@ -20,7 +20,7 @@ class PruneExpiredTeamInvitationsTest extends TestCase
         $owner = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $expiredInvitation = TeamInvitation::factory()->expired()->create([
             'team_id' => $team->id,

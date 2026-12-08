@@ -5,14 +5,14 @@ namespace Tests\Feature\Teams;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
+use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
 class TeamTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshMongoDatabase;
 
     public function test_the_teams_index_page_can_be_rendered()
     {
@@ -87,7 +87,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $team->addMember($user, TeamRole::Owner);
 
         $response = $this
             ->actingAs($user)
@@ -107,7 +107,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $team = Team::factory()->create(['name' => 'Original Name']);
 
-        $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $team->addMember($user, TeamRole::Owner);
 
         $response = $this
             ->actingAs($user)
@@ -129,8 +129,8 @@ class TeamTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($member)
@@ -146,7 +146,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $team->addMember($user, TeamRole::Owner);
 
         $response = $this
             ->actingAs($user)
@@ -166,7 +166,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $team->addMember($user, TeamRole::Owner);
 
         $response = $this
             ->actingAs($user)
@@ -187,13 +187,13 @@ class TeamTest extends TestCase
         $user = User::factory()->create(['name' => 'Mike']);
 
         $zuluTeam = Team::factory()->create(['name' => 'Zulu Team']);
-        $zuluTeam->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $zuluTeam->addMember($user, TeamRole::Owner);
 
         $alphaTeam = Team::factory()->create(['name' => 'Alpha Team']);
-        $alphaTeam->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $alphaTeam->addMember($user, TeamRole::Owner);
 
         $betaTeam = Team::factory()->create(['name' => 'Beta Team']);
-        $betaTeam->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $betaTeam->addMember($user, TeamRole::Owner);
 
         $user->update(['current_team_id' => $zuluTeam->id]);
 
@@ -217,7 +217,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $personalTeam = $user->personalTeam();
         $team = Team::factory()->create(['name' => 'Zulu Team']);
-        $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $team->addMember($user, TeamRole::Owner);
 
         $user->update(['current_team_id' => $team->id]);
 
@@ -241,7 +241,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $personalTeam = $user->personalTeam();
         $team = Team::factory()->create();
-        $team->members()->attach($user, ['role' => TeamRole::Owner->value]);
+        $team->addMember($user, TeamRole::Owner);
 
         $user->update(['current_team_id' => $personalTeam->id]);
 
@@ -266,8 +266,8 @@ class TeamTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($member)
@@ -285,14 +285,14 @@ class TeamTest extends TestCase
         $member = User::factory()->create(['name' => 'Mike']);
 
         $zuluTeam = Team::factory()->create(['name' => 'Zulu Team']);
-        $zuluTeam->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $zuluTeam->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $zuluTeam->addMember($owner, TeamRole::Owner);
+        $zuluTeam->addMember($member, TeamRole::Member);
 
         $alphaTeam = Team::factory()->create(['name' => 'Alpha Team']);
-        $alphaTeam->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $alphaTeam->addMember($member, TeamRole::Member);
 
         $betaTeam = Team::factory()->create(['name' => 'Beta Team']);
-        $betaTeam->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $betaTeam->addMember($member, TeamRole::Member);
 
         $member->update(['current_team_id' => $zuluTeam->id]);
 
@@ -325,7 +325,7 @@ class TeamTest extends TestCase
         $owner = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $response = $this
             ->actingAs($owner)
@@ -354,8 +354,8 @@ class TeamTest extends TestCase
         $member = User::factory()->create();
 
         $team = Team::factory()->create();
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $owner->update(['current_team_id' => $team->id]);
         $member->update(['current_team_id' => $team->id]);
@@ -397,8 +397,8 @@ class TeamTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($member)
@@ -414,7 +414,7 @@ class TeamTest extends TestCase
         $user = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($user, ['role' => TeamRole::Member->value]);
+        $team->addMember($user, TeamRole::Member);
 
         $response = $this
             ->actingAs($user)

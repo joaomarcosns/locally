@@ -6,17 +6,17 @@ use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Contracts\PasskeyLoginResponse;
+use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshMongoDatabase;
 
     public function test_login_screen_can_be_rendered()
     {
@@ -29,7 +29,7 @@ class AuthenticationTest extends TestCase
     {
         $owner = User::factory()->create();
         $team = Team::factory()->create(['name' => 'Laravel Team']);
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,

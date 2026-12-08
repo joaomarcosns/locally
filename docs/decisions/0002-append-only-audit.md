@@ -10,12 +10,12 @@ The log must be trustworthy enough to settle "who broke this string" and to rest
 
 Options considered:
 
-| Option | Summary | Why not chosen |
-|---|---|---|
-| Eloquent model observers | Record on `updated`/`created` events. | Skip mass updates and raw queries (bulk imports would leave no trace); have no access to actor or channel without global state. |
-| An auditing package | Drop-in model auditing. | The common Laravel packages assume SQL tables and observer-style capture, with the same gaps. |
-| Change streams | A MongoDB change stream consumer writes events. | Asynchronous, so a change can exist without its event; the consumer lacks actor and request context. |
-| **Explicit write in Actions** | Each Action writes its event in the same transaction as the change. | Chosen. |
+| Option                        | Summary                                                             | Why not chosen                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Eloquent model observers      | Record on `updated`/`created` events.                               | Skip mass updates and raw queries (bulk imports would leave no trace); have no access to actor or channel without global state. |
+| An auditing package           | Drop-in model auditing.                                             | The common Laravel packages assume SQL tables and observer-style capture, with the same gaps.                                   |
+| Change streams                | A MongoDB change stream consumer writes events.                     | Asynchronous, so a change can exist without its event; the consumer lacks actor and request context.                            |
+| **Explicit write in Actions** | Each Action writes its event in the same transaction as the change. | Chosen.                                                                                                                         |
 
 ## Decision
 

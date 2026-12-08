@@ -5,12 +5,12 @@ namespace Tests\Feature\Teams;
 use App\Enums\TeamRole;
 use App\Models\Team;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
 class TeamMemberTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshMongoDatabase;
 
     public function test_team_member_roles_can_be_updated_by_owners()
     {
@@ -18,8 +18,8 @@ class TeamMemberTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($owner)
@@ -31,7 +31,7 @@ class TeamMemberTest extends TestCase
 
         $this->assertEquals(
             TeamRole::Admin->value,
-            $team->members()->where('user_id', $member->id)->first()->pivot->role->value,
+            $member->teamRole($team)->value,
         );
     }
 
@@ -42,9 +42,9 @@ class TeamMemberTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($admin, TeamRole::Admin);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($admin)
@@ -61,8 +61,8 @@ class TeamMemberTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($owner)
@@ -80,9 +80,9 @@ class TeamMemberTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($admin, TeamRole::Admin);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($admin)
@@ -96,7 +96,7 @@ class TeamMemberTest extends TestCase
         $owner = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $response = $this
             ->actingAs($owner)
@@ -113,8 +113,8 @@ class TeamMemberTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($owner)
@@ -126,7 +126,7 @@ class TeamMemberTest extends TestCase
 
         $this->assertEquals(
             TeamRole::Member->value,
-            $team->members()->where('user_id', $member->id)->first()->pivot->role->value,
+            $member->teamRole($team)->value,
         );
     }
 
@@ -137,8 +137,8 @@ class TeamMemberTest extends TestCase
         $personalTeam = $member->personalTeam();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $member->update(['current_team_id' => $team->id]);
 

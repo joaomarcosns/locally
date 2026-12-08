@@ -19,15 +19,15 @@ flowchart LR
     ctrl --> res[Inertia response<br/>or API Resource]
 ```
 
-| Layer | Lives in | Does | Never does |
-|---|---|---|---|
-| Middleware | `app/Http/Middleware` | Resolve the team, check membership, attach request id. | Business rules. One existing exception: `EnsureTeamMembership` switches the user's `current_team_id`, which is session bookkeeping and is not audited. |
-| Form Request | `app/Http/Requests` | Validate and normalise input. | Touch the database except for existence checks. |
-| Policy | `app/Policies` | Decide whether the actor may do this to this resource. | Modify data. |
-| Controller | `app/Http/Controllers` | Glue: validate, authorize, call one Action, shape the response. | Contain business logic or write models. |
-| Action | `app/Actions` | One use case: rules, writes, audit event, transaction. | Read the request or return HTTP responses. |
-| Model | `app/Models` | Persistence, casts, relationships, query scopes. | Write audit events or call other Actions. |
-| Job | `app/Jobs` | Long or retryable work (imports, exports, mail). Calls Actions. | Write models directly. |
+| Layer        | Lives in               | Does                                                            | Never does                                                                                                                                             |
+| ------------ | ---------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Middleware   | `app/Http/Middleware`  | Resolve the team, check membership, attach request id.          | Business rules. One existing exception: `EnsureTeamMembership` switches the user's `current_team_id`, which is session bookkeeping and is not audited. |
+| Form Request | `app/Http/Requests`    | Validate and normalise input.                                   | Touch the database except for existence checks.                                                                                                        |
+| Policy       | `app/Policies`         | Decide whether the actor may do this to this resource.          | Modify data.                                                                                                                                           |
+| Controller   | `app/Http/Controllers` | Glue: validate, authorize, call one Action, shape the response. | Contain business logic or write models.                                                                                                                |
+| Action       | `app/Actions`          | One use case: rules, writes, audit event, transaction.          | Read the request or return HTTP responses.                                                                                                             |
+| Model        | `app/Models`           | Persistence, casts, relationships, query scopes.                | Write audit events or call other Actions.                                                                                                              |
+| Job          | `app/Jobs`             | Long or retryable work (imports, exports, mail). Calls Actions. | Write models directly.                                                                                                                                 |
 
 The starter kit uses Actions only partly: `app/Actions/Teams/CreateTeam.php` and `app/Actions/Fortify/*`.
 Every other team flow (update, delete, switch, leave, change or remove members, create, cancel, accept, or
@@ -39,8 +39,8 @@ New features follow the pattern from the start, grouped by domain: `app/Actions/
 ### Milestone order
 
 1. Build `AuditRecorder` and the `audit_events` collection.
-2. Port models to MongoDB and move the team flows above into audited Actions.
-3. Make the existing test suite pass on MongoDB.
+2. ~~Port models to MongoDB~~ (done) and move the team flows above into audited Actions.
+3. ~~Make the existing test suite pass on MongoDB~~ (done).
 4. Build projects, keys, the editor, and the API on top.
 
 This order is the builder's call made here: auditing team changes later would mean touching every team
@@ -52,99 +52,102 @@ who acted.
 
 ## MongoDB integration
 
-**Planned.** See [decision 0001](../decisions/0001-mongodb-only.md) for why everything moves to MongoDB.
+**Implemented.** Every collection lives in MongoDB; see [decision 0001](../decisions/0001-mongodb-only.md). The
+cache is the one exception: it lives in Redis.
 
 ### Packages and extensions
 
-| Requirement | Purpose |
-|---|---|
-| PHP extension `mongodb` (installed with `pecl install mongodb`) | Low-level driver. Not bundled with PHP. |
-| `mongodb/laravel-mongodb` (5.x, supports Laravel 12 and 13) | Eloquent models, query builder, schema builder for indexes, cache and queue drivers. |
+| Requirement                                                     | Purpose                                                                                |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| PHP extension `mongodb` (installed with `pecl install mongodb`) | Low-level driver. Not bundled with PHP.                                                |
+| `mongodb/laravel-mongodb` (5.x)                                 | Eloquent models, query builder, schema builder for indexes, session and queue drivers. |
+| `predis/predis`                                                 | Redis client for the cache. Pure PHP, so no second extension is needed.                |
 
 ### Models
 
-Every model extends `MongoDB\Laravel\Eloquent\Model` instead of `Illuminate\Database\Eloquent\Model`. User
-extends the package's authenticatable base so Fortify keeps working.
+`Team`, `Membership`, and `TeamInvitation` extend `MongoDB\Laravel\Eloquent\Model`. `User` extends
+`MongoDB\Laravel\Auth\User`, so Fortify keeps working. Passkeys come from the `laravel/passkeys` package;
+`App\Models\Passkey` extends its model with the `DocumentModel` trait and is registered with
+`Passkeys::usePasskeyModel()` in `FortifyServiceProvider`.
 
-Starter kit code that has to change, found by reading the current models:
+What changed from the SQL starter kit:
 
-| Today (SQL) | In MongoDB |
-|---|---|
-| `Team::members()` is a `belongsToMany` through the `team_members` pivot with a `role` column, using `App\Models\Membership` as the pivot model. | `members` becomes an embedded array on the team document. `Membership` becomes an embedded model. `User::teams()` queries `teams` by `members.user_id`. |
-| `$user->current_team_id` is an integer foreign key. | Stores an `ObjectId`. |
-| `@property int $id` docblocks and `int` type hints on IDs. | IDs are strings (ObjectId hex) in PHP. Type hints and route model binding change accordingly. |
-| SQL migrations in `database/migrations` create tables and columns. | Migrations only create collections, indexes, and validators. Columns are not declared. |
-| `SESSION_DRIVER`, `CACHE_STORE`, `QUEUE_CONNECTION` are `database` (SQL tables). | Point to MongoDB. |
+| SQL starter kit                                                                  | MongoDB                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Team::members()` and `User::teams()` are `belongsToMany` through a pivot table. | Memberships stay in their own `team_members` collection (`Membership` model). `members()` and `teams()` return query builders filtered by the membership IDs. `Team::addMember()` replaces `attach()`. |
+| IDs are integers.                                                                | IDs are strings (ObjectId hex) in PHP and TypeScript. Foreign keys (`team_id`, `user_id`, `current_team_id`) store the same strings.                                                                   |
+| `whereRaw('LOWER(email) = ?')` for case-insensitive email lookups.               | A case-insensitive anchored regex (`MongoDB\BSON\Regex`).                                                                                                                                              |
+| `orderByRaw('LOWER(teams.name)')`.                                               | Sorted in PHP; a user has few teams.                                                                                                                                                                   |
+| Migrations create tables and columns.                                            | Migrations only create collections and indexes.                                                                                                                                                        |
+| Foreign keys cascade deletes.                                                    | No cascades. Deletes that span collections run in the action or controller, in a transaction.                                                                                                          |
 
-**Open question:** passkeys come from the separate `laravel/passkeys` package (0.3), not from Fortify. It ships
-its own `Passkey` model and a SQL migration with a JSON `credential` column and a foreign key that deletes
-passkeys with their user. Whether it can run on a MongoDB model, and how that cascade is replaced, must be
-verified before migrating authentication.
+**Transactions cannot nest.** MongoDB rejects a transaction started inside another. Two consequences:
+
+- Actions that are called from other actions (`CreateTeam`) do not open their own transaction; their callers
+  wrap the call in `DB::transaction`.
+- `firstOrCreate` and `createOrFirst` open a nested savepoint transaction when called inside one. Check with a
+  query and create instead.
 
 ### Configuration
 
-The `.env` keys below are the target shape. Values are placeholders.
-
 ```dotenv
 DB_CONNECTION=mongodb
-MONGODB_URI="mongodb://<user>:<password>@localhost:27017/?replicaSet=rs0"
+MONGODB_URI=mongodb://127.0.0.1:27017/?replicaSet=rs0
 MONGODB_DATABASE=locally
 
 SESSION_DRIVER=mongodb
-CACHE_STORE=mongodb
 QUEUE_CONNECTION=mongodb
+CACHE_STORE=redis
+REDIS_CLIENT=predis
 ```
 
-**Open question:** confirm the exact session, cache, and queue driver names the package registers for the
-version installed, and adjust the `.env` keys above in the same change.
+The `mongodb` queue connection is defined in `config/queue.php`. Failed jobs use Laravel's `database-uuids`
+store on the `mongodb` connection, which writes through the MongoDB query builder.
 
 ### Local setup
 
 **Implemented.** MongoDB must run as a replica set because transactions (used by every audited write) need
-one. A single node is enough locally. `compose.yaml` at the repository root runs MongoDB 8 as the
-single-node replica set `rs0`, initiates it on first start, and keeps data in the `mongo-data` volume:
+one. A single node is enough locally. `compose.yaml` at the repository root runs:
+
+| Service | Image                   | Host port                             | Purpose                                                                       |
+| ------- | ----------------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
+| mongo   | `mongo:8`               | `127.0.0.1:27017`                     | Single-node replica set `rs0`, initiated on first start. Volume `mongo-data`. |
+| redis   | `redis:8-alpine`        | `127.0.0.1:6379`                      | Cache store. Volume `redis-data`.                                             |
+| mailpit | `axllent/mailpit:v1.27` | `127.0.0.1:1026` (SMTP), `8026` (web) | Catches every email the app sends.                                            |
 
 ```bash
 docker compose up -d --wait
+php artisan migrate
 ```
 
-It listens on `127.0.0.1:27017` only. The local connection string is
-`mongodb://localhost:27017/locally?replicaSet=rs0`. The replica set member is registered as `localhost`,
-because the Laravel app runs on the host, not in Docker.
+The replica set member is registered as `localhost`, because the Laravel app runs on the host, not in Docker.
+To start from an empty database, `docker compose down -v` removes the containers and their volumes.
 
 Local MongoDB has no authentication yet. **Planned:** the two database users described in
 [audit log: immutability](audit.md#immutability), created by the same Compose setup.
 
-To start from an empty database, `docker compose down -v` removes the container and its volume.
-
-The same Compose file runs **Mailpit**, which catches every email the app sends (invitations, password resets,
-verification) so nothing reaches a real inbox. `.env.example` points Laravel at it with `MAIL_MAILER=smtp`,
-`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1026`. Read the caught emails at `http://localhost:8026`. Host ports are
-1026 and 8026 rather than Mailpit's defaults (1025, 8025) so Locally can run next to other local stacks that
-already use them. Tests are unaffected: `phpunit.xml` sets `MAIL_MAILER=array`.
+Mailpit host ports are 1026 and 8026 rather than its defaults (1025, 8025) so Locally can run next to other
+local stacks that already use them. `.env.example` points Laravel at it with `MAIL_MAILER=smtp`,
+`MAIL_HOST=127.0.0.1`, `MAIL_PORT=1026`; read the caught emails at `http://localhost:8026`.
 
 ### Testing
 
-Laravel's `RefreshDatabase` trait wraps each test in a SQL transaction, which does not apply to MongoDB. Tests
-use a dedicated database (`MONGODB_DATABASE=locally_testing`) and clear collections between tests.
+Tests run against MongoDB in the `locally_testing` database (`phpunit.xml`). Laravel's `RefreshDatabase` does
+not work: it wraps each test in a transaction, and the application's own transactions would nest inside it.
+`Tests\RefreshMongoDatabase` replaces it: it runs `migrate:fresh` once per run, then empties every collection
+before each test. Cache, session, and queue use the `array` and `sync` drivers in tests, so Redis is not
+needed.
 
-The existing tests are PHPUnit-style classes (`public function test_...`) run by the Pest runner, and each
-class declares `use RefreshDatabase` itself. Replacing the trait means editing every test class, not only
-`tests/Pest.php`.
-
-**Open question:** `DatabaseTruncation`, dropping the database per test class, or a custom trait. Pick
-the fastest one that keeps tests independent, and document it here.
-
-The existing starter kit tests (94 at the time of writing) are the safety net for the migration: they must
-pass against MongoDB before any new feature is built on top.
+CI (`.github/workflows/tests.yml`) installs the `mongodb` PHP extension and starts MongoDB from `compose.yaml`
+before running `composer ci:check`.
 
 ## Authentication and authorization
 
 **Implemented** (web), **Planned** (API).
 
-| Caller | Authenticates with | Implemented by |
-|---|---|---|
-| Browser | Session cookie after login, 2FA, or passkey | Laravel Fortify (starter kit) |
+| Caller                        | Authenticates with                            | Implemented by                    |
+| ----------------------------- | --------------------------------------------- | --------------------------------- |
+| Browser                       | Session cookie after login, 2FA, or passkey   | Laravel Fortify (starter kit)     |
 | Machine (CLI, CI, app, agent) | `Authorization: Bearer lcl_...` project token | Custom guard reading `api_tokens` |
 
 Authorization runs in two steps:
@@ -158,11 +161,11 @@ Authorization runs in two steps:
 
 **Planned.** Work that can take longer than a request or must survive a failure runs on the queue:
 
-| Job | Why queued |
-|---|---|
-| `ImportTranslations` | A file with thousands of keys; runs in batches with per-batch transactions. |
-| Team invitation mail | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`). |
-| Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them. |
+| Job                                  | Why queued                                                                          |
+| ------------------------------------ | ----------------------------------------------------------------------------------- |
+| `ImportTranslations`                 | A file with thousands of keys; runs in batches with per-batch transactions.         |
+| Team invitation mail                 | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`). |
+| Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them.        |
 
 Exports are not queued: the API serves one locale per request, which is fast enough with the export index.
 **Open question:** a bulk "download all locales as an archive" feature, which would need a job and a place
@@ -173,12 +176,12 @@ Jobs call Actions and pass `Actor::system()` or the user who started them. Faile
 
 ## Errors
 
-| Situation | Web (Inertia) | API |
-|---|---|---|
-| Validation failed | Redirect back with errors under each field | `422` with field errors |
-| Not a member or not allowed | `403` page | `403` |
-| Version conflict | Editor shows both values | `409` with current document |
-| Not found or soft-deleted | `404` page | `404` |
-| Rate limited | Not applied | `429` with `Retry-After` |
+| Situation                   | Web (Inertia)                              | API                         |
+| --------------------------- | ------------------------------------------ | --------------------------- |
+| Validation failed           | Redirect back with errors under each field | `422` with field errors     |
+| Not a member or not allowed | `403` page                                 | `403`                       |
+| Version conflict            | Editor shows both values                   | `409` with current document |
+| Not found or soft-deleted   | `404` page                                 | `404`                       |
+| Rate limited                | Not applied                                | `429` with `Retry-After`    |
 
 API error bodies follow [the API docs](../api/README.md#errors).

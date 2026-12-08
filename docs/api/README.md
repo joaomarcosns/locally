@@ -8,14 +8,14 @@ translations. It is written to be followed by a person or by an agent without ot
 
 ## Basics
 
-| | |
-|---|---|
-| Base URL | `https://<your-locally-host>/api/v1` |
-| Format | JSON in and out, UTF-8. Send `Content-Type: application/json` and `Accept: application/json`. |
-| Authentication | `Authorization: Bearer <token>` with a project API token. |
-| Versioning | The major version is in the path. Additive changes (new fields, new endpoints) happen within `v1`; anything that breaks a client gets `v2`. |
-| Identifiers | Projects by `slug`. Keys by `namespace` and `key`, joined in the path as `namespace:key` and URL-encoded. Locales by BCP 47 tag (`pt-BR`). |
-| Times | ISO 8601 in UTC, for example `2026-12-05T08:02:00Z`. |
+|                |                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base URL       | `https://<your-locally-host>/api/v1`                                                                                                        |
+| Format         | JSON in and out, UTF-8. Send `Content-Type: application/json` and `Accept: application/json`.                                               |
+| Authentication | `Authorization: Bearer <token>` with a project API token.                                                                                   |
+| Versioning     | The major version is in the path. Additive changes (new fields, new endpoints) happen within `v1`; anything that breaks a client gets `v2`. |
+| Identifiers    | Projects by `slug`. Keys by `namespace` and `key`, joined in the path as `namespace:key` and URL-encoded. Locales by BCP 47 tag (`pt-BR`).  |
+| Times          | ISO 8601 in UTC, for example `2026-12-05T08:02:00Z`.                                                                                        |
 
 Clients must ignore fields they do not recognise. Locally adds fields within `v1` without notice.
 
@@ -36,12 +36,12 @@ token cannot be used to discover which projects exist.
 
 ### Scopes
 
-| Scope | Allows |
-|---|---|
-| `translations:read` | Read project info, keys, translations; export. |
-| `translations:write` | Create and update keys and translations; import. Implies nothing about delete. |
-| `keys:delete` | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
-| `audit:read` | Read the project's audit events. |
+| Scope                | Allows                                                                            |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `translations:read`  | Read project info, keys, translations; export.                                    |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.    |
+| `keys:delete`        | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
+| `audit:read`         | Read the project's audit events.                                                  |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -57,14 +57,14 @@ Scope: `translations:read`.
 
 ```json
 {
-  "data": {
-    "slug": "checkout-app",
-    "name": "Checkout app",
-    "base_locale": "en",
-    "locales": ["en", "pt-BR", "es"],
-    "require_review": true,
-    "updated_at": "2026-12-05T11:30:00Z"
-  }
+    "data": {
+        "slug": "checkout-app",
+        "name": "Checkout app",
+        "base_locale": "en",
+        "locales": ["en", "pt-BR", "es"],
+        "require_review": true,
+        "updated_at": "2026-12-05T11:30:00Z"
+    }
 }
 ```
 
@@ -76,23 +76,23 @@ GET /projects/{project}/locales/{locale}/translations
 
 Scope: `translations:read`. This is the endpoint apps and build steps call.
 
-| Query parameter | Default | Meaning |
-|---|---|---|
-| `format` | `json` | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
-| `states` | `approved` (or `approved,reviewed,draft` when the project does not require review) | Comma-separated states to include. |
-| `namespace` | all | Restrict to one namespace. |
-| `fallback` | `true` | Fill missing values from the project's fallback locale. |
+| Query parameter | Default                                                                            | Meaning                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `json`                                                                             | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
+| `states`        | `approved` (or `approved,reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
+| `namespace`     | all                                                                                | Restrict to one namespace.                                                                                                    |
+| `fallback`      | `true`                                                                             | Fill missing values from the project's fallback locale.                                                                       |
 
 Response with `format=json`:
 
 ```json
 {
-  "checkout": {
-    "button": {
-      "pay": "Pagar agora",
-      "cancel": "Cancel"
+    "checkout": {
+        "button": {
+            "pay": "Pagar agora",
+            "cancel": "Cancel"
+        }
     }
-  }
 }
 ```
 
@@ -110,34 +110,44 @@ GET /projects/{project}/keys
 
 Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
 
-| Query parameter | Meaning |
-|---|---|
-| `namespace` | Filter by namespace. |
-| `tag` | Filter by tag. Repeat for AND. |
-| `missing` | A locale; returns keys without a value in it. |
-| `state` | `locale:state`, for example `pt-BR:outdated`. |
+| Query parameter | Meaning                                                                 |
+| --------------- | ----------------------------------------------------------------------- |
+| `namespace`     | Filter by namespace.                                                    |
+| `tag`           | Filter by tag. Repeat for AND.                                          |
+| `missing`       | A locale; returns keys without a value in it.                           |
+| `state`         | `locale:state`, for example `pt-BR:outdated`.                           |
 | `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
-| `q` | Search in key, description, and values. |
+| `q`             | Search in key, description, and values.                                 |
 
 ```json
 {
-  "data": [
-    {
-      "id": "checkout:button.pay",
-      "namespace": "checkout",
-      "key": "button.pay",
-      "description": "Primary button on the payment step. Max 20 characters.",
-      "tags": ["mobile", "critical"],
-      "max_length": 20,
-      "version": 3,
-      "translations": {
-        "en":    { "value": "Pay now",     "state": "approved", "version": 2, "updated_at": "2026-12-04T09:10:00Z" },
-        "pt-BR": { "value": "Pagar agora", "state": "reviewed", "version": 7, "updated_at": "2026-12-05T08:02:00Z" }
-      },
-      "updated_at": "2026-12-05T08:05:00Z"
-    }
-  ],
-  "next_cursor": "eyJpZCI6IjY2NWYxYzJlOWIxZThhM2Q0YzJhMDMwMCJ9"
+    "data": [
+        {
+            "id": "checkout:button.pay",
+            "namespace": "checkout",
+            "key": "button.pay",
+            "description": "Primary button on the payment step. Max 20 characters.",
+            "tags": ["mobile", "critical"],
+            "max_length": 20,
+            "version": 3,
+            "translations": {
+                "en": {
+                    "value": "Pay now",
+                    "state": "approved",
+                    "version": 2,
+                    "updated_at": "2026-12-04T09:10:00Z"
+                },
+                "pt-BR": {
+                    "value": "Pagar agora",
+                    "state": "reviewed",
+                    "version": 7,
+                    "updated_at": "2026-12-05T08:02:00Z"
+                }
+            },
+            "updated_at": "2026-12-05T08:05:00Z"
+        }
+    ],
+    "next_cursor": "eyJpZCI6IjY2NWYxYzJlOWIxZThhM2Q0YzJhMDMwMCJ9"
 }
 ```
 
@@ -159,11 +169,11 @@ Scope: `translations:write`.
 
 ```json
 {
-  "namespace": "checkout",
-  "key": "button.retry",
-  "description": "Shown after a failed payment.",
-  "tags": ["mobile"],
-  "translations": { "en": "Try again" }
+    "namespace": "checkout",
+    "key": "button.retry",
+    "description": "Shown after a failed payment.",
+    "tags": ["mobile"],
+    "translations": { "en": "Try again" }
 }
 ```
 
@@ -216,10 +226,10 @@ POST /projects/{project}/imports
 Scope: `translations:write`. Multipart upload with `file`, `locale`, `format` (same formats as export), and
 `mode`:
 
-| Mode | Behaviour |
-|---|---|
+| Mode          | Behaviour                                                                   |
+| ------------- | --------------------------------------------------------------------------- |
 | `add_missing` | Creates keys and fills empty values. Never overwrites. Safe default for CI. |
-| `overwrite` | Also replaces existing values. Each replaced value is audited. |
+| `overwrite`   | Also replaces existing values. Each replaced value is audited.              |
 
 Imports run in the background. The response is `202` with an import id:
 
@@ -261,24 +271,30 @@ Errors use the Problem Details format (RFC 9457) with `Content-Type: application
 
 ```json
 {
-  "type": "https://<your-locally-host>/docs/errors/version-conflict",
-  "title": "The key changed since you read it",
-  "status": 409,
-  "detail": "Translation checkout:button.pay in pt-BR is at version 8; you sent expected_version 7.",
-  "current": { "id": "checkout:button.pay", "version": 3, "translations": { "pt-BR": { "value": "Pagar", "state": "draft", "version": 8 } } }
+    "type": "https://<your-locally-host>/docs/errors/version-conflict",
+    "title": "The key changed since you read it",
+    "status": 409,
+    "detail": "Translation checkout:button.pay in pt-BR is at version 8; you sent expected_version 7.",
+    "current": {
+        "id": "checkout:button.pay",
+        "version": 3,
+        "translations": {
+            "pt-BR": { "value": "Pagar", "state": "draft", "version": 8 }
+        }
+    }
 }
 ```
 
-| Status | When | What the client should do |
-|---|---|---|
-| `400` | Malformed JSON or parameters | Fix the request. |
-| `401` | Missing, invalid, expired, or revoked token | Stop. Get a new token. |
-| `403` | Token lacks the scope | Stop. Use a token with the right scope. |
-| `404` | Project, key, or locale not found, or not this token's project | Stop. Check identifiers. |
-| `409` | Version conflict, or key already exists | Re-read, decide, retry with the new version. |
-| `422` | Validation failed; `errors` lists each field | Fix the values. |
-| `429` | Rate limited | Wait for `Retry-After` seconds, then retry. |
-| `5xx` | Server error | Retry with exponential backoff, at most 5 times. Writes are safe to retry because they carry `expected_version`. |
+| Status | When                                                           | What the client should do                                                                                        |
+| ------ | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `400`  | Malformed JSON or parameters                                   | Fix the request.                                                                                                 |
+| `401`  | Missing, invalid, expired, or revoked token                    | Stop. Get a new token.                                                                                           |
+| `403`  | Token lacks the scope                                          | Stop. Use a token with the right scope.                                                                          |
+| `404`  | Project, key, or locale not found, or not this token's project | Stop. Check identifiers.                                                                                         |
+| `409`  | Version conflict, or key already exists                        | Re-read, decide, retry with the new version.                                                                     |
+| `422`  | Validation failed; `errors` lists each field                   | Fix the values.                                                                                                  |
+| `429`  | Rate limited                                                   | Wait for `Retry-After` seconds, then retry.                                                                      |
+| `5xx`  | Server error                                                   | Retry with exponential backoff, at most 5 times. Writes are safe to retry because they carry `expected_version`. |
 
 ## Rate limits
 

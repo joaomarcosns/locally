@@ -65,10 +65,10 @@ class TeamInvitationController extends Controller
         DB::transaction(function () use ($user, $invitation) {
             $team = $invitation->team;
 
-            $team->memberships()->firstOrCreate(
-                ['user_id' => $user->id],
-                ['role' => $invitation->role],
-            );
+            // Not firstOrCreate: it opens a nested transaction, which MongoDB cannot run.
+            if (! $user->belongsToTeam($team)) {
+                $team->addMember($user, $invitation->role);
+            }
 
             $invitation->update(['accepted_at' => now()]);
 

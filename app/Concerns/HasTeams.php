@@ -8,42 +8,35 @@ use App\Enums\TeamPermission;
 use App\Enums\TeamRole;
 use App\Models\Membership;
 use App\Models\Team;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\URL;
 
 trait HasTeams
 {
     /**
-     * Get all of the teams the user belongs to.
+     * Query the teams the user belongs to.
      *
-     * @return BelongsToMany<Team, $this>
+     * @return Builder<Team>
      */
-    public function teams(): BelongsToMany
+    public function teams(): Builder
     {
-        return $this->belongsToMany(Team::class, 'team_members', 'user_id', 'team_id')
-            ->withPivot(['role'])
-            ->withTimestamps();
+        return Team::query()->whereIn('id', $this->teamMemberships()->pluck('team_id')->all());
     }
 
     /**
-     * Get all of the teams the user owns.
+     * Query the teams the user owns.
      *
-     * @return HasManyThrough<Team, Membership, $this>
+     * @return Builder<Team>
      */
-    public function ownedTeams(): HasManyThrough
+    public function ownedTeams(): Builder
     {
-        return $this->hasManyThrough(
-            Team::class,
-            Membership::class,
-            'user_id',
-            'id',
-            'id',
-            'team_id',
-        )->where('team_members.role', TeamRole::Owner->value);
+        return Team::query()->whereIn('id', $this->teamMemberships()
+            ->where('role', TeamRole::Owner->value)
+            ->pluck('team_id')
+            ->all());
     }
 
     /**
@@ -72,7 +65,7 @@ trait HasTeams
     public function personalTeam(): ?Team
     {
         return $this->ownedTeams()
-            ->where('teams.is_personal', true)
+            ->where('is_personal', true)
             ->first();
     }
 
@@ -98,7 +91,7 @@ trait HasTeams
      */
     public function belongsToTeam(Team $team): bool
     {
-        return $this->teams()->where('teams.id', $team->id)->exists();
+        return $this->teamMemberships()->where('team_id', $team->id)->exists();
     }
 
     /**
@@ -181,8 +174,9 @@ trait HasTeams
     public function fallbackTeam(?Team $excluding = null): ?Team
     {
         return $this->teams()
-            ->when($excluding, fn ($query) => $query->where('teams.id', '!=', $excluding->id))
-            ->orderByRaw('LOWER(teams.name)')
+            ->when($excluding, fn ($query) => $query->where('id', '!=', $excluding->id))
+            ->get()
+            ->sortBy(fn (Team $team) => mb_strtolower($team->name))
             ->first();
     }
 

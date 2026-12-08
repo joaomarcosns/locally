@@ -6,24 +6,25 @@ in [`docs/`](docs/README.md); read the relevant page before changing behaviour.
 
 ## Current state
 
-The repository is the Laravel React starter kit (authentication, 2FA, passkeys, teams) on SQLite. Everything
-in `docs/` marked **Planned** is not built yet. The first milestone is moving the starter kit to MongoDB with
-all existing tests passing ([decision 0001](docs/decisions/0001-mongodb-only.md)).
+The repository is the Laravel React starter kit (authentication, 2FA, passkeys, teams) running on MongoDB,
+with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). Everything in `docs/` marked
+**Planned** is not built yet.
 
 ## Commands
 
-| Task | Command |
-|---|---|
-| Start MongoDB (single-node replica set) and Mailpit in Docker | `docker compose up -d --wait` |
-| Read emails sent by the app locally | Open `http://localhost:8026` (Mailpit) |
-| First setup | `composer run setup` |
-| Run app, queue, logs, and Vite together | `composer run dev` |
-| Backend tests only | `php artisan test` |
-| PHP format, static analysis, and tests | `composer test` |
-| Fix PHP formatting | `composer lint` |
-| Frontend lint and format check | `npm run check` |
-| Frontend type check | `npm run types:check` |
-| Everything CI runs | `composer ci:check` |
+| Task                                                      | Command                                                                           |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Start MongoDB (replica set), Redis, and Mailpit in Docker | `docker compose up -d --wait`                                                     |
+| Create collections and indexes                            | `php artisan migrate` (needs the PHP `mongodb` extension: `pecl install mongodb`) |
+| Read emails sent by the app locally                       | Open `http://localhost:8026` (Mailpit)                                            |
+| First setup                                               | `composer run setup`                                                              |
+| Run app, queue, logs, and Vite together                   | `composer run dev`                                                                |
+| Backend tests only                                        | `php artisan test`                                                                |
+| PHP format, static analysis, and tests                    | `composer test`                                                                   |
+| Fix PHP formatting                                        | `composer lint`                                                                   |
+| Frontend lint and format check                            | `npm run check`                                                                   |
+| Frontend type check                                       | `npm run types:check`                                                             |
+| Everything CI runs                                        | `composer ci:check`                                                               |
 
 Run `composer ci:check` before declaring a change done.
 
@@ -45,19 +46,22 @@ Run `composer ci:check` before declaring a change done.
    that changed. When you make a decision the docs leave open, record it where the open question was.
 8. **Ask instead of guessing** when the docs mark something as an open question and your change depends on it.
 9. **No secrets in the repository.** Use placeholders in docs and `.env.example`.
-10. **English** for code, comments, commit messages, and documentation.
+10. **MongoDB cannot nest transactions.** An action called by another action does not open its own
+    `DB::transaction`; its caller does. Do not use `firstOrCreate`/`createOrFirst` inside a transaction (they open
+    a nested one); query, then create. IDs are strings. See [backend: models](docs/architecture/backend.md#models).
+11. **English** for code, comments, commit messages, and documentation.
 
 ## Where things are
 
-| Path | Contains |
-|---|---|
-| `app/Actions` | Use cases. |
-| `app/Http/Controllers` | Web controllers; API controllers will live under `Api/V1`. |
+| Path                                           | Contains                                                                                   |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `app/Actions`                                  | Use cases.                                                                                 |
+| `app/Http/Controllers`                         | Web controllers; API controllers will live under `Api/V1`.                                 |
 | `app/Http/Middleware/EnsureTeamMembership.php` | Team access check for every `{current_team}` route and the `settings/teams/{team}` routes. |
-| `app/Models` | Eloquent models. |
-| `app/Enums` | `TeamRole`, `TeamPermission`. |
-| `resources/js/pages` | Inertia pages. |
-| `resources/js/components/ui` | shadcn/ui primitives. |
-| `routes/web.php`, `routes/settings.php` | Web routes. |
-| `tests/Feature`, `tests/Unit` | PHPUnit-style test classes run by Pest. |
-| `docs/` | Architecture, API contract, decisions. |
+| `app/Models`                                   | Eloquent models.                                                                           |
+| `app/Enums`                                    | `TeamRole`, `TeamPermission`.                                                              |
+| `resources/js/pages`                           | Inertia pages.                                                                             |
+| `resources/js/components/ui`                   | shadcn/ui primitives.                                                                      |
+| `routes/web.php`, `routes/settings.php`        | Web routes.                                                                                |
+| `tests/Feature`, `tests/Unit`                  | PHPUnit-style test classes run by Pest.                                                    |
+| `docs/`                                        | Architecture, API contract, decisions.                                                     |
