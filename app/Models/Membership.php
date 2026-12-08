@@ -5,13 +5,13 @@ namespace App\Models;
 use App\Enums\TeamRole;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
+use MongoDB\Laravel\Eloquent\Model;
 
 /**
- * @property int $id
- * @property int $team_id
- * @property int $user_id
+ * @property string $id
+ * @property string $team_id
+ * @property string $user_id
  * @property TeamRole $role
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -19,7 +19,7 @@ use Illuminate\Support\Carbon;
  * @property-read User $user
  */
 #[Fillable(['team_id', 'user_id', 'role'])]
-class Membership extends Pivot
+class Membership extends Model
 {
     /**
      * The table associated with the model.
@@ -27,13 +27,6 @@ class Membership extends Pivot
      * @var string
      */
     protected $table = 'team_members';
-
-    /**
-     * Indicates if the IDs are auto-incrementing.
-     *
-     * @var bool
-     */
-    public $incrementing = true;
 
     /**
      * Get the team that the membership belongs to.

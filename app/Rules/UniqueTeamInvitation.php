@@ -7,6 +7,7 @@ use App\Models\TeamInvitation;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
+use MongoDB\BSON\Regex;
 
 class UniqueTeamInvitation implements ValidationRule
 {
@@ -25,7 +26,7 @@ class UniqueTeamInvitation implements ValidationRule
         $email = strtolower($value);
 
         $isMember = $this->team->members()
-            ->whereRaw('LOWER(email) = ?', [$email])
+            ->where('email', new Regex('^'.preg_quote($email).'$', 'i'))
             ->exists();
 
         if ($isMember) {
@@ -35,7 +36,7 @@ class UniqueTeamInvitation implements ValidationRule
         }
 
         $hasPendingInvitation = TeamInvitation::where('team_id', $this->team->id)
-            ->whereRaw('LOWER(email) = ?', [$email])
+            ->where('email', new Regex('^'.preg_quote($email).'$', 'i'))
             ->whereNull('accepted_at')
             ->where(function ($query) {
                 $query->whereNull('expires_at')

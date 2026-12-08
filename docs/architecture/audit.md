@@ -25,65 +25,65 @@ errors, and performance belong in application logs, not here.
 
 ```json
 {
-  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0900" },
-  "occurred_at": { "$date": "2026-12-05T08:02:00.123Z" },
-  "action": "translation.updated",
-  "actor": {
-    "type": "user",
-    "id": { "$oid": "665f1c2e9b1e8a3d4c2a0101" },
-    "display": "Maria Souza"
-  },
-  "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
-  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
-  "subject": {
-    "type": "translation_key",
-    "id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
-    "label": "checkout:button.pay",
-    "locale": "pt-BR"
-  },
-  "changes": {
-    "value": { "before": "Pagar", "after": "Pagar agora" },
-    "state": { "before": "approved", "after": "draft" }
-  },
-  "subject_version": 5,
-  "context": {
-    "channel": "web",
-    "request_id": "01JF3Z8Q4W6X9V2N7C5B1M0K8D",
-    "ip": "203.0.113.24",
-    "user_agent": "Mozilla/5.0 (Macintosh; ...)"
-  },
-  "schema_version": 1
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0900" },
+    "occurred_at": { "$date": "2026-12-05T08:02:00.123Z" },
+    "action": "translation.updated",
+    "actor": {
+        "type": "user",
+        "id": { "$oid": "665f1c2e9b1e8a3d4c2a0101" },
+        "display": "Maria Souza"
+    },
+    "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+    "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "subject": {
+        "type": "translation_key",
+        "id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
+        "label": "checkout:button.pay",
+        "locale": "pt-BR"
+    },
+    "changes": {
+        "value": { "before": "Pagar", "after": "Pagar agora" },
+        "state": { "before": "approved", "after": "draft" }
+    },
+    "subject_version": 5,
+    "context": {
+        "channel": "web",
+        "request_id": "01JF3Z8Q4W6X9V2N7C5B1M0K8D",
+        "ip": "203.0.113.24",
+        "user_agent": "Mozilla/5.0 (Macintosh; ...)"
+    },
+    "schema_version": 1
 }
 ```
 
-| Field | Notes |
-|---|---|
-| `action` | `<subject>.<verb>` in past tense. The catalogue below is the full list; adding one is a code change. |
-| `actor.type` | `user`, `api_token`, or `system` (scheduled jobs, migrations). |
-| `actor.display` | Snapshot of the name or token name at the time. Stays readable after the user is renamed or deleted. |
-| `subject.label` | Snapshot of a human-readable identifier, for the same reason. |
-| `changes` | Only the fields that changed, each with `before` and `after`. Creation has `before: null`; deletion has `after: null`. |
-| `subject_version` | The version of the changed unit after the change: the translation's version when `subject.locale` is set, otherwise the key's or project's `version`. `null` for subjects without a version (teams, members, invitations, tokens). |
-| `context.channel` | `web`, `api`, `cli`, `import`, or `system`. |
-| `context.request_id` | Ties the event to application logs for the same request. |
-| `schema_version` | Version of this event shape. Readers must handle every version ever written. |
+| Field                | Notes                                                                                                                                                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`             | `<subject>.<verb>` in past tense. The catalogue below is the full list; adding one is a code change.                                                                                                                               |
+| `actor.type`         | `user`, `api_token`, or `system` (scheduled jobs, migrations).                                                                                                                                                                     |
+| `actor.display`      | Snapshot of the name or token name at the time. Stays readable after the user is renamed or deleted.                                                                                                                               |
+| `subject.label`      | Snapshot of a human-readable identifier, for the same reason.                                                                                                                                                                      |
+| `changes`            | Only the fields that changed, each with `before` and `after`. Creation has `before: null`; deletion has `after: null`.                                                                                                             |
+| `subject_version`    | The version of the changed unit after the change: the translation's version when `subject.locale` is set, otherwise the key's or project's `version`. `null` for subjects without a version (teams, members, invitations, tokens). |
+| `context.channel`    | `web`, `api`, `cli`, `import`, or `system`.                                                                                                                                                                                        |
+| `context.request_id` | Ties the event to application logs for the same request.                                                                                                                                                                           |
+| `schema_version`     | Version of this event shape. Readers must handle every version ever written.                                                                                                                                                       |
 
 Secrets never enter `changes`. Password hashes, 2FA secrets, token hashes, and passkey material are recorded
 as `"[redacted]"` so the event still shows that they changed.
 
 ## Action catalogue
 
-| Action | Subject |
-|---|---|
-| `team.created`, `team.updated`, `team.deleted` | team |
-| `member.added`, `member.role_changed`, `member.removed` | team (member in `changes`) |
-| `invitation.created`, `invitation.cancelled`, `invitation.accepted`, `invitation.declined` | team invitation |
-| `project.created`, `project.updated`, `project.deleted`, `project.locale_added`, `project.locale_removed` | project |
-| `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored` | translation key |
-| `translation.updated`, `translation.state_changed` | translation key with `locale` |
-| `import.completed` | project (counts in `changes`, one `key.*` or `translation.*` event per key as well) |
-| `api_token.created`, `api_token.revoked` | API token |
-| `user.deleted` | user (one event per team the user leaves, so each team's log explains the lost member) |
+| Action                                                                                                    | Subject                                                                                |
+| --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `team.created`, `team.updated`, `team.deleted`                                                            | team                                                                                   |
+| `member.added`, `member.role_changed`, `member.removed`                                                   | team (member in `changes`)                                                             |
+| `invitation.created`, `invitation.cancelled`, `invitation.accepted`, `invitation.declined`                | team invitation                                                                        |
+| `project.created`, `project.updated`, `project.deleted`, `project.locale_added`, `project.locale_removed` | project                                                                                |
+| `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored`                                | translation key                                                                        |
+| `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
+| `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |
+| `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
+| `user.deleted`                                                                                            | user (one event per team the user leaves, so each team's log explains the lost member) |
 
 Deliberately **not** audited, because they are bookkeeping rather than content changes: `api_tokens.last_used_at`
 updates, and `current_team_id` switches done by `EnsureTeamMembership`.
@@ -162,12 +162,12 @@ event to the hash of the previous one per project, or periodic export to write-o
 
 ## Indexes
 
-| Index | Serves |
-|---|---|
-| `{ project_id: 1, occurred_at: -1 }` | Project activity feed. |
-| `{ "subject.id": 1, occurred_at: -1 }` | Key history page in the editor. |
-| `{ team_id: 1, occurred_at: -1 }` | Team-wide audit view for owners and admins. |
-| `{ "actor.id": 1, occurred_at: -1 }` | "What did this user or token change?" |
+| Index                                  | Serves                                      |
+| -------------------------------------- | ------------------------------------------- |
+| `{ project_id: 1, occurred_at: -1 }`   | Project activity feed.                      |
+| `{ "subject.id": 1, occurred_at: -1 }` | Key history page in the editor.             |
+| `{ team_id: 1, occurred_at: -1 }`      | Team-wide audit view for owners and admins. |
+| `{ "actor.id": 1, occurred_at: -1 }`   | "What did this user or token change?"       |
 
 ## Reading the log
 

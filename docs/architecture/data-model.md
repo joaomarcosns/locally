@@ -1,15 +1,16 @@
 # Data model
 
-**Planned.** Today the starter kit stores everything in SQLite. The target is MongoDB for every
-collection, as decided in [decision 0001](../decisions/0001-mongodb-only.md).
+**Implemented** for the starter kit collections (users, passkeys, teams, memberships, invitations, sessions,
+jobs); **Planned** for the rest. Every collection lives in MongoDB, as decided in
+[decision 0001](../decisions/0001-mongodb-only.md); the cache lives in Redis.
 
 ## Design rules
 
 1. **Model around reads.** The editor loads one key with all its locales at once, and the API exports one
    locale for a whole project. Documents are shaped for those two reads.
 2. **Embed what is owned and bounded; reference what is shared or unbounded.** A key owns its translations
-   (bounded by the number of locales), so they are embedded. A team's members are bounded and read together,
-   so they are embedded. Audit events are unbounded, so they live in their own collection.
+   (bounded by the number of locales), so they are embedded. Team membership keeps its own collection (see
+   [`teams`](#teams)). Audit events are unbounded, so they live in their own collection.
 3. **Every unit that users edit concurrently carries a `version` integer**: each translation (one key in one
    locale), each key's metadata, and each project. See [concurrency](#concurrency).
 4. **IDs are MongoDB `ObjectId`s.** Public URLs use slugs or the key string, never raw IDs, where the
@@ -22,7 +23,8 @@ collection, as decided in [decision 0001](../decisions/0001-mongodb-only.md).
 
 ```mermaid
 erDiagram
-    users ||--o{ teams : "member of (embedded members[])"
+    users ||--o{ team_members : "member of"
+    teams ||--o{ team_members : has
     teams ||--o{ team_invitations : has
     teams ||--o{ projects : owns
     projects ||--o{ translation_keys : contains
@@ -32,45 +34,58 @@ erDiagram
     projects ||--o{ audit_events : scopes
 ```
 
-| Collection | Origin | Holds |
-|---|---|---|
-| `users` | Starter kit | Account, password hash, 2FA secret, `current_team_id`. |
-| `passkeys` | Starter kit | WebAuthn credentials per user. |
-| `teams` | Starter kit, reshaped | Team plus embedded `members[]` (replaces the `team_members` pivot table). |
-| `team_invitations` | Starter kit | Pending invitations by email. |
-| `projects` | New | Translatable product: locales, base locale, settings. |
-| `translation_keys` | New | One document per key, with every locale's translation embedded. |
-| `api_tokens` | New | Hashed project-scoped tokens with scopes. |
-| `imports` | New | One document per import job: status, counts, rejected rows. |
-| `audit_events` | New | Insert-only change log. See [audit log](audit.md). |
-| `sessions`, `cache`, `jobs`, `failed_jobs` | Framework | Laravel infrastructure, stored in MongoDB. |
+| Collection                        | Origin      | Holds                                                             |
+| --------------------------------- | ----------- | ----------------------------------------------------------------- |
+| `users`                           | Starter kit | Account, password hash, 2FA secret, `current_team_id`.            |
+| `passkeys`                        | Starter kit | WebAuthn credentials per user.                                    |
+| `teams`                           | Starter kit | Team name, slug, personal flag.                                   |
+| `team_members`                    | Starter kit | One membership per user and team, with the role.                  |
+| `team_invitations`                | Starter kit | Pending invitations by email.                                     |
+| `projects`                        | New         | Translatable product: locales, base locale, settings.             |
+| `translation_keys`                | New         | One document per key, with every locale's translation embedded.   |
+| `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                         |
+| `imports`                         | New         | One document per import job: status, counts, rejected rows.       |
+| `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                |
+| `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis. |
 
 ## Documents
 
 ### `teams`
 
-The starter kit keeps membership in a `team_members` pivot table with a `role` column. In MongoDB the
-members are embedded, because a team page always needs them and a team has tens of members, not thousands.
+**Implemented.** Membership lives in its own `team_members` collection, one document per member, as the SQL
+starter kit's pivot table did. A team document holds only the team:
 
 ```json
 {
-  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
-  "name": "Acme Mobile",
-  "slug": "acme-mobile",
-  "is_personal": false,
-  "members": [
-    { "user_id": { "$oid": "665f1c2e9b1e8a3d4c2a0100" }, "role": "owner", "created_at": { "$date": "2026-12-01T10:00:00Z" }, "updated_at": { "$date": "2026-12-01T10:00:00Z" } },
-    { "user_id": { "$oid": "665f1c2e9b1e8a3d4c2a0101" }, "role": "member", "created_at": { "$date": "2026-12-03T14:20:00Z" }, "updated_at": { "$date": "2026-12-03T14:20:00Z" } }
-  ],
-  "created_at": { "$date": "2026-12-01T10:00:00Z" },
-  "updated_at": { "$date": "2026-12-03T14:20:00Z" },
-  "deleted_at": null
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+    "name": "Acme Mobile",
+    "slug": "acme-mobile",
+    "is_personal": false,
+    "created_at": { "$date": "2026-12-01T10:00:00Z" },
+    "updated_at": { "$date": "2026-12-03T14:20:00Z" },
+    "deleted_at": null
 }
 ```
 
-Each embedded member keeps the pivot's `created_at` and `updated_at` (the starter kit uses `withTimestamps()`).
-The pivot's own auto-increment `id` is dropped: a member is identified by `user_id` within the team, and
-`members.user_id` is kept unique per team by the Actions that add members.
+```json
+// team_members
+{
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "team_id": "665f1c2e9b1e8a3d4c2a0001",
+    "user_id": "665f1c2e9b1e8a3d4c2a0100",
+    "role": "owner",
+    "created_at": { "$date": "2026-12-01T10:00:00Z" },
+    "updated_at": { "$date": "2026-12-01T10:00:00Z" }
+}
+```
+
+Foreign keys are stored as ObjectId hex strings, the form Eloquent hands to PHP. A unique index on
+`{ team_id, user_id }` keeps one membership per user and team.
+
+Why a collection and not an embedded `members[]` array, which this page planned first: the starter kit's
+controllers, policies, and tests already work with a `Membership` model, so the port keeps them unchanged,
+and "which teams am I in?" is an indexed query on `user_id` either way. Embedding stays possible later if
+reading a team with its members becomes a hot path.
 
 Roles stay the starter kit's `owner`, `admin`, `member` (`App\Enums\TeamRole`). Translation-specific
 permissions are an **open question**: whether to add roles such as `translator` and `reviewer`, or
@@ -80,19 +95,19 @@ per-project grants on top of team roles.
 
 ```json
 {
-  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
-  "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
-  "slug": "checkout-app",
-  "name": "Checkout app",
-  "base_locale": "en",
-  "locales": ["en", "pt-BR", "es"],
-  "settings": {
-    "require_review": true,
-    "fallback_locale": "en"
-  },
-  "version": 3,
-  "created_at": { "$date": "2026-12-04T09:00:00Z" },
-  "updated_at": { "$date": "2026-12-05T11:30:00Z" }
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+    "slug": "checkout-app",
+    "name": "Checkout app",
+    "base_locale": "en",
+    "locales": ["en", "pt-BR", "es"],
+    "settings": {
+        "require_review": true,
+        "fallback_locale": "en"
+    },
+    "version": 3,
+    "created_at": { "$date": "2026-12-04T09:00:00Z" },
+    "updated_at": { "$date": "2026-12-05T11:30:00Z" }
 }
 ```
 
@@ -105,22 +120,40 @@ The central collection. One document is one key in one project, with all its loc
 
 ```json
 {
-  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
-  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
-  "namespace": "checkout",
-  "key": "button.pay",
-  "description": "Primary button on the payment step. Max 20 characters.",
-  "tags": ["mobile", "critical"],
-  "max_length": 20,
-  "translations": {
-    "en":    { "value": "Pay now",     "state": "approved", "version": 2, "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0100" }, "updated_at": { "$date": "2026-12-04T09:10:00Z" } },
-    "pt-BR": { "value": "Pagar agora", "state": "reviewed", "version": 4, "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0101" }, "updated_at": { "$date": "2026-12-05T08:02:00Z" } },
-    "es":    { "value": "Pagar ahora", "state": "draft",    "version": 1, "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0101" }, "updated_at": { "$date": "2026-12-05T08:05:00Z" } }
-  },
-  "version": 3,
-  "created_at": { "$date": "2026-12-04T09:10:00Z" },
-  "updated_at": { "$date": "2026-12-05T08:05:00Z" },
-  "deleted_at": null
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
+    "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "namespace": "checkout",
+    "key": "button.pay",
+    "description": "Primary button on the payment step. Max 20 characters.",
+    "tags": ["mobile", "critical"],
+    "max_length": 20,
+    "translations": {
+        "en": {
+            "value": "Pay now",
+            "state": "approved",
+            "version": 2,
+            "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0100" },
+            "updated_at": { "$date": "2026-12-04T09:10:00Z" }
+        },
+        "pt-BR": {
+            "value": "Pagar agora",
+            "state": "reviewed",
+            "version": 4,
+            "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0101" },
+            "updated_at": { "$date": "2026-12-05T08:02:00Z" }
+        },
+        "es": {
+            "value": "Pagar ahora",
+            "state": "draft",
+            "version": 1,
+            "updated_by": { "$oid": "665f1c2e9b1e8a3d4c2a0101" },
+            "updated_at": { "$date": "2026-12-05T08:05:00Z" }
+        }
+    },
+    "version": 3,
+    "created_at": { "$date": "2026-12-04T09:10:00Z" },
+    "updated_at": { "$date": "2026-12-05T08:05:00Z" },
+    "deleted_at": null
 }
 ```
 
@@ -171,17 +204,17 @@ other locale that was `reviewed` or `approved` to `outdated`, in the same write.
 
 ```json
 {
-  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" },
-  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
-  "name": "GitHub Actions",
-  "token_hash": "sha256:<hex digest>",
-  "prefix": "lcl_8f3a",
-  "scopes": ["translations:read", "translations:write"],
-  "created_by": { "$oid": "665f1c2e9b1e8a3d4c2a0100" },
-  "last_used_at": { "$date": "2026-12-06T22:00:00Z" },
-  "expires_at": null,
-  "revoked_at": null,
-  "created_at": { "$date": "2026-12-04T09:20:00Z" }
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" },
+    "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "name": "GitHub Actions",
+    "token_hash": "sha256:<hex digest>",
+    "prefix": "lcl_8f3a",
+    "scopes": ["translations:read", "translations:write"],
+    "created_by": { "$oid": "665f1c2e9b1e8a3d4c2a0100" },
+    "last_used_at": { "$date": "2026-12-06T22:00:00Z" },
+    "expires_at": null,
+    "revoked_at": null,
+    "created_at": { "$date": "2026-12-04T09:20:00Z" }
 }
 ```
 
@@ -192,18 +225,26 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
 
 ```json
 {
-  "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0a00" },
-  "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
-  "locale": "en",
-  "format": "json",
-  "mode": "add_missing",
-  "status": "completed",
-  "counts": { "created": 12, "updated": 0, "skipped": 340, "rejected": 1 },
-  "failed_batches": [],
-  "rejected_rows": [{ "key": "checkout:Bad Key", "reason": "Key contains invalid characters." }],
-  "actor": { "type": "api_token", "id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" } },
-  "created_at": { "$date": "2026-12-06T22:00:00Z" },
-  "finished_at": { "$date": "2026-12-06T22:00:04Z" }
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0a00" },
+    "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "locale": "en",
+    "format": "json",
+    "mode": "add_missing",
+    "status": "completed",
+    "counts": { "created": 12, "updated": 0, "skipped": 340, "rejected": 1 },
+    "failed_batches": [],
+    "rejected_rows": [
+        {
+            "key": "checkout:Bad Key",
+            "reason": "Key contains invalid characters."
+        }
+    ],
+    "actor": {
+        "type": "api_token",
+        "id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" }
+    },
+    "created_at": { "$date": "2026-12-06T22:00:00Z" },
+    "finished_at": { "$date": "2026-12-06T22:00:04Z" }
 }
 ```
 
@@ -216,20 +257,20 @@ Described in full in [audit log](audit.md#event-shape).
 
 ## Indexes
 
-| Collection | Index | Why |
-|---|---|---|
-| `users` | `{ email: 1 }` unique | Login lookup; one account per email. |
-| `teams` | `{ slug: 1 }` unique | Teams are routed by slug. |
-| `teams` | `{ "members.user_id": 1 }` | "Which teams am I in?" |
-| `team_invitations` | `{ code: 1 }` unique | The invitation link's code (starter kit). |
-| `team_invitations` | `{ team_id: 1, email: 1 }` (not unique) | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of *pending* invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
-| `projects` | `{ team_id: 1, slug: 1 }` unique | Project URLs are unique per team. |
-| `translation_keys` | `{ project_id: 1, namespace: 1, key: 1 }` unique | Key identity and the export scan. |
-| `translation_keys` | `{ project_id: 1, updated_at: -1 }` | "Recently changed" list and incremental sync. |
-| `translation_keys` | `{ project_id: 1, tags: 1 }` | Tag filters in the editor. |
-| `translation_keys` | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only). |
-| `api_tokens` | `{ token_hash: 1 }` unique | Authenticate a request in one lookup. |
-| `audit_events` | see [audit log](audit.md#indexes) | |
+| Collection         | Index                                                                      | Why                                                                                                                                                                                                    |
+| ------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`            | `{ email: 1 }` unique                                                      | Login lookup; one account per email.                                                                                                                                                                   |
+| `teams`            | `{ slug: 1 }` unique                                                       | Teams are routed by slug.                                                                                                                                                                              |
+| `team_members`     | `{ team_id: 1, user_id: 1 }` unique, `{ user_id: 1 }`                      | One membership per user and team; "which teams am I in?"                                                                                                                                               |
+| `team_invitations` | `{ code: 1 }` unique                                                       | The invitation link's code (starter kit).                                                                                                                                                              |
+| `team_invitations` | `{ team_id: 1, email: 1 }` (not unique)                                    | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of _pending_ invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
+| `projects`         | `{ team_id: 1, slug: 1 }` unique                                           | Project URLs are unique per team.                                                                                                                                                                      |
+| `translation_keys` | `{ project_id: 1, namespace: 1, key: 1 }` unique                           | Key identity and the export scan.                                                                                                                                                                      |
+| `translation_keys` | `{ project_id: 1, updated_at: -1 }`                                        | "Recently changed" list and incremental sync.                                                                                                                                                          |
+| `translation_keys` | `{ project_id: 1, tags: 1 }`                                               | Tag filters in the editor.                                                                                                                                                                             |
+| `translation_keys` | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only).                                                                                                  |
+| `api_tokens`       | `{ token_hash: 1 }` unique                                                 | Authenticate a request in one lookup.                                                                                                                                                                  |
+| `audit_events`     | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 
 Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every
 environment gets the same set. A migration that adds a unique index to existing data must first check for
@@ -242,12 +283,19 @@ conditional on the version of the unit being changed. Saving one translation che
 
 ```js
 db.translation_keys.updateOne(
-  { _id: ObjectId("665f1c2e9b1e8a3d4c2a0300"), "translations.pt-BR.version": 4 },
-  {
-    $set: { "translations.pt-BR.value": "Pagar já", "translations.pt-BR.state": "draft", updated_at: new Date() },
-    $inc: { "translations.pt-BR.version": 1 }
-  }
-)
+    {
+        _id: ObjectId('665f1c2e9b1e8a3d4c2a0300'),
+        'translations.pt-BR.version': 4,
+    },
+    {
+        $set: {
+            'translations.pt-BR.value': 'Pagar já',
+            'translations.pt-BR.state': 'draft',
+            updated_at: new Date(),
+        },
+        $inc: { 'translations.pt-BR.version': 1 },
+    },
+);
 ```
 
 Editing key metadata checks the top-level `version`. Editing the **base locale** value also moves the other

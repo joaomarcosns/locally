@@ -66,7 +66,11 @@ flowchart TB
         core[(users, teams, invitations,<br/>projects, api_tokens)]
         content[(translation_keys)]
         log[(audit_events<br/>insert-only)]
-        infra[(sessions, cache, jobs)]
+        infra[(sessions, jobs)]
+    end
+
+    subgraph redis[Redis]
+        cachestore[(cache)]
     end
 
     react -- Inertia requests --> webroutes
@@ -81,16 +85,17 @@ flowchart TB
     models --> content
     audit --> log
     laravel --> infra
+    laravel --> cachestore
 ```
 
-| Component | Status | Responsibility |
-|---|---|---|
-| React pages and Inertia client | Implemented (auth, settings, teams) | Render screens; send form posts and visits through Inertia. |
-| Web routes and Fortify | Implemented | Login, registration, 2FA, passkeys, email verification, team membership checks. |
-| Actions (`app/Actions`) | Implemented pattern, Planned for translations | One class per use case. The only place business rules and audit writes live. |
-| AuditRecorder | Planned | Builds and writes audit events inside the same transaction as the change. |
-| API routes | Planned | Token-authenticated JSON API described in [the API docs](../api/README.md). |
-| MongoDB models | Planned | Every model moves from SQLite to MongoDB. See [decision 0001](../decisions/0001-mongodb-only.md). |
+| Component                      | Status                                        | Responsibility                                                                                                   |
+| ------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| React pages and Inertia client | Implemented (auth, settings, teams)           | Render screens; send form posts and visits through Inertia.                                                      |
+| Web routes and Fortify         | Implemented                                   | Login, registration, 2FA, passkeys, email verification, team membership checks.                                  |
+| Actions (`app/Actions`)        | Implemented pattern, Planned for translations | One class per use case. The only place business rules and audit writes live.                                     |
+| AuditRecorder                  | Planned                                       | Builds and writes audit events inside the same transaction as the change.                                        |
+| API routes                     | Planned                                       | Token-authenticated JSON API described in [the API docs](../api/README.md).                                      |
+| MongoDB models                 | Implemented                                   | Every model is stored in MongoDB; the cache is in Redis. See [decision 0001](../decisions/0001-mongodb-only.md). |
 
 ## A change, end to end
 

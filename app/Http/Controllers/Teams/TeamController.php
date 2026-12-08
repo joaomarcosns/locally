@@ -38,7 +38,7 @@ class TeamController extends Controller
     {
         Gate::authorize('create', Team::class);
 
-        $team = $createTeam->handle($request->user(), $request->validated('name'));
+        $team = DB::transaction(fn () => $createTeam->handle($request->user(), $request->validated('name')));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team created.')]);
 
@@ -61,9 +61,8 @@ class TeamController extends Controller
                 'slug' => $team->slug,
                 'isPersonal' => $team->is_personal,
             ],
-            'members' => $team->members()->get()->map(function (User $member) {
-                /** @var Membership $membership */
-                $membership = $member->getRelation('pivot');
+            'members' => $team->memberships()->with('user')->get()->map(function (Membership $membership) {
+                $member = $membership->user;
 
                 return [
                     'id' => $member->id,

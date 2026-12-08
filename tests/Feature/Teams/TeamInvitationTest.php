@@ -7,13 +7,13 @@ use App\Models\Team;
 use App\Models\TeamInvitation;
 use App\Models\User;
 use App\Notifications\Teams\TeamInvitation as TeamInvitationNotification;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
 class TeamInvitationTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshMongoDatabase;
 
     public function test_team_invitations_can_be_created()
     {
@@ -22,7 +22,7 @@ class TeamInvitationTest extends TestCase
         $owner = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $response = $this
             ->actingAs($owner)
@@ -46,7 +46,7 @@ class TeamInvitationTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -65,7 +65,7 @@ class TeamInvitationTest extends TestCase
         $owner = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -87,8 +87,8 @@ class TeamInvitationTest extends TestCase
         $admin = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($admin, ['role' => TeamRole::Admin->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($admin, TeamRole::Admin);
 
         $response = $this
             ->actingAs($admin)
@@ -108,8 +108,8 @@ class TeamInvitationTest extends TestCase
         $member = User::factory()->create(['email' => 'member@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($owner)
@@ -127,7 +127,7 @@ class TeamInvitationTest extends TestCase
 
         $owner = User::factory()->create();
         $team = Team::factory()->create();
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -151,8 +151,8 @@ class TeamInvitationTest extends TestCase
         $member = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
-        $team->members()->attach($member, ['role' => TeamRole::Member->value]);
+        $team->addMember($owner, TeamRole::Owner);
+        $team->addMember($member, TeamRole::Member);
 
         $response = $this
             ->actingAs($member)
@@ -169,7 +169,7 @@ class TeamInvitationTest extends TestCase
         $owner = User::factory()->create();
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -193,7 +193,7 @@ class TeamInvitationTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -219,7 +219,7 @@ class TeamInvitationTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -244,7 +244,7 @@ class TeamInvitationTest extends TestCase
         $uninvitedUser = User::factory()->create(['email' => 'uninvited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -269,7 +269,7 @@ class TeamInvitationTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->accepted()->create([
             'team_id' => $team->id,
@@ -294,7 +294,7 @@ class TeamInvitationTest extends TestCase
         $uninvitedUser = User::factory()->create(['email' => 'uninvited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->create([
             'team_id' => $team->id,
@@ -317,7 +317,7 @@ class TeamInvitationTest extends TestCase
         $invitedUser = User::factory()->create(['email' => 'invited@example.com']);
         $team = Team::factory()->create();
 
-        $team->members()->attach($owner, ['role' => TeamRole::Owner->value]);
+        $team->addMember($owner, TeamRole::Owner);
 
         $invitation = TeamInvitation::factory()->expired()->create([
             'team_id' => $team->id,

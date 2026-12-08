@@ -6,16 +6,16 @@ use App\Concerns\GeneratesUniqueTeamSlugs;
 use App\Enums\TeamRole;
 use Database\Factories\TeamFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use MongoDB\Laravel\Eloquent\Model;
 
 /**
- * @property int $id
+ * @property string $id
  * @property string $name
  * @property string $slug
  * @property bool $is_personal
@@ -24,7 +24,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $deleted_at
  * @property-read Collection<int, TeamInvitation> $invitations
  * @property-read Collection<int, Membership> $memberships
- * @property-read Collection<int, User> $members
  */
 #[Fillable(['name', 'slug', 'is_personal'])]
 class Team extends Model
@@ -55,24 +54,35 @@ class Team extends Model
     /**
      * Get the team owner.
      */
-    public function owner(): ?Model
+    public function owner(): ?User
     {
-        return $this->members()
-            ->wherePivot('role', TeamRole::Owner->value)
-            ->first();
+        return $this->memberships()
+            ->where('role', TeamRole::Owner->value)
+            ->first()
+            ?->user;
     }
 
     /**
-     * Get all members of this team.
+     * Query the users who are members of this team.
      *
-     * @return BelongsToMany<User, $this, Membership, 'pivot'>
+     * MongoDB has no pivot joins, so membership lives in the team_members collection.
+     *
+     * @return Builder<User>
      */
-    public function members(): BelongsToMany
+    public function members(): Builder
     {
-        return $this->belongsToMany(User::class, 'team_members', 'team_id', 'user_id')
-            ->using(Membership::class)
-            ->withPivot(['role'])
-            ->withTimestamps();
+        return User::query()->whereIn('id', $this->memberships()->pluck('user_id')->all());
+    }
+
+    /**
+     * Add the given user to the team with the given role.
+     */
+    public function addMember(User $user, TeamRole $role): Membership
+    {
+        return $this->memberships()->create([
+            'user_id' => $user->id,
+            'role' => $role->value,
+        ]);
     }
 
     /**
