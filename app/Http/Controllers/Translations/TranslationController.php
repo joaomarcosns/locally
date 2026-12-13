@@ -64,7 +64,8 @@ class TranslationController extends Controller
 
         return Inertia::render('projects/show', [
             'project' => (new ProjectResource($project))->resolve(),
-            'locale' => $locale,
+            // Not "locale": that shared prop is the interface language.
+            'targetLocale' => $locale,
             'filters' => ['state' => $state, 'search' => $search],
             'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
             'canDeleteKeys' => $request->user()->can('update', $project),

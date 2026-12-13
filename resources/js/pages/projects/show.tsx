@@ -26,7 +26,7 @@ type Filters = { state: string | null; search: string };
 
 type Props = {
     project: Project;
-    locale: string;
+    targetLocale: string;
     filters: Filters;
     keys: Paginated<TranslationKeyRow>;
     canDeleteKeys: boolean;
@@ -36,7 +36,7 @@ const STATES = ['missing', 'draft', 'approved', 'outdated'] as const;
 
 export default function ProjectEditor({
     project,
-    locale,
+    targetLocale: locale,
     filters,
     keys,
     canDeleteKeys,

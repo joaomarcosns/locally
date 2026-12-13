@@ -154,7 +154,7 @@ class TranslationTest extends TestCase
         $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'locale' => 'pt-BR']))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('projects/show')
-                ->where('locale', 'pt-BR')
+                ->where('targetLocale', 'pt-BR')
                 ->has('keys.data', 2)
                 ->where('keys.data.1.key', 'button.pay')
                 ->where('keys.data.1.missing_variables', ['amount'])
