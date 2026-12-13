@@ -332,6 +332,7 @@
     "This translation changed since you opened the queue. Check the new text before approving.": "Esta tradução mudou depois que você abriu a fila. Confira o texto novo antes de aprovar.",
     "This user is already a member of the team.": "Esta pessoa já é membro do time.",
     "To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app": "Para concluir a ativação da autenticação em duas etapas, escaneie o QR code ou digite a chave de configuração no seu aplicativo autenticador",
+    "To generate translations with AI, set ANTHROPIC_API_KEY on the server.": "Para gerar traduções com IA, defina ANTHROPIC_API_KEY no servidor.",
     "Toggle sidebar": "Mostrar ou ocultar menu",
     "Translate and review": "Traduza e revise",
     "Translation in :locale": "Tradução em :locale",

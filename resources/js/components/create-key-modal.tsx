@@ -230,33 +230,40 @@ export default function CreateKeyModal({
                                                     )}
                                                 </p>
                                             </div>
-                                            {canSuggest && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={generate}
-                                                    disabled={
-                                                        fields.processing ||
-                                                        !fields.data.value.trim()
-                                                    }
-                                                    title={
-                                                        fields.data.value.trim()
-                                                            ? undefined
-                                                            : t(
-                                                                  'Write the base text first.',
-                                                              )
-                                                    }
-                                                >
-                                                    {fields.processing ? (
-                                                        <Spinner />
-                                                    ) : (
-                                                        <Sparkles />
-                                                    )}
-                                                    {t('Generate with AI')}
-                                                </Button>
-                                            )}
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={generate}
+                                                disabled={
+                                                    !canSuggest ||
+                                                    fields.processing ||
+                                                    !fields.data.value.trim()
+                                                }
+                                            >
+                                                {fields.processing ? (
+                                                    <Spinner />
+                                                ) : (
+                                                    <Sparkles />
+                                                )}
+                                                {t('Generate with AI')}
+                                            </Button>
                                         </div>
+                                        {!canSuggest ? (
+                                            <p className="text-xs text-muted-foreground">
+                                                {t(
+                                                    'To generate translations with AI, set ANTHROPIC_API_KEY on the server.',
+                                                )}
+                                            </p>
+                                        ) : (
+                                            !fields.data.value.trim() && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    {t(
+                                                        'Write the base text first.',
+                                                    )}
+                                                </p>
+                                            )
+                                        )}
                                         <InputError
                                             message={suggestError ?? undefined}
                                         />
