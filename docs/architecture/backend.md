@@ -46,6 +46,9 @@ New features follow the pattern from the start, grouped by domain: `app/Actions/
 This order is the builder's call made here: auditing team changes later would mean touching every team
 flow twice.
 
+**Changed:** steps 1 and 4 came first for projects, at the maintainer's request, so the translation features
+could start. Porting the team flows into audited Actions (step 2) is still to do.
+
 Actions receive an explicit `Actor` value (user, API token, or system) instead of reading `auth()`. The same
 Action then serves the web app, the API, queued jobs, and console commands, and the audit event always knows
 who acted.

@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { BookOpen, FolderGit2, FolderKanban, LayoutGrid } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -16,6 +16,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as projects } from '@/routes/projects';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -30,6 +31,16 @@ export function AppSidebar() {
             href: dashboardUrl,
             icon: LayoutGrid,
         },
+        ...(page.props.currentTeam
+            ? [
+                  {
+                      title: 'Projects',
+                      href: projects(page.props.currentTeam.slug),
+                      icon: FolderKanban,
+                      isActive: page.url.includes('/projects'),
+                  },
+              ]
+            : []),
     ];
 
     const footerNavItems: NavItem[] = [

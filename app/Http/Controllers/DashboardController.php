@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\ProjectResource;
+use App\Models\Project;
 use App\Models\TeamInvitation;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,8 +34,14 @@ class DashboardController extends Controller
                 ],
             ]);
 
+        $team = $request->user()->currentTeam;
+
         return Inertia::render('dashboard', [
             'pendingInvitations' => $pendingInvitations,
+            'projects' => $team
+                ? ProjectResource::collection($team->projects()->orderBy('updated_at', 'desc')->limit(6)->get())->resolve()
+                : [],
+            'canCreateProject' => $team && $request->user()->can('create', [Project::class, $team]),
         ]);
     }
 }

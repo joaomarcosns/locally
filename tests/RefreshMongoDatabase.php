@@ -19,6 +19,8 @@ trait RefreshMongoDatabase
     {
         if (! self::$mongoMigrated) {
             $this->artisan('migrate:fresh');
+            // migrate:fresh leaves the connection without a client, so the next transaction could not start a session.
+            DB::purge('mongodb');
             self::$mongoMigrated = true;
         }
 

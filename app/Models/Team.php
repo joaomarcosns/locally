@@ -24,6 +24,7 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property Carbon|null $deleted_at
  * @property-read Collection<int, TeamInvitation> $invitations
  * @property-read Collection<int, Membership> $memberships
+ * @property-read Collection<int, Project> $projects
  */
 #[Fillable(['name', 'slug', 'is_personal'])]
 class Team extends Model
@@ -103,6 +104,16 @@ class Team extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(TeamInvitation::class);
+    }
+
+    /**
+     * Get the team's projects.
+     *
+     * @return HasMany<Project, $this>
+     */
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class);
     }
 
     /**

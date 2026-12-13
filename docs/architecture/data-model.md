@@ -87,16 +87,19 @@ controllers, policies, and tests already work with a `Membership` model, so the 
 and "which teams am I in?" is an indexed query on `user_id` either way. Embedding stays possible later if
 reading a team with its members becomes a hot path.
 
-Roles stay the starter kit's `owner`, `admin`, `member` (`App\Enums\TeamRole`). Translation-specific
-permissions are an **open question**: whether to add roles such as `translator` and `reviewer`, or
-per-project grants on top of team roles.
+Roles stay the starter kit's `owner`, `admin`, `member` (`App\Enums\TeamRole`). **Decided:** no extra roles
+for now. Members translate; owners and admins also create and configure projects and approve translations.
+Per-project grants can come later on top of team roles.
 
 ### `projects`
+
+**Implemented**, except `settings.fallback_locale`, which is still planned. Foreign keys are hex strings, as
+in `team_members`.
 
 ```json
 {
     "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
-    "team_id": { "$oid": "665f1c2e9b1e8a3d4c2a0001" },
+    "team_id": "665f1c2e9b1e8a3d4c2a0001",
     "slug": "checkout-app",
     "name": "Checkout app",
     "base_locale": "en",
@@ -113,6 +116,10 @@ per-project grants on top of team roles.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
 the data is a separate, audited action.
+
+Locales are BCP 47 tags limited to language, optional script, and optional region (`en`, `pt-BR`,
+`zh-Hans`, `es-419`); `App\Support\Locales` normalizes input such as `pt_br` to `pt-BR`. The slug comes from
+the name and is unique per team (`checkout-app`, `checkout-app-2`).
 
 ### `translation_keys`
 
@@ -177,8 +184,8 @@ The cost: exporting one locale reads every key document and projects only that l
 scan per project.
 
 Values are plain strings. ICU MessageFormat placeholders and plurals (`{count, plural, one {# item} other {# items}}`)
-are stored as written and validated on save. **Open question:** whether to parse and validate ICU syntax
-server-side or only in the editor.
+are stored as written and validated on save. **Decided:** variables use ICU syntax, `{name}` and plurals.
+**Open question:** whether to parse and validate ICU syntax server-side or only in the editor.
 
 #### Translation states
 
@@ -195,6 +202,9 @@ stateDiagram-v2
     reviewed --> outdated: base locale value changed
     outdated --> draft: value edited
 ```
+
+**Decided:** review has one step for now. A translation goes from `draft` straight to `approved` when an owner
+or admin accepts it, and `reviewed` is not used. The diagram keeps the two-step path for a later change.
 
 `missing` is not stored: a locale absent from `translations` is missing. Editing the base locale moves every
 other locale that was `reviewed` or `approved` to `outdated`, in the same write. When

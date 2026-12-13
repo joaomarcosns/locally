@@ -74,9 +74,9 @@ Consequences worth knowing:
 
 | Page                | Path                                  | Purpose                                                |
 | ------------------- | ------------------------------------- | ------------------------------------------------------ |
-| `projects/index`    | `/{team}/projects`                    | List and create projects.                              |
+| `projects/index`    | `/{team}/projects`                    | List and create projects. **Implemented.**             |
 | `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below).                        |
-| `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy.                   |
+| `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**  |
 | `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once.  |
 | `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters.                       |
 | `projects/import`   | `/{team}/projects/{project}/import`   | Upload a file, preview the diff, start the import job. |
