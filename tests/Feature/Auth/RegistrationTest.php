@@ -19,6 +19,8 @@ class RegistrationTest extends TestCase
         $response = $this->get(route('register'));
 
         $response->assertOk();
+        // The page shows a password hint built from these rules.
+        $response->assertInertia(fn (Assert $page) => $page->where('passwordRules', 'minlength: 8;'));
     }
 
     public function test_registration_screen_includes_team_invitation_context()

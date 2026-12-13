@@ -117,10 +117,32 @@ Behaviour:
 (Laravel Reverb), which adds a process to self-hosted installs. Version conflicts already prevent data loss
 without it.
 
+## Interface language
+
+**Implemented** for the authentication screens; the rest of the interface is still English-only text.
+
+- `SetLocale` (web middleware) picks the locale from the browser's `Accept-Language` header among
+  `SetLocale::SUPPORTED` (`en`, `pt_BR`). `pt` and `pt-PT` match `pt_BR`; anything else falls back to `en`. There
+  is no language switcher or per-user preference yet.
+- UI text is written in English and passed through `useTranslations()`: `t('Log in')`, with `:name`
+  placeholders like Laravel's `__()`. The English text is the key; a missing translation shows the English text.
+- `HandleInertiaRequests` shares `locale` and `translations` (the JSON lines of `lang/<locale>.json`).
+  Server messages (validation, Fortify, password reset) come from `lang/pt_BR/*.php` and the same JSON file.
+- Auth layout props (`eyebrow`, `title`, `description`) are English keys; the layout translates them.
+- To add a language: add it to `SetLocale::SUPPORTED`, then add `lang/<locale>.json` and `lang/<locale>/*.php`.
+
+## Visual design
+
+**Implemented** for the theme and the authentication screens. Colors live as CSS variables in
+`resources/css/app.css` (light and dark), fonts are Noto Sans, Noto Sans Display, and IBM Plex Mono. Primary
+buttons use ink (`--primary`); the brand violet (`--brand`) marks links, focus, and selection. Exported designs
+are in [`docs/design`](../design/README.md).
+
 ## Conventions
 
 - Function components and hooks only.
 - Props types are declared next to the page and mirror the API Resource that produces them.
 - Server state comes from Inertia props and partial reloads (`router.reload({ only: ['keys'] })`). Do not add a
   client-side data cache library unless a screen genuinely needs one.
+- Write UI text in English inside `t()` and add its `pt_BR` line to `lang/pt_BR.json`.
 - Run `npm run check` (lint and format) and `npm run types:check` before committing.

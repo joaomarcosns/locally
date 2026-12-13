@@ -51,6 +51,9 @@ Run `composer ci:check` before declaring a change done.
     `DB::transaction`; its caller does. Do not use `firstOrCreate`/`createOrFirst` inside a transaction (they open
     a nested one); query, then create. IDs are strings. See [backend: models](docs/architecture/backend.md#models).
 11. **English** for code, comments, commit messages, and documentation.
+12. **Translate interface text.** Write UI strings in English through `t()` (`useTranslations`) or `__()`, and add
+    the Portuguese line to `lang/pt_BR.json` (or `lang/pt_BR/*.php`). See
+    [interface language](docs/architecture/frontend.md#interface-language).
 
 ## Where things are
 
@@ -66,4 +69,5 @@ Run `composer ci:check` before declaring a change done.
 | `routes/web.php`, `routes/settings.php`        | Web routes.                                                                                |
 | `routes/api.php`                               | API routes, served under `/api/v1`.                                                        |
 | `tests/Feature`, `tests/Unit`                  | PHPUnit-style test classes run by Pest.                                                    |
+| `lang/`                                        | Interface translations: `pt_BR.json` keyed by English text, `pt_BR/*.php` for messages.    |
 | `docs/`                                        | Architecture, API contract, decisions.                                                     |
