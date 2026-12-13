@@ -20,12 +20,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import { store, suggest } from '@/routes/keys';
+import type { Project } from '@/types/projects';
 
 type Props = PropsWithChildren<{
     teamSlug: string;
-    projectSlug: string;
-    baseLocale: string;
-    targets: string[];
+    project: Project;
     canSuggest: boolean;
 }>;
 
@@ -37,19 +36,21 @@ type Fields = {
     locales: string[];
 };
 
-const textarea = 'rounded-md border bg-card px-3 py-2 text-sm';
+const textarea = 'w-full rounded-md border bg-card px-3 py-2 text-sm';
 
 export default function CreateKeyModal({
     teamSlug,
-    projectSlug,
-    baseLocale,
-    targets,
+    project,
     canSuggest,
     children,
 }: Props) {
     const t = useTranslations();
     const interfaceLocale = usePage().props.locale;
+    const projectSlug = project.slug;
+    const baseLocale = project.base_locale;
+    const targets = project.locales.filter((tag) => tag !== baseLocale);
     const [open, setOpen] = useState(false);
+
     const [translations, setTranslations] = useState<Record<string, string>>(
         {},
     );
@@ -74,6 +75,8 @@ export default function CreateKeyModal({
 
     const generate = async () => {
         setSuggestError(null);
+        // Send the project languages as they are now, not as they were when the dialog mounted.
+        fields.transform((data) => ({ ...data, locales: targets }));
 
         try {
             const response = await fields.post(
@@ -258,7 +261,7 @@ export default function CreateKeyModal({
                                             message={suggestError ?? undefined}
                                         />
 
-                                        <div className="max-h-96 space-y-4 overflow-y-auto pr-1">
+                                        <div className="max-h-[50vh] space-y-4 overflow-y-auto pr-1">
                                             {targets.map((tag) => {
                                                 const name = `translations[${tag}]`;
 
@@ -279,7 +282,7 @@ export default function CreateKeyModal({
                                                         <textarea
                                                             id={name}
                                                             name={name}
-                                                            rows={2}
+                                                            rows={3}
                                                             value={
                                                                 translations[
                                                                     tag

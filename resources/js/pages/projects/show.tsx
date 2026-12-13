@@ -102,9 +102,7 @@ export default function ProjectEditor({
     const newKey = (
         <CreateKeyModal
             teamSlug={teamSlug}
-            projectSlug={project.slug}
-            baseLocale={project.base_locale}
-            targets={targets}
+            project={project}
             canSuggest={canSuggest}
         >
             <Button>
