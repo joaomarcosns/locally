@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Teams\TeamInvitationController;
+use App\Http\Controllers\Translations\ReviewController;
 use App\Http\Controllers\Translations\TranslationController;
 use App\Http\Middleware\EnsureTeamMembership;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,8 @@ Route::prefix('{current_team}')
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
         Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
+        Route::get('projects/{project}/review', [ReviewController::class, 'index'])->name('projects.review');
+        Route::post('projects/{project}/keys/{key}/translations/{locale}/approve', [ReviewController::class, 'approve'])->name('translations.approve');
     });
 
 Route::middleware(['auth'])->group(function () {

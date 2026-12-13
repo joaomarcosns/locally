@@ -16,4 +16,5 @@ enum TeamPermission: string
 
     case CreateProject = 'project:create';
     case UpdateProject = 'project:update';
+    case ReviewTranslations = 'translation:review';
 }

@@ -214,6 +214,12 @@ stateDiagram-v2
 **Decided:** review has one step for now. A translation goes from `draft` straight to `approved` when an owner
 or admin accepts it, and `reviewed` is not used. The diagram keeps the two-step path for a later change.
 
+**Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft` and
+`outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
+reviewer may correct the text in the same step. An approved translation also stores `reviewed_by` and
+`reviewed_at`. There is no "send back" state: a reviewer who disagrees edits the text and approves it, or leaves
+it waiting.
+
 Base-locale text is the source, so saving it sets `approved`; target-locale saves set `draft`.
 
 `missing` is not stored: a locale absent from `translations` is missing. Editing the base locale moves every
