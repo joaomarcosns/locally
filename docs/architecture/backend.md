@@ -60,11 +60,12 @@ cache is the one exception: it lives in Redis.
 
 ### Packages and extensions
 
-| Requirement                                                     | Purpose                                                                                |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| PHP extension `mongodb` (installed with `pecl install mongodb`) | Low-level driver. Not bundled with PHP.                                                |
-| `mongodb/laravel-mongodb` (5.x)                                 | Eloquent models, query builder, schema builder for indexes, session and queue drivers. |
-| `predis/predis`                                                 | Redis client for the cache. Pure PHP, so no second extension is needed.                |
+| Requirement                                                     | Purpose                                                                                  |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| PHP extension `mongodb` (installed with `pecl install mongodb`) | Low-level driver. Not bundled with PHP.                                                  |
+| `mongodb/laravel-mongodb` (5.x)                                 | Eloquent models, query builder, schema builder for indexes, session and queue drivers.   |
+| `predis/predis`                                                 | Redis client for the cache. Pure PHP, so no second extension is needed.                  |
+| `anthropic-ai/sdk`                                              | Claude API client for the optional "Generate with AI" suggestions in the New key dialog. |
 
 ### Models
 
@@ -103,6 +104,12 @@ QUEUE_CONNECTION=mongodb
 CACHE_STORE=redis
 REDIS_CLIENT=predis
 ```
+
+`ANTHROPIC_API_KEY` is optional. When it is set, the New key dialog can ask Claude (`ANTHROPIC_MODEL`, default
+`claude-opus-5-5`) for the target-language texts; without it the button is hidden. The call
+(`App\Actions\Translations\SuggestTranslations`, route `keys.suggest`, 20 requests a minute per user) saves
+nothing: suggestions only fill the dialog's fields, and what the person keeps is saved as drafts that go through
+the review queue like any other translation. Suggestions that are not valid ICU are dropped.
 
 The `mongodb` queue connection is defined in `config/queue.php`. Failed jobs use Laravel's `database-uuids`
 store on the `mongodb` connection, which writes through the MongoDB query builder.

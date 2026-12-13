@@ -37,6 +37,7 @@ type Props = {
     filters: Filters;
     keys: Paginated<TranslationKeyRow>;
     canDeleteKeys: boolean;
+    canSuggest: boolean;
 };
 
 const STATES = ['missing', 'draft', 'approved', 'outdated'] as const;
@@ -47,6 +48,7 @@ export default function ProjectEditor({
     filters,
     keys,
     canDeleteKeys,
+    canSuggest,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -102,6 +104,8 @@ export default function ProjectEditor({
             teamSlug={teamSlug}
             projectSlug={project.slug}
             baseLocale={project.base_locale}
+            targets={targets}
+            canSuggest={canSuggest}
         >
             <Button>
                 <Plus />

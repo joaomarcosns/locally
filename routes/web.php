@@ -20,6 +20,7 @@ Route::prefix('{current_team}')
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::get('projects/{project}', [TranslationController::class, 'show'])->name('projects.show');
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
+        Route::post('projects/{project}/keys/suggest', [TranslationController::class, 'suggest'])->middleware('throttle:20,1')->name('keys.suggest');
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
         Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
         Route::get('projects/{project}/review', [ReviewController::class, 'index'])->name('projects.review');

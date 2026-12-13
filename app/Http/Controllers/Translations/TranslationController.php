@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Translations;
 
+use Anthropic\Core\Exceptions\AnthropicException;
 use App\Actions\Translations\CreateKey;
 use App\Actions\Translations\DeleteKey;
 use App\Actions\Translations\SaveTranslation;
+use App\Actions\Translations\SuggestTranslations;
 use App\Audit\Actor;
 use App\Exceptions\VersionConflict;
 use App\Http\Controllers\Controller;
@@ -15,6 +17,7 @@ use App\Http\Resources\TranslationKeyResource;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -69,6 +72,7 @@ class TranslationController extends Controller
             'filters' => ['state' => $state, 'search' => $search],
             'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
             'canDeleteKeys' => $request->user()->can('update', $project),
+            'canSuggest' => SuggestTranslations::enabled(),
         ]);
     }
 
@@ -76,6 +80,13 @@ class TranslationController extends Controller
     {
         $project = $this->project($currentTeam, $project);
         Gate::authorize('view', $project);
+
+        $translations = array_filter((array) $request->validated('translations'), fn ($value) => $value !== null);
+        $targets = array_diff($project->locales, [$project->base_locale]);
+
+        if (array_diff(array_keys($translations), $targets) !== []) {
+            throw ValidationException::withMessages(['translations' => __('Translations must be for the project languages.')]);
+        }
 
         try {
             $key = $createKey->handle(
@@ -85,6 +96,7 @@ class TranslationController extends Controller
                 $request->validated('description'),
                 $request->validated('value'),
                 Actor::user($request->user()),
+                $translations,
             );
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['key' => __('This project already has this key.')]);
@@ -93,6 +105,41 @@ class TranslationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key added.', ['key' => $key->label()])]);
 
         return back();
+    }
+
+    /**
+     * Suggested target-language texts for the New key dialog. Saves nothing.
+     */
+    public function suggest(Request $request, string $currentTeam, string $project, SuggestTranslations $suggest): JsonResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('view', $project);
+        abort_unless(SuggestTranslations::enabled(), 404);
+
+        $data = $request->validate([
+            'value' => ['required', 'string', 'max:10000'],
+            'namespace' => ['nullable', 'string', 'max:64'],
+            'key' => ['nullable', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'locales' => ['required', 'array', 'max:50'],
+            'locales.*' => ['string'],
+        ]);
+
+        try {
+            $translations = $suggest->handle(
+                $project,
+                $data['value'],
+                ($data['namespace'] ?? TranslationKey::DEFAULT_NAMESPACE).':'.($data['key'] ?? ''),
+                $data['description'] ?? null,
+                array_values($data['locales']),
+            );
+        } catch (AnthropicException $exception) {
+            report($exception);
+
+            return response()->json(['message' => __('Could not generate translations right now. Try again in a moment.')], 503);
+        }
+
+        return response()->json(['translations' => (object) $translations]);
     }
 
     public function update(SaveTranslationRequest $request, string $currentTeam, string $project, string $key, string $locale, SaveTranslation $saveTranslation): RedirectResponse

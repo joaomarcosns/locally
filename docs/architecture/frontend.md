@@ -105,6 +105,10 @@ warnings come from the server after a save rather than while typing. The screen 
 
 Behaviour:
 
+- **New key dialog.** Namespace, key, base text, and context on the left; one optional field per target language
+  on the right, saved as drafts for review. With an API key configured, "Generate with AI" fills the empty
+  language fields from the base text (see [backend configuration](backend.md#configuration)); it never overwrites
+  what the person typed. **Implemented.**
 - **Inline editing.** Clicking a cell edits it; saving sends that translation's current `version`. The cell shows a
   saving state, then the new state badge.
 - **Conflicts.** A `409` opens a small dialog with "yours" and "theirs" and lets the translator pick or merge.

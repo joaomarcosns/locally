@@ -18,6 +18,12 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    // Optional: fills in translations from the base text. Without a key the "Generate with AI" button is hidden.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
