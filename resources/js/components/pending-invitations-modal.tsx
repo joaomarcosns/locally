@@ -9,6 +9,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useTranslations } from '@/hooks/use-translations';
 import type { DashboardInvitation } from '@/types';
 
 type Props = {
@@ -23,6 +24,7 @@ export default function PendingInvitationsModal({
     onOpenChange,
 }: Props) {
     const [processingCode, setProcessingCode] = useState<string | null>(null);
+    const t = useTranslations();
 
     const acceptInvitation = (invitation: DashboardInvitation) => {
         router.visit(TeamInvitationController.accept(invitation), {
@@ -47,10 +49,11 @@ export default function PendingInvitationsModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent data-test="pending-invitations-modal">
                 <DialogHeader>
-                    <DialogTitle>Pending team invitations</DialogTitle>
+                    <DialogTitle>{t('Pending team invitations')}</DialogTitle>
                     <DialogDescription>
-                        Accept or decline the teams you have been invited to
-                        join.
+                        {t(
+                            'Accept or decline the teams you have been invited to join.',
+                        )}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -66,8 +69,9 @@ export default function PendingInvitationsModal({
                                     {invitation.team.name}
                                 </p>
                                 <p className="text-sm text-muted-foreground">
-                                    {invitation.inviterName} invited you to join
-                                    this team.
+                                    {t(':name invited you to join this team.', {
+                                        name: invitation.inviterName,
+                                    })}
                                 </p>
                             </div>
 
@@ -82,7 +86,7 @@ export default function PendingInvitationsModal({
                                         declineInvitation(invitation)
                                     }
                                 >
-                                    Decline
+                                    {t('Decline')}
                                 </Button>
 
                                 <Button
@@ -92,7 +96,7 @@ export default function PendingInvitationsModal({
                                     }
                                     onClick={() => acceptInvitation(invitation)}
                                 >
-                                    Accept
+                                    {t('Accept')}
                                 </Button>
                             </div>
                         </div>

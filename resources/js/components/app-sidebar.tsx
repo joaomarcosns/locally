@@ -1,9 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { BookOpen, FolderGit2, LayoutGrid, Settings } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { REPOSITORY } from '@/components/site-footer';
 import { TeamSwitcher } from '@/components/team-switcher';
 import {
     Sidebar,
@@ -15,6 +16,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { edit as editProfile } from '@/routes/profile';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -29,17 +31,23 @@ export function AppSidebar() {
             href: dashboardUrl,
             icon: LayoutGrid,
         },
+        {
+            title: 'Settings',
+            href: editProfile(),
+            icon: Settings,
+            isActive: page.url.startsWith('/settings'),
+        },
     ];
 
     const footerNavItems: NavItem[] = [
         {
-            title: 'Repository',
-            href: 'https://github.com/laravel/react-starter-kit',
+            title: 'GitHub',
+            href: REPOSITORY,
             icon: FolderGit2,
         },
         {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#react',
+            title: 'Docs',
+            href: `${REPOSITORY}/tree/main/docs`,
             icon: BookOpen,
         },
     ];

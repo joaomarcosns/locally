@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TeamRole;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\RefreshMongoDatabase;
@@ -31,6 +32,18 @@ class LocaleTest extends TestCase
                 ->component('welcome')
                 ->where('translations.Get started', 'Começar'),
             );
+    }
+
+    public function test_toasts_and_role_labels_follow_the_browser_language()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->withHeader('Accept-Language', 'pt-BR')
+            ->patch(route('profile.update'), ['name' => 'Ana', 'email' => $user->email])
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Perfil atualizado.']);
+
+        $this->assertSame('Dono', TeamRole::Owner->label());
     }
 
     public function test_a_language_without_a_region_matches_its_regional_translation()

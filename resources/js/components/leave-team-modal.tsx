@@ -10,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useTranslations } from '@/hooks/use-translations';
 import { leave as leaveTeamAction } from '@/routes/teams';
 import type { Team } from '@/types';
 
@@ -21,6 +22,11 @@ type Props = {
 
 export default function LeaveTeamModal({ team, open, onOpenChange }: Props) {
     const [processing, setProcessing] = useState(false);
+    const t = useTranslations();
+    // Split one translated sentence around the placeholder so the name can stay in <strong>.
+    const [confirmBefore, confirmAfter] = t(
+        'Are you sure you want to leave :team?',
+    ).split(':team');
 
     const leaveTeam = () => {
         if (!team) {
@@ -38,16 +44,17 @@ export default function LeaveTeamModal({ team, open, onOpenChange }: Props) {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Leave team</DialogTitle>
+                    <DialogTitle>{t('Leave team')}</DialogTitle>
                     <DialogDescription>
-                        Are you sure you want to leave{' '}
-                        <strong>{team?.name}</strong>?
+                        {confirmBefore}
+                        <strong>{team?.name}</strong>
+                        {confirmAfter}
                     </DialogDescription>
                 </DialogHeader>
 
                 <DialogFooter className="gap-2">
                     <DialogClose asChild>
-                        <Button variant="secondary">Cancel</Button>
+                        <Button variant="secondary">{t('Cancel')}</Button>
                     </DialogClose>
 
                     <Button
@@ -56,7 +63,7 @@ export default function LeaveTeamModal({ team, open, onOpenChange }: Props) {
                         disabled={processing}
                         onClick={leaveTeam}
                     >
-                        Leave team
+                        {t('Leave team')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
