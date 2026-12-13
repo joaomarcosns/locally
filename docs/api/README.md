@@ -1,6 +1,15 @@
 # Locally API
 
-**Planned.** Nothing in this document is implemented yet. It is the contract the implementation must meet.
+**Planned**, except [Status](#status), which is **Implemented**. This document is the contract the
+implementation must meet.
+
+## Reference
+
+The interactive reference is generated from the code by [Scramble](https://scramble.dedoc.co): routes in
+`routes/api.php`, validation rules in Form Requests, and response shapes in API Resources. It is served at
+`/docs/api` (OpenAPI JSON at `/docs/api.json`) and only in the `local` environment; elsewhere it needs a
+`viewApiDocs` gate. This document stays the source of intent; when they disagree, fix the code or this
+document, never the generated reference.
 
 This API is how anything that is not a person in a browser works with Locally: build pipelines pulling
 translations, CLIs pushing new keys, apps fetching strings at runtime, and AI agents reading or proposing
@@ -46,6 +55,23 @@ token cannot be used to discover which projects exist.
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
 ## Endpoints
+
+### Status
+
+```
+GET /status
+```
+
+No token. Confirms the server is reachable and reports the API version it serves.
+
+```json
+{
+    "data": {
+        "name": "Locally",
+        "api_version": "v1"
+    }
+}
+```
 
 ### Project
 

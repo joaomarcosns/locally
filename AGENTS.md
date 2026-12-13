@@ -17,6 +17,7 @@ with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). 
 | Start MongoDB (replica set), Redis, and Mailpit in Docker | `docker compose up -d --wait`                                                     |
 | Create collections and indexes                            | `php artisan migrate` (needs the PHP `mongodb` extension: `pecl install mongodb`) |
 | Read emails sent by the app locally                       | Open `http://localhost:8026` (Mailpit)                                            |
+| Browse the generated API reference locally                | Open `http://localhost:8000/docs/api` (Scramble)                                  |
 | First setup                                               | `composer run setup`                                                              |
 | Run app, queue, logs, and Vite together                   | `composer run dev`                                                                |
 | Backend tests only                                        | `php artisan test`                                                                |
@@ -63,5 +64,6 @@ Run `composer ci:check` before declaring a change done.
 | `resources/js/pages`                           | Inertia pages.                                                                             |
 | `resources/js/components/ui`                   | shadcn/ui primitives.                                                                      |
 | `routes/web.php`, `routes/settings.php`        | Web routes.                                                                                |
+| `routes/api.php`                               | API routes, served under `/api/v1`.                                                        |
 | `tests/Feature`, `tests/Unit`                  | PHPUnit-style test classes run by Pest.                                                    |
 | `docs/`                                        | Architecture, API contract, decisions.                                                     |
