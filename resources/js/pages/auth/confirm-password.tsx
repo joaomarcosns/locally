@@ -10,11 +10,14 @@ import {
     store as confirmStore,
 } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
 import PasskeyVerify from '@/components/passkey-verify';
+import { useTranslations } from '@/hooks/use-translations';
 
 export default function ConfirmPassword() {
+    const t = useTranslations();
+
     return (
         <>
-            <Head title="Confirm password" />
+            <Head title={t('Confirm password')} />
 
             <PasskeyVerify
                 routes={{
@@ -30,13 +33,14 @@ export default function ConfirmPassword() {
                 {({ processing, errors }) => (
                     <div className="space-y-6">
                         <div className="grid gap-2">
-                            <Label htmlFor="password">Password</Label>
+                            <Label htmlFor="password">{t('Password')}</Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
-                                placeholder="Password"
                                 autoComplete="current-password"
                                 autoFocus
+                                aria-invalid={!!errors.password}
+                                className="h-11 bg-card"
                             />
 
                             <InputError message={errors.password} />
@@ -44,12 +48,12 @@ export default function ConfirmPassword() {
 
                         <div className="flex items-center">
                             <Button
-                                className="w-full"
+                                className="h-11 w-full"
                                 disabled={processing}
                                 data-test="confirm-password-button"
                             >
                                 {processing && <Spinner />}
-                                Confirm password
+                                {t('Confirm password')}
                             </Button>
                         </div>
                     </div>
@@ -60,7 +64,8 @@ export default function ConfirmPassword() {
 }
 
 ConfirmPassword.layout = {
-    title: 'Confirm password',
+    eyebrow: 'Secure area',
+    title: 'Confirm your password.',
     description:
         'This is a secure area of the application. Please confirm your password before continuing.',
 };

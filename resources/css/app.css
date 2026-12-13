@@ -9,9 +9,11 @@
 
 @theme {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+        'Noto Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Noto Sans Display', var(--font-sans);
+    --font-mono:
+        'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -45,6 +47,13 @@
     --color-input: var(--input);
     --color-ring: var(--ring);
 
+    --color-brand: var(--brand);
+    --color-brand-soft: var(--brand-soft);
+    --color-approved: var(--approved);
+    --color-review: var(--review);
+    --color-missing: var(--missing);
+    --color-missing-soft: var(--missing-soft);
+
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
     --color-chart-3: var(--chart-3);
@@ -62,74 +71,88 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --destructive-foreground: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.87 0 0);
-    --chart-1: oklch(0.646 0.222 41.116);
-    --chart-2: oklch(0.6 0.118 184.704);
-    --chart-3: oklch(0.398 0.07 227.392);
-    --chart-4: oklch(0.828 0.189 84.429);
-    --chart-5: oklch(0.769 0.188 70.08);
+    /* Locally palette: see the brand board in docs/design and the Figma file. */
+    --background: #fcfcfe;
+    --foreground: #191a23;
+    --card: #ffffff;
+    --card-foreground: #191a23;
+    --popover: #ffffff;
+    --popover-foreground: #191a23;
+    /* Primary actions use ink; the brand violet marks links, focus, and selection. */
+    --primary: #191a23;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f0f7;
+    --secondary-foreground: #292a37;
+    --muted: #f4f4f7;
+    --muted-foreground: #676a78;
+    --accent: #eeecff;
+    --accent-foreground: #413aa5;
+    --destructive: #b84454;
+    --destructive-foreground: #b84454;
+    --border: #e4e5ec;
+    --input: #e0e2e9;
+    --ring: #7b73ea;
+    --brand: #6258d9;
+    --brand-soft: #eeecff;
+    --approved: #258875;
+    --review: #b07a22;
+    --missing: #b84454;
+    --missing-soft: #fbeff1;
+    --chart-1: #6258d9;
+    --chart-2: #258875;
+    --chart-3: #4784c8;
+    --chart-4: #d29538;
+    --chart-5: #c96a83;
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.87 0 0);
+    --sidebar: #f8f8fb;
+    --sidebar-foreground: #191a23;
+    --sidebar-primary: #6258d9;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #eeecff;
+    --sidebar-accent-foreground: #413aa5;
+    --sidebar-border: #e6e7ed;
+    --sidebar-ring: #7b73ea;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.145 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.145 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.985 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.396 0.141 25.723);
-    --destructive-foreground: oklch(0.637 0.237 25.331);
-    --border: oklch(0.269 0 0);
-    --input: oklch(0.269 0 0);
-    --ring: oklch(0.439 0 0);
-    --chart-1: oklch(0.488 0.243 264.376);
-    --chart-2: oklch(0.696 0.17 162.48);
-    --chart-3: oklch(0.769 0.188 70.08);
-    --chart-4: oklch(0.627 0.265 303.9);
-    --chart-5: oklch(0.645 0.246 16.439);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.985 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(0.269 0 0);
-    --sidebar-ring: oklch(0.439 0 0);
+    --background: #14151b;
+    --foreground: #f2f2f6;
+    --card: #1c1d25;
+    --card-foreground: #f2f2f6;
+    --popover: #20212a;
+    --popover-foreground: #f2f2f6;
+    --primary: #f2f2f6;
+    --primary-foreground: #14151b;
+    --secondary: #292a34;
+    --secondary-foreground: #f2f2f6;
+    --muted: #24252e;
+    --muted-foreground: #a2a4b3;
+    --accent: #302e48;
+    --accent-foreground: #f2f2f6;
+    --destructive: #ff8996;
+    --destructive-foreground: #ff8996;
+    --border: #2e2f3a;
+    --input: #34353f;
+    --ring: #b1aaff;
+    --brand: #aaa3ff;
+    --brand-soft: #2a2848;
+    --approved: #4fbfa6;
+    --review: #e9b55d;
+    --missing: #ff8996;
+    --missing-soft: #33202a;
+    --chart-1: #aaa3ff;
+    --chart-2: #4fbfa6;
+    --chart-3: #6fa7e6;
+    --chart-4: #e9b55d;
+    --chart-5: #e68aa2;
+    --sidebar: #191a22;
+    --sidebar-foreground: #f2f2f6;
+    --sidebar-primary: #aaa3ff;
+    --sidebar-primary-foreground: #191a23;
+    --sidebar-accent: #24252e;
+    --sidebar-accent-foreground: #f2f2f6;
+    --sidebar-border: #2e2f3a;
+    --sidebar-ring: #b1aaff;
 }
 
 @layer base {
