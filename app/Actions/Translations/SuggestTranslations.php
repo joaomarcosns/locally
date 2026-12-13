@@ -2,13 +2,14 @@
 
 namespace App\Actions\Translations;
 
-use Anthropic\Beta\Messages\BetaTextBlock;
-use Anthropic\Client;
+use App\Ai\AiClient;
+use App\Enums\AiProvider;
 use App\Models\Project;
+use App\Models\TeamAiProvider;
 use App\Support\IcuMessage;
 
 /**
- * Ask Claude for target-language texts of one base text. Nothing is saved: the person reviews the
+ * Ask the team's AI provider for target-language texts of one base text. Nothing is saved: the person reviews the
  * suggestions, and what they keep is saved as drafts for the review queue.
  */
 class SuggestTranslations
@@ -19,11 +20,31 @@ class SuggestTranslations
         (one, few, other, =0) as they are, and translate only the text inside the branches; adjust the plural
         branches to the target language's plural categories when they differ. Match the tone and roughly the
         length of the source, since it has to fit the same place in the interface.
+        Answer with a JSON object that has one key per target language.
         TEXT;
 
-    public static function enabled(): bool
+    public function __construct(private AiClient $client) {}
+
+    /**
+     * The provider the team chose in its settings; otherwise Claude with the server-wide key, if there is one.
+     */
+    public static function providerFor(string $teamId): ?TeamAiProvider
     {
-        return filled(config('services.anthropic.key'));
+        $provider = TeamAiProvider::activeFor($teamId);
+
+        if ($provider !== null && in_array($provider->provider, AiProvider::offered(), true)) {
+            return $provider;
+        }
+
+        if (filled(config('services.anthropic.key'))) {
+            return new TeamAiProvider([
+                'provider' => AiProvider::Anthropic,
+                'secret' => config('services.anthropic.key'),
+                'model' => config('services.anthropic.model'),
+            ]);
+        }
+
+        return null;
     }
 
     /**
@@ -32,6 +53,12 @@ class SuggestTranslations
      */
     public function handle(Project $project, string $baseValue, string $label, ?string $description, array $locales): array
     {
+        $provider = self::providerFor($project->team_id);
+
+        if ($provider === null) {
+            return [];
+        }
+
         $locales = array_values(array_intersect($locales, $project->locales));
         $locales = array_values(array_diff($locales, [$project->base_locale]));
 
@@ -47,7 +74,8 @@ class SuggestTranslations
             "Source text:\n$baseValue",
         ]));
 
-        $decoded = json_decode($this->ask($prompt, $locales) ?? '', true);
+        $answer = $this->client->json($provider, self::SYSTEM, $prompt, $locales);
+        $decoded = json_decode($answer ?? '', true);
         $suggestions = [];
 
         foreach ($locales as $locale) {
@@ -59,49 +87,5 @@ class SuggestTranslations
         }
 
         return $suggestions;
-    }
-
-    /**
-     * One Messages API call with a JSON schema answer: an object with one string per locale.
-     *
-     * @param  list<string>  $locales
-     * @return ?string the JSON text, or null when the model declined
-     */
-    protected function ask(string $prompt, array $locales): ?string
-    {
-        $client = new Client(apiKey: config('services.anthropic.key'));
-
-        $message = $client->beta->messages->create(
-            maxTokens: 4096,
-            messages: [['role' => 'user', 'content' => $prompt]],
-            model: config('services.anthropic.model'),
-            system: self::SYSTEM,
-            outputConfig: [
-                'format' => [
-                    'type' => 'json_schema',
-                    'schema' => [
-                        'type' => 'object',
-                        'properties' => array_fill_keys($locales, ['type' => 'string']),
-                        'required' => $locales,
-                        'additionalProperties' => false,
-                    ],
-                ],
-            ],
-            // If the model declines for policy reasons, the API retries on its default fallback model.
-            fallbacks: 'default',
-            betas: ['server-side-fallback-2026-07-01'],
-        );
-
-        if ($message->stopReason === 'refusal') {
-            return null;
-        }
-
-        foreach ($message->content as $block) {
-            if ($block instanceof BetaTextBlock) {
-                return $block->text;
-            }
-        }
-
-        return null;
     }
 }

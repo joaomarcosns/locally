@@ -252,7 +252,7 @@ export default function CreateKeyModal({
                                         {!canSuggest ? (
                                             <p className="text-xs text-muted-foreground">
                                                 {t(
-                                                    'To generate translations with AI, set ANTHROPIC_API_KEY on the server.',
+                                                    'To generate translations with AI, a team owner or admin adds a key in the team settings.',
                                                 )}
                                             </p>
                                         ) : (

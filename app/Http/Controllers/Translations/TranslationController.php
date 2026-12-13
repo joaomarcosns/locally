@@ -17,6 +17,8 @@ use App\Http\Resources\TranslationKeyResource;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -72,7 +74,7 @@ class TranslationController extends Controller
             'filters' => ['state' => $state, 'search' => $search],
             'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
             'canDeleteKeys' => $request->user()->can('update', $project),
-            'canSuggest' => SuggestTranslations::enabled(),
+            'canSuggest' => SuggestTranslations::providerFor($project->team_id) !== null,
         ]);
     }
 
@@ -114,7 +116,7 @@ class TranslationController extends Controller
     {
         $project = $this->project($currentTeam, $project);
         Gate::authorize('view', $project);
-        abort_unless(SuggestTranslations::enabled(), 404);
+        abort_unless(SuggestTranslations::providerFor($project->team_id) !== null, 404);
 
         $data = $request->validate([
             'value' => ['required', 'string', 'max:10000'],
@@ -133,7 +135,7 @@ class TranslationController extends Controller
                 $data['description'] ?? null,
                 array_values($data['locales']),
             );
-        } catch (AnthropicException $exception) {
+        } catch (AnthropicException|RequestException|ConnectionException $exception) {
             report($exception);
 
             return response()->json(['message' => __('Could not generate translations right now. Try again in a moment.')], 503);

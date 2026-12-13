@@ -60,12 +60,12 @@ cache is the one exception: it lives in Redis.
 
 ### Packages and extensions
 
-| Requirement                                                     | Purpose                                                                                  |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| PHP extension `mongodb` (installed with `pecl install mongodb`) | Low-level driver. Not bundled with PHP.                                                  |
-| `mongodb/laravel-mongodb` (5.x)                                 | Eloquent models, query builder, schema builder for indexes, session and queue drivers.   |
-| `predis/predis`                                                 | Redis client for the cache. Pure PHP, so no second extension is needed.                  |
-| `anthropic-ai/sdk`                                              | Claude API client for the optional "Generate with AI" suggestions in the New key dialog. |
+| Requirement                                                     | Purpose                                                                                                       |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| PHP extension `mongodb` (installed with `pecl install mongodb`) | Low-level driver. Not bundled with PHP.                                                                       |
+| `mongodb/laravel-mongodb` (5.x)                                 | Eloquent models, query builder, schema builder for indexes, session and queue drivers.                        |
+| `predis/predis`                                                 | Redis client for the cache. Pure PHP, so no second extension is needed.                                       |
+| `anthropic-ai/sdk`                                              | Claude API client for the optional "Generate with AI" suggestions. Other providers use Laravel's HTTP client. |
 
 ### Models
 
@@ -105,11 +105,19 @@ CACHE_STORE=redis
 REDIS_CLIENT=predis
 ```
 
-`ANTHROPIC_API_KEY` is optional. When it is set, the New key dialog can ask Claude (`ANTHROPIC_MODEL`, default
-`claude-opus-5-5`) for the target-language texts; without it the button is hidden. The call
-(`App\Actions\Translations\SuggestTranslations`, route `keys.suggest`, 20 requests a minute per user) saves
-nothing: suggestions only fill the dialog's fields, and what the person keeps is saved as drafts that go through
-the review queue like any other translation. Suggestions that are not valid ICU are dropped.
+**AI suggestions.** Owners and admins add AI providers in the team settings: Claude (Anthropic), OpenAI, Google
+Gemini, and Mistral take an API key, encrypted with `APP_KEY` (`team_ai_providers`, Actions in `app/Actions/Ai`);
+Ollama takes the address of a server the team runs. One provider is active at a time, and the New key dialog's
+"Generate with AI" uses it (`App\Actions\Translations\SuggestTranslations`, route `keys.suggest`, 20 requests a
+minute per user). Claude is called through the official `anthropic-ai/sdk`; the others through their HTTP APIs in
+`App\Ai\AiClient`, each asked for a JSON object with one string per language. A team with no provider falls back
+to `ANTHROPIC_API_KEY` (model `ANTHROPIC_MODEL`, default `claude-opus-5-5`) when the server sets it; with neither,
+the button is disabled. Suggestions save nothing: they fill the dialog's empty fields, and what the person keeps is
+saved as drafts that go through the review queue. Suggestions that are not valid ICU are dropped.
+
+Changing `APP_KEY` makes saved provider keys unreadable; teams then enter them again. `AI_ALLOW_OLLAMA=false`
+hides Ollama, because it lets a team admin make the server call any URL; turn it off on shared, multi-tenant
+installs.
 
 The `mongodb` queue connection is defined in `config/queue.php`. Failed jobs use Laravel's `database-uuids`
 store on the `mongodb` connection, which writes through the MongoDB query builder.

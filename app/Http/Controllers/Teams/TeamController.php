@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Teams;
 
 use App\Actions\Teams\CreateTeam;
+use App\Enums\AiProvider;
 use App\Enums\TeamRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\DeleteTeamRequest;
 use App\Http\Requests\Teams\SaveTeamRequest;
+use App\Http\Resources\AiProviderResource;
 use App\Models\Membership;
 use App\Models\Team;
+use App\Models\TeamAiProvider;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -85,6 +88,8 @@ class TeamController extends Controller
                 ]),
             'permissions' => $user->toTeamPermissions($team),
             'availableRoles' => TeamRole::assignable(),
+            // Only people who can change them see the providers; the props never carry a key.
+            'aiProviders' => $user->can('update', $team) ? $this->aiProviders($team) : [],
         ]);
     }
 
@@ -173,5 +178,18 @@ class TeamController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team deleted.')]);
 
         return to_route('teams.index');
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function aiProviders(Team $team): array
+    {
+        $saved = TeamAiProvider::where('team_id', $team->id)->get()->keyBy(fn (TeamAiProvider $provider) => $provider->provider->value);
+
+        return array_map(
+            fn (AiProvider $provider) => (new AiProviderResource($provider, $saved->get($provider->value)))->resolve(),
+            AiProvider::offered(),
+        );
     }
 }
