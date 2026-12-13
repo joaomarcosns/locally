@@ -10,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useTranslations } from '@/hooks/use-translations';
 import { destroy as destroyInvitation } from '@/routes/teams/invitations';
 import type { Team, TeamInvitation } from '@/types';
 
@@ -27,6 +28,11 @@ export default function CancelInvitationModal({
     onOpenChange,
 }: Props) {
     const [processing, setProcessing] = useState(false);
+    const t = useTranslations();
+    // Split one translated sentence around the placeholder so the name can stay in <strong>.
+    const [confirmBefore, confirmAfter] = t(
+        'Are you sure you want to cancel the invitation for :email?',
+    ).split(':email');
 
     const cancelInvitation = () => {
         if (!invitation) {
@@ -44,16 +50,19 @@ export default function CancelInvitationModal({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Cancel invitation</DialogTitle>
+                    <DialogTitle>{t('Cancel invitation')}</DialogTitle>
                     <DialogDescription>
-                        Are you sure you want to cancel the invitation for{' '}
-                        <strong>{invitation?.email}</strong>?
+                        {confirmBefore}
+                        <strong>{invitation?.email}</strong>
+                        {confirmAfter}
                     </DialogDescription>
                 </DialogHeader>
 
                 <DialogFooter className="gap-2">
                     <DialogClose asChild>
-                        <Button variant="secondary">Keep invitation</Button>
+                        <Button variant="secondary">
+                            {t('Keep invitation')}
+                        </Button>
                     </DialogClose>
 
                     <Button
@@ -62,7 +71,7 @@ export default function CancelInvitationModal({
                         disabled={processing}
                         onClick={cancelInvitation}
                     >
-                        Cancel invitation
+                        {t('Cancel invitation')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

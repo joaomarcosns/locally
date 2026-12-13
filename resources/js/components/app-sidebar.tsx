@@ -4,6 +4,7 @@ import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
+import { REPOSITORY } from '@/components/site-footer';
 import { TeamSwitcher } from '@/components/team-switcher';
 import {
     Sidebar,
@@ -33,13 +34,13 @@ export function AppSidebar() {
 
     const footerNavItems: NavItem[] = [
         {
-            title: 'Repository',
-            href: 'https://github.com/laravel/react-starter-kit',
+            title: 'GitHub',
+            href: REPOSITORY,
             icon: FolderGit2,
         },
         {
-            title: 'Documentation',
-            href: 'https://laravel.com/docs/starter-kits#react',
+            title: 'Docs',
+            href: `${REPOSITORY}/tree/main/docs`,
             icon: BookOpen,
         },
     ];

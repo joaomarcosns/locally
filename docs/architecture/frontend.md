@@ -119,7 +119,8 @@ without it.
 
 ## Interface language
 
-**Implemented** for the authentication screens; the rest of the interface is still English-only text.
+**Implemented** for every current screen: home, authentication, dashboard, settings, and teams. Toasts, validation
+messages, and team role labels (`TeamRole::label()`) are translated on the server with `__()`.
 
 - `SetLocale` (web middleware) picks the locale from the browser's `Accept-Language` header among
   `SetLocale::SUPPORTED` (`en`, `pt_BR`). `pt` and `pt-PT` match `pt_BR`; anything else falls back to `en`. There
@@ -128,12 +129,13 @@ without it.
   placeholders like Laravel's `__()`. The English text is the key; a missing translation shows the English text.
 - `HandleInertiaRequests` shares `locale` and `translations` (the JSON lines of `lang/<locale>.json`).
   Server messages (validation, Fortify, password reset) come from `lang/pt_BR/*.php` and the same JSON file.
-- Auth layout props (`eyebrow`, `title`, `description`) are English keys; the layout translates them.
+- Auth layout props (`eyebrow`, `title`, `description`), breadcrumb titles, sidebar items, and `<Heading>` props are
+  English keys; the component that renders them translates them.
 - To add a language: add it to `SetLocale::SUPPORTED`, then add `lang/<locale>.json` and `lang/<locale>/*.php`.
 
 ## Visual design
 
-**Implemented** for the theme and the authentication screens. Colors live as CSS variables in
+**Implemented** for the theme, home, authentication, dashboard, and settings screens. Colors live as CSS variables in
 `resources/css/app.css` (light and dark), fonts are Noto Sans, Noto Sans Display, and IBM Plex Mono. Primary
 buttons use ink (`--primary`); the brand violet (`--brand`) marks links, focus, and selection. Exported designs
 are in [`docs/design`](../design/README.md).

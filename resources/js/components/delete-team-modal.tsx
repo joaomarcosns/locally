@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useTranslations } from '@/hooks/use-translations';
 import { destroy } from '@/routes/teams';
 import type { Team } from '@/types';
 
@@ -24,6 +25,12 @@ type Props = {
 
 export default function DeleteTeamModal({ team, open, onOpenChange }: Props) {
     const [confirmationName, setConfirmationName] = useState('');
+    const t = useTranslations();
+    // Split one translated sentence around the placeholder so the name can stay in <strong>.
+    const [deleteBefore, deleteAfter] = t(
+        'This action cannot be undone. This will permanently delete the team :team.',
+    ).split(':team');
+    const [typeBefore, typeAfter] = t('Type :team to confirm').split(':team');
 
     const canDeleteTeam = confirmationName === team.name;
 
@@ -47,19 +54,20 @@ export default function DeleteTeamModal({ team, open, onOpenChange }: Props) {
                     {({ errors, processing }) => (
                         <>
                             <DialogHeader>
-                                <DialogTitle>Are you sure?</DialogTitle>
+                                <DialogTitle>{t('Are you sure?')}</DialogTitle>
                                 <DialogDescription>
-                                    This action cannot be undone. This will
-                                    permanently delete the team{' '}
-                                    <strong>"{team.name}"</strong>.
+                                    {deleteBefore}
+                                    <strong>"{team.name}"</strong>
+                                    {deleteAfter}
                                 </DialogDescription>
                             </DialogHeader>
 
                             <div className="space-y-4 py-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="confirmation-name">
-                                        Type <strong>"{team.name}"</strong> to
-                                        confirm
+                                        {typeBefore}
+                                        <strong>"{team.name}"</strong>
+                                        {typeAfter}
                                     </Label>
                                     <Input
                                         id="confirmation-name"
@@ -71,7 +79,7 @@ export default function DeleteTeamModal({ team, open, onOpenChange }: Props) {
                                                 event.target.value,
                                             )
                                         }
-                                        placeholder="Enter team name"
+                                        placeholder={t('Enter team name')}
                                         autoComplete="off"
                                     />
                                     <InputError message={errors.name} />
@@ -80,7 +88,9 @@ export default function DeleteTeamModal({ team, open, onOpenChange }: Props) {
 
                             <DialogFooter className="gap-2">
                                 <DialogClose asChild>
-                                    <Button variant="secondary">Cancel</Button>
+                                    <Button variant="secondary">
+                                        {t('Cancel')}
+                                    </Button>
                                 </DialogClose>
 
                                 <Button
@@ -89,7 +99,7 @@ export default function DeleteTeamModal({ team, open, onOpenChange }: Props) {
                                     data-test="delete-team-confirm"
                                     disabled={!canDeleteTeam || processing}
                                 >
-                                    Delete team
+                                    {t('Delete team')}
                                 </Button>
                             </DialogFooter>
                         </>

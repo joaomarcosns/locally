@@ -6,6 +6,7 @@ import Heading from '@/components/heading';
 import LeaveTeamModal from '@/components/leave-team-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/hooks/use-translations';
 import {
     Tooltip,
     TooltipContent,
@@ -20,6 +21,7 @@ type Props = {
 };
 
 export default function TeamsIndex({ teams }: Props) {
+    const t = useTranslations();
     const [leaveTeamDialogOpen, setLeaveTeamDialogOpen] = useState(false);
     const [teamLeaving, setTeamLeaving] = useState<Team | null>(null);
 
@@ -30,9 +32,9 @@ export default function TeamsIndex({ teams }: Props) {
 
     return (
         <>
-            <Head title="Teams" />
+            <Head title={t('Teams')} />
 
-            <h1 className="sr-only">Teams</h1>
+            <h1 className="sr-only">{t('Teams')}</h1>
 
             <div className="flex flex-col space-y-6">
                 <div className="flex items-center justify-between">
@@ -44,7 +46,7 @@ export default function TeamsIndex({ teams }: Props) {
 
                     <CreateTeamModal>
                         <Button data-test="teams-new-team-button">
-                            <Plus /> New team
+                            <Plus /> {t('New team')}
                         </Button>
                     </CreateTeamModal>
                 </div>
@@ -68,7 +70,7 @@ export default function TeamsIndex({ teams }: Props) {
                                             </span>
                                             {team.isPersonal ? (
                                                 <Badge variant="secondary">
-                                                    Personal
+                                                    {t('Personal')}
                                                 </Badge>
                                             ) : null}
                                         </div>
@@ -97,7 +99,7 @@ export default function TeamsIndex({ teams }: Props) {
                                                     </Button>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
-                                                    <p>Leave team</p>
+                                                    <p>{t('Leave team')}</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         ) : null}
@@ -121,7 +123,7 @@ export default function TeamsIndex({ teams }: Props) {
                                                     </Button>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
-                                                    <p>View team</p>
+                                                    <p>{t('View team')}</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         ) : (
@@ -143,7 +145,7 @@ export default function TeamsIndex({ teams }: Props) {
                                                     </Button>
                                                 </TooltipTrigger>
                                                 <TooltipContent>
-                                                    <p>Edit team</p>
+                                                    <p>{t('Edit team')}</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         )}
@@ -155,7 +157,7 @@ export default function TeamsIndex({ teams }: Props) {
 
                     {teams.length === 0 ? (
                         <p className="py-8 text-center text-muted-foreground">
-                            You don't belong to any teams yet.
+                            {t("You don't belong to any teams yet.")}
                         </p>
                     ) : null}
                 </div>
