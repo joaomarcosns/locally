@@ -23,6 +23,16 @@ class LocaleTest extends TestCase
         );
     }
 
+    public function test_the_home_page_follows_the_browser_language()
+    {
+        $this->withHeader('Accept-Language', 'pt-BR')->get(route('home'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('welcome')
+                ->where('translations.Get started', 'Começar'),
+            );
+    }
+
     public function test_a_language_without_a_region_matches_its_regional_translation()
     {
         $this->withHeader('Accept-Language', 'pt')->get(route('login'))
