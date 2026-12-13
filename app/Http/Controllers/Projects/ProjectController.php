@@ -45,7 +45,7 @@ class ProjectController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Project created.')]);
 
-        return to_route('projects.settings', ['project' => $project->slug]);
+        return to_route('projects.show', ['project' => $project->slug]);
     }
 
     public function settings(Request $request, string $currentTeam, string $project): Response

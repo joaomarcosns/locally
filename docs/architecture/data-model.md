@@ -125,6 +125,11 @@ the name and is unique per team (`checkout-app`, `checkout-app-2`).
 
 The central collection. One document is one key in one project, with all its locales.
 
+**Implemented** for keys, descriptions, and translations (`App\Models\TranslationKey`, Actions in
+`app/Actions/Translations`). `tags`, `max_length`, and renaming are still planned. **Decided:** deleting a key
+removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description and
+every translation, so it can be recreated, and the unique index stays simple.
+
 ```json
 {
     "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
@@ -185,7 +190,10 @@ scan per project.
 
 Values are plain strings. ICU MessageFormat placeholders and plurals (`{count, plural, one {# item} other {# items}}`)
 are stored as written and validated on save. **Decided:** variables use ICU syntax, `{name}` and plurals.
-**Open question:** whether to parse and validate ICU syntax server-side or only in the editor.
+**Decided:** the server parses every saved value (`App\Support\IcuMessage`) and rejects broken syntax, such as
+an unclosed brace or a plural without `other`. A translation whose variables differ from the base text is
+saved, and the editor shows the difference as a warning, because some languages reword around a variable on
+purpose.
 
 #### Translation states
 
@@ -205,6 +213,8 @@ stateDiagram-v2
 
 **Decided:** review has one step for now. A translation goes from `draft` straight to `approved` when an owner
 or admin accepts it, and `reviewed` is not used. The diagram keeps the two-step path for a later change.
+
+Base-locale text is the source, so saving it sets `approved`; target-locale saves set `draft`.
 
 `missing` is not stored: a locale absent from `translations` is missing. Editing the base locale moves every
 other locale that was `reviewed` or `approved` to `outdated`, in the same write. When

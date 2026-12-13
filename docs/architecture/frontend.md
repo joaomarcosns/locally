@@ -75,7 +75,7 @@ Consequences worth knowing:
 | Page                | Path                                  | Purpose                                                |
 | ------------------- | ------------------------------------- | ------------------------------------------------------ |
 | `projects/index`    | `/{team}/projects`                    | List and create projects. **Implemented.**             |
-| `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below).                        |
+| `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**       |
 | `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**  |
 | `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once.  |
 | `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters.                       |
@@ -85,7 +85,11 @@ All project pages sit inside the existing `{current_team}` route group, so `Ensu
 
 ## The translation editor
 
-**Planned.** The screen translators live in. Sketch:
+**Implemented** in part: one target language at a time, inline editing with Enter, Shift+Enter, and Esc,
+version conflicts that show the other person's text, variable warnings, search, state filters, and offset
+pagination (50 keys a page). Still **Planned:** cursor pagination with a virtualised table, the side panel with
+history and restore, Tab between locales, tag and namespace filters, and `max_length` warnings. Variable
+warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:
 
 ```
 ┌ Checkout app ─────────────────────────────── [ en → pt-BR ▾ ] [ Search… ] [ Filters ▾ ] ┐

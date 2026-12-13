@@ -1,0 +1,145 @@
+import { router } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslations } from '@/hooks/use-translations';
+import { cn } from '@/lib/utils';
+import { update } from '@/routes/translations';
+import type { Translation } from '@/types';
+
+type Props = {
+    teamSlug: string;
+    projectSlug: string;
+    keyId: string;
+    locale: string;
+    translation: Translation | null;
+    placeholder: string;
+};
+
+/**
+ * Inline editor for one translation. Enter saves, Shift+Enter adds a line, Esc cancels.
+ * The save sends the version the translator started from, so a concurrent save is reported, not overwritten.
+ */
+export default function TranslationCell({
+    teamSlug,
+    projectSlug,
+    keyId,
+    locale,
+    translation,
+    placeholder,
+}: Props) {
+    const t = useTranslations();
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState(translation?.value ?? '');
+    const [startVersion, setStartVersion] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [conflict, setConflict] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const field = useRef<HTMLTextAreaElement>(null);
+
+    useEffect(() => {
+        if (editing) {
+            field.current?.focus();
+            field.current?.select();
+        }
+    }, [editing]);
+
+    const start = () => {
+        setDraft(translation?.value ?? '');
+        setStartVersion(translation?.version ?? null);
+        setError(null);
+        setConflict(false);
+        setEditing(true);
+    };
+
+    const save = () => {
+        if (draft.trim() === '' || draft === translation?.value) {
+            setEditing(false);
+
+            return;
+        }
+
+        setSaving(true);
+        router.put(
+            update.url([teamSlug, projectSlug, keyId, locale]),
+            { value: draft, version: startVersion },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onSuccess: () => {
+                    setEditing(false);
+                    setError(null);
+                },
+                onError: (errors) => {
+                    setError(errors.version ?? errors.value ?? null);
+                    setConflict(!!errors.version);
+                },
+                onFinish: () => setSaving(false),
+            },
+        );
+    };
+
+    // A conflict reloads the row with the other person's save: the next save is checked against theirs.
+    useEffect(() => {
+        if (conflict) {
+            setStartVersion(translation?.version ?? null);
+        }
+    }, [conflict, translation?.version]);
+
+    if (!editing) {
+        return (
+            <button
+                type="button"
+                onClick={start}
+                className={cn(
+                    'w-full rounded-md px-2 py-1.5 text-left text-sm break-words whitespace-pre-wrap hover:bg-muted/70',
+                    !translation && 'text-muted-foreground/70 italic',
+                )}
+            >
+                {translation?.value ?? placeholder}
+            </button>
+        );
+    }
+
+    return (
+        <div className="grid gap-1.5">
+            <textarea
+                ref={field}
+                value={draft}
+                rows={Math.min(6, Math.max(2, draft.split('\n').length))}
+                readOnly={saving}
+                aria-label={t('Translation in :locale', { locale })}
+                aria-invalid={!!error}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.shiftKey) {
+                        event.preventDefault();
+                        save();
+                    } else if (event.key === 'Escape') {
+                        setEditing(false);
+                    }
+                }}
+                className="w-full resize-y rounded-md border border-brand/50 bg-card px-2 py-1.5 text-sm ring-3 ring-brand/15 outline-none aria-invalid:border-destructive aria-invalid:ring-destructive/15"
+            />
+            {error ? (
+                <div className="grid gap-1 text-xs">
+                    <p className="text-destructive">{error}</p>
+                    {conflict && translation && (
+                        <p className="rounded-md bg-muted px-2 py-1.5 whitespace-pre-wrap text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                                {t('Their text:')}
+                            </span>{' '}
+                            {translation.value}
+                        </p>
+                    )}
+                </div>
+            ) : (
+                <p className="text-[11px] text-muted-foreground">
+                    {saving
+                        ? t('Saving…')
+                        : t(
+                              'Enter to save · Shift+Enter for a new line · Esc to cancel',
+                          )}
+                </p>
+            )}
+        </div>
+    );
+}

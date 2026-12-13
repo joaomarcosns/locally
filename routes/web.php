@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Teams\TeamInvitationController;
+use App\Http\Controllers\Translations\TranslationController;
 use App\Http\Middleware\EnsureTeamMembership;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,10 @@ Route::prefix('{current_team}')
         Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
         Route::get('projects/{project}/settings', [ProjectController::class, 'settings'])->name('projects.settings');
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
+        Route::get('projects/{project}', [TranslationController::class, 'show'])->name('projects.show');
+        Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
+        Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
+        Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
     });
 
 Route::middleware(['auth'])->group(function () {
