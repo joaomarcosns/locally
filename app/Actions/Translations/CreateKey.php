@@ -67,7 +67,8 @@ class CreateKey
                 subjectVersion: 1,
             );
 
-            return $translationKey;
+            // Reload: translations went in as an object (so it is a BSON document, not an array) and must come back as an array.
+            return $translationKey->fresh() ?? $translationKey;
         });
     }
 }
