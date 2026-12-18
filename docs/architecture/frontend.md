@@ -78,8 +78,8 @@ Consequences worth knowing:
 | `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**                                                                     |
 | `projects/review`   | `/{team}/projects/{project}/review`   | Approve drafts and outdated translations per language. **Implemented.**                                              |
 | `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**                                                                |
-| `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once.                                                                |
-| `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters.                                                                                     |
+| `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once. **Implemented**, for owners and admins.                        |
+| `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters (what, who, language, dates). **Implemented**, for every team member.                |
 | `projects/import`   | `/{team}/projects/{project}/import`   | Upload a file and start the import job; download each language as a file. **Implemented**, without the diff preview. |
 
 All project pages sit inside the existing `{current_team}` route group, so `EnsureTeamMembership` protects them.

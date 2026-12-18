@@ -45,7 +45,7 @@ erDiagram
 | `projects`                        | New         | Translatable product: locales, base locale, settings.                                                                                          |
 | `team_ai_providers`               | New         | AI services a team set up: encrypted key or Ollama URL, model, which one is active. One per team and provider (unique index). **Implemented.** |
 | `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
-| `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                                                                                                      |
+| `api_tokens`                      | Implemented | Hashed project-scoped tokens with scopes.                                                                                                      |
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
@@ -246,7 +246,8 @@ other locale that was `reviewed` or `approved` to `outdated`, in the same write.
 }
 ```
 
-The plain token is shown once at creation and never stored. `prefix` lets users recognise a token in the UI
+**Implemented.** The plain token is shown once at creation and never stored; revoking sets `revoked_at` and
+keeps the document. `expires_at` is not set by the web app yet. `prefix` lets users recognise a token in the UI
 and lets secret scanners match leaked tokens. Scopes are listed in [the API docs](../api/README.md#scopes).
 
 ### `imports`

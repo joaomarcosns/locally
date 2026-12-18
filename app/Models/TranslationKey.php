@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use MongoDB\BSON\UTCDateTime;
 use MongoDB\Laravel\Eloquent\Model;
 
 /**
@@ -16,7 +17,7 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property string $namespace
  * @property string $key
  * @property string|null $description
- * @property array<string, array{value: string, state: string, version: int, updated_by: string|null}> $translations
+ * @property array<string, array{value: string, state: string, version: int, updated_by: string|null, updated_at?: UTCDateTime}> $translations
  * @property int $version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
