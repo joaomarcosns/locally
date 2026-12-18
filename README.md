@@ -1,0 +1,182 @@
+<div align="center">
+
+<img src="public/favicon.svg" alt="Locally" width="56" height="56">
+
+# Locally
+
+**Translations, close to your code.**
+
+An open source translation management system. Keep your app's strings in one place,<br>
+translate them per locale, review them, and ship them to your apps through one API.
+
+[![tests](https://github.com/joaomarcosns/locally/actions/workflows/tests.yml/badge.svg)](https://github.com/joaomarcosns/locally/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![MongoDB](https://img.shields.io/badge/MongoDB-8-47A248?logo=mongodb&logoColor=white)
+
+[Features](#features) · [Quick start](#quick-start) · [Documentation](docs/README.md) · [Roadmap](#roadmap)
+
+<br>
+
+<img src="docs/images/editor.png" alt="The translation editor: keys, base text, the target language and each translation's review state" width="900">
+
+</div>
+
+> [!NOTE]
+> Locally is in early development. The web app works end to end; the public API for apps and CI
+> pipelines is being built in the open. See the [roadmap](#roadmap).
+
+## Features
+
+- **Translation editor.** One table per target language with search and filters by state (missing,
+  draft, approved, outdated). Edit inline with <kbd>Enter</kbd> to save and <kbd>Esc</kbd> to cancel.
+- **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
+  are validated on save, and each key shows the variables it expects.
+- **Review workflow.** Base-language saves are approved; other saves become drafts. A review queue per
+  language lets reviewers approve or edit them, oldest first. When the base text changes, translations
+  become outdated. Review can be required or optional per project.
+- **AI suggestions.** "Generate with AI" fills the empty languages of a new key from its base text. A team
+  owner picks the provider: Claude, OpenAI, Google Gemini, Mistral, or a self-hosted Ollama server.
+  Keys are stored encrypted and never sent back to the browser. Suggestions are saved as drafts, so
+  they go through review like anything else.
+- **Audit log.** Every change records who made it, when, and what it was before and after. Events are
+  insert-only.
+- **Safe concurrent editing.** Every edited document carries a version. If two people edit the same
+  translation, the second save gets a conflict instead of overwriting the first.
+- **Teams and roles.** Owners, admins and members, invitations by email, and one workspace per team.
+- **Account security.** Two-factor authentication, passkeys, and email verification.
+- **English and Brazilian Portuguese interface.** The language follows the browser.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/new-key.png" alt="The New key dialog with namespace, key, base text, context and the target languages"></td>
+    <td width="50%"><img src="docs/images/review.png" alt="The review queue with drafts to approve per language"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>New key</b>: base text, context, and the other languages in one step</td>
+    <td align="center"><b>Review queue</b>: approve or edit drafts per language</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/ai-providers.png" alt="Team settings listing the AI providers Claude, OpenAI, Google Gemini, Mistral and Ollama"></td>
+    <td width="50%"><img src="docs/images/dashboard.png" alt="The team dashboard with projects and setup steps"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>AI providers</b>: one per team, set up by an owner or admin</td>
+    <td align="center"><b>Dashboard</b>: the team's projects at a glance</td>
+  </tr>
+</table>
+
+## Tech stack
+
+| Layer    | Technology                                                                           |
+| -------- | ------------------------------------------------------------------------------------ |
+| Backend  | PHP, Laravel 13, Fortify (authentication), Pest, PHPStan                             |
+| Frontend | React 19, Inertia 3, TypeScript, Tailwind CSS 4, shadcn/ui, Wayfinder (typed routes) |
+| Data     | MongoDB 8 as a replica set (`mongodb/laravel-mongodb`), Redis for the cache          |
+| AI       | `anthropic-ai/sdk` for Claude; the other providers through their HTTP APIs           |
+
+Why MongoDB only is explained in [decision 0001](docs/decisions/0001-mongodb-only.md).
+
+## Quick start
+
+### Requirements
+
+- PHP 8.3 or newer with the `mongodb` extension (`pecl install mongodb`)
+- Composer and Node.js 22
+- Docker, for MongoDB, Redis and Mailpit
+
+### Install
+
+```bash
+git clone https://github.com/joaomarcosns/locally.git
+```
+
+```bash
+cd locally
+```
+
+```bash
+docker compose up -d --wait
+```
+
+```bash
+composer run setup
+```
+
+`composer run setup` installs the PHP and JavaScript dependencies, creates `.env` from `.env.example`,
+generates the app key, creates the collections and indexes, and builds the frontend.
+
+### Run
+
+```bash
+composer run dev
+```
+
+This starts the app, the queue worker, the logs and Vite together. Then open:
+
+| URL                            | What                                      |
+| ------------------------------ | ----------------------------------------- |
+| http://localhost:8000          | Locally                                   |
+| http://localhost:8026          | Mailpit, to read the emails the app sends |
+| http://localhost:8000/docs/api | Generated API reference                   |
+
+To create a test user (`test@example.com`, password `password`), run `php artisan db:seed`.
+
+### AI suggestions (optional)
+
+Each team sets up its own provider under **Settings → Teams → your team → AI translation**. To give
+every team a default, set `ANTHROPIC_API_KEY` in `.env`. On shared, multi-tenant installs set
+`AI_ALLOW_OLLAMA=false`: Ollama lets a team admin make the server call any URL. See
+[backend configuration](docs/architecture/backend.md#configuration).
+
+## Development
+
+| Task                                   | Command               |
+| -------------------------------------- | --------------------- |
+| Backend tests                          | `php artisan test`    |
+| PHP formatting, static analysis, tests | `composer test`       |
+| Fix PHP formatting                     | `composer lint`       |
+| Frontend lint and format check         | `npm run check`       |
+| Frontend type check                    | `npm run types:check` |
+| Everything CI runs                     | `composer ci:check`   |
+
+Business logic lives in Actions (`app/Actions`), and every Action that changes data records an audit
+event. Read [`AGENTS.md`](AGENTS.md), the working agreement for humans and AI agents, before your first
+change.
+
+## Documentation
+
+| Document                                               | Covers                                                 |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| [Architecture overview](docs/architecture/overview.md) | Components and how a request flows through them        |
+| [Data model](docs/architecture/data-model.md)          | Collections, document shapes, indexes, concurrency     |
+| [Audit log](docs/architecture/audit.md)                | What is recorded and how it stays immutable            |
+| [Backend](docs/architecture/backend.md)                | Laravel layers, MongoDB, authentication, configuration |
+| [Frontend](docs/architecture/frontend.md)              | Pages, the editor, typed routes, interface language    |
+| [Public API](docs/api/README.md)                       | The contract for apps, CLIs, CI pipelines and agents   |
+| [Decisions](docs/decisions/)                           | Why the big choices were made                          |
+
+## Roadmap
+
+Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue, AI
+suggestions, and the audit log.
+
+Next, as designed in [`docs/`](docs/README.md):
+
+- [ ] Public REST API (`/api/v1`) to pull approved translations and push keys
+- [ ] Project API tokens with scopes
+- [ ] Import and export of translation files
+- [ ] Project activity feed built on the audit log
+
+## Contributing
+
+Issues and pull requests are welcome. Run `composer ci:check` before opening a pull request, and keep
+the docs in step with the code: when you build something marked **Planned**, change its marker to
+**Implemented**.
+
+## License
+
+[MIT](LICENSE)
