@@ -3,6 +3,7 @@
 namespace Tests\Feature\Projects;
 
 use App\Actions\Projects\CreateProject;
+use App\Ai\AiClient;
 use App\Audit\Actor;
 use App\Enums\TeamRole;
 use App\Models\AuditEvent;
@@ -76,6 +77,67 @@ class TranslationTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->actingAs($this->owner)->post(route('keys.store', $this->params()), ['namespace' => 'Check Out', 'key' => 'has space'])
             ->assertSessionHasErrors(['namespace', 'key']);
+    }
+
+    public function test_a_new_key_can_carry_target_translations_as_drafts()
+    {
+        $this->actingAs($this->owner)->post(route('keys.store', $this->params()), [
+            'key' => 'button.pay',
+            'value' => 'Pay {amount} now',
+            'translations' => ['pt-BR' => 'Pagar {amount} agora', 'es' => null],
+        ])->assertSessionHasNoErrors();
+
+        $key = TranslationKey::where('key', 'button.pay')->sole();
+        $this->assertSame('draft', $key->translation('pt-BR')['state']);
+        $this->assertSame('Pagar {amount} agora', $key->translation('pt-BR')['value']);
+        $this->assertNull($key->translation('es'));
+
+        $event = AuditEvent::where('action', 'translation.updated')->sole();
+        $this->assertSame('pt-BR', $event->subject['locale']);
+        $this->assertSame('draft', $event->changes['state']['after']);
+    }
+
+    public function test_new_key_translations_must_be_valid_icu_in_a_target_language()
+    {
+        $this->actingAs($this->owner)->post(route('keys.store', $this->params()), [
+            'key' => 'button.pay', 'value' => 'Pay', 'translations' => ['pt-BR' => 'Pagar {amount'],
+        ])->assertSessionHasErrors('translations.pt-BR');
+
+        $this->actingAs($this->owner)->post(route('keys.store', $this->params()), [
+            'key' => 'button.pay', 'value' => 'Pay', 'translations' => ['fr' => 'Payer', 'en' => 'Pay'],
+        ])->assertSessionHasErrors('translations');
+
+        $this->assertSame(0, TranslationKey::count());
+        $this->assertSame(0, AuditEvent::where('action', 'like', 'key.%')->count());
+    }
+
+    public function test_suggestions_need_an_api_key()
+    {
+        config(['services.anthropic.key' => null]);
+
+        $this->actingAs($this->owner)->get(route('projects.show', $this->params()))
+            ->assertInertia(fn (Assert $page) => $page->where('canSuggest', false));
+        $this->actingAs($this->owner)->postJson(route('keys.suggest', $this->params()), ['value' => 'Pay', 'locales' => ['pt-BR']])
+            ->assertNotFound();
+    }
+
+    public function test_suggestions_keep_only_valid_icu_for_project_targets()
+    {
+        config(['services.anthropic.key' => 'test-key']);
+        $this->mock(AiClient::class, function ($mock) {
+            $mock->shouldReceive('json')
+                ->withArgs(fn ($provider, string $system, string $prompt, array $fields) => $fields === ['pt-BR', 'es'] && str_contains($prompt, 'checkout:button.pay'))
+                ->andReturn('{"pt-BR": "Pagar {amount} agora", "es": "Pagar {amount"}');
+        });
+
+        $this->actingAs($this->owner)
+            ->postJson(route('keys.suggest', $this->params()), [
+                'namespace' => 'checkout', 'key' => 'button.pay', 'value' => 'Pay {amount} now', 'locales' => ['pt-BR', 'es', 'fr', 'en'],
+            ])
+            ->assertOk()
+            ->assertExactJson(['translations' => ['pt-BR' => 'Pagar {amount} agora']]);
+
+        $this->assertSame(0, TranslationKey::count());
     }
 
     public function test_members_translate_and_the_save_becomes_a_draft()

@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Actions\Translations;
+
+use App\Ai\AiClient;
+use App\Enums\AiProvider;
+use App\Models\Project;
+use App\Models\TeamAiProvider;
+use App\Support\IcuMessage;
+
+/**
+ * Ask the team's AI provider for target-language texts of one base text. Nothing is saved: the person reviews the
+ * suggestions, and what they keep is saved as drafts for the review queue.
+ */
+class SuggestTranslations
+{
+    private const SYSTEM = <<<'TEXT'
+        You translate user-interface text for a software product.
+        Keep ICU MessageFormat syntax intact: leave {placeholders} untranslated, keep plural and select keywords
+        (one, few, other, =0) as they are, and translate only the text inside the branches; adjust the plural
+        branches to the target language's plural categories when they differ. Match the tone and roughly the
+        length of the source, since it has to fit the same place in the interface.
+        Answer with a JSON object that has one key per target language.
+        TEXT;
+
+    public function __construct(private AiClient $client) {}
+
+    /**
+     * The provider the team chose in its settings; otherwise Claude with the server-wide key, if there is one.
+     */
+    public static function providerFor(string $teamId): ?TeamAiProvider
+    {
+        $provider = TeamAiProvider::activeFor($teamId);
+
+        if ($provider !== null && in_array($provider->provider, AiProvider::offered(), true)) {
+            return $provider;
+        }
+
+        if (filled(config('services.anthropic.key'))) {
+            return new TeamAiProvider([
+                'provider' => AiProvider::Anthropic,
+                'secret' => config('services.anthropic.key'),
+                'model' => config('services.anthropic.model'),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  list<string>  $locales  target locales to fill
+     * @return array<string, string> valid ICU text by locale; a locale is left out when the model gave nothing usable
+     */
+    public function handle(Project $project, string $baseValue, string $label, ?string $description, array $locales): array
+    {
+        $provider = self::providerFor($project->team_id);
+
+        if ($provider === null) {
+            return [];
+        }
+
+        $locales = array_values(array_intersect($locales, $project->locales));
+        $locales = array_values(array_diff($locales, [$project->base_locale]));
+
+        if ($locales === []) {
+            return [];
+        }
+
+        $prompt = implode("\n", array_filter([
+            "Key: $label",
+            $description ? "Context for translators: $description" : null,
+            "Source language: {$project->base_locale}",
+            'Target languages: '.implode(', ', $locales),
+            "Source text:\n$baseValue",
+        ]));
+
+        $answer = $this->client->json($provider, self::SYSTEM, $prompt, $locales);
+        $decoded = json_decode($answer ?? '', true);
+        $suggestions = [];
+
+        foreach ($locales as $locale) {
+            $value = is_array($decoded) ? ($decoded[$locale] ?? null) : null;
+
+            if (is_string($value) && trim($value) !== '' && IcuMessage::error($value) === null) {
+                $suggestions[$locale] = $value;
+            }
+        }
+
+        return $suggestions;
+    }
+}

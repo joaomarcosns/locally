@@ -27,6 +27,7 @@ erDiagram
     teams ||--o{ team_members : has
     teams ||--o{ team_invitations : has
     teams ||--o{ projects : owns
+    teams ||--o{ team_ai_providers : configures
     projects ||--o{ translation_keys : contains
     projects ||--o{ api_tokens : "is accessed by"
     users ||--o{ passkeys : registers
@@ -34,19 +35,20 @@ erDiagram
     projects ||--o{ audit_events : scopes
 ```
 
-| Collection                        | Origin      | Holds                                                             |
-| --------------------------------- | ----------- | ----------------------------------------------------------------- |
-| `users`                           | Starter kit | Account, password hash, 2FA secret, `current_team_id`.            |
-| `passkeys`                        | Starter kit | WebAuthn credentials per user.                                    |
-| `teams`                           | Starter kit | Team name, slug, personal flag.                                   |
-| `team_members`                    | Starter kit | One membership per user and team, with the role.                  |
-| `team_invitations`                | Starter kit | Pending invitations by email.                                     |
-| `projects`                        | New         | Translatable product: locales, base locale, settings.             |
-| `translation_keys`                | New         | One document per key, with every locale's translation embedded.   |
-| `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                         |
-| `imports`                         | New         | One document per import job: status, counts, rejected rows.       |
-| `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                |
-| `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis. |
+| Collection                        | Origin      | Holds                                                                                                                                          |
+| --------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                           | Starter kit | Account, password hash, 2FA secret, `current_team_id`.                                                                                         |
+| `passkeys`                        | Starter kit | WebAuthn credentials per user.                                                                                                                 |
+| `teams`                           | Starter kit | Team name, slug, personal flag.                                                                                                                |
+| `team_members`                    | Starter kit | One membership per user and team, with the role.                                                                                               |
+| `team_invitations`                | Starter kit | Pending invitations by email.                                                                                                                  |
+| `projects`                        | New         | Translatable product: locales, base locale, settings.                                                                                          |
+| `team_ai_providers`               | New         | AI services a team set up: encrypted key or Ollama URL, model, which one is active. One per team and provider (unique index). **Implemented.** |
+| `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
+| `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                                                                                                      |
+| `imports`                         | New         | One document per import job: status, counts, rejected rows.                                                                                    |
+| `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
+| `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
 ## Documents
 
