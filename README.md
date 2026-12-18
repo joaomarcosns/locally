@@ -73,6 +73,14 @@ translate them per locale, review them, and ship them to your apps through one A
     <td align="center"><b>AI providers</b>: one per team, set up by an owner or admin</td>
     <td align="center"><b>Dashboard</b>: the team's projects at a glance</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/import.png" alt="The Import and export page with file, format, language, namespace and the existing-texts option"></td>
+    <td width="50%"><img src="docs/images/activity.png" alt="The project activity feed with filters and changes grouped by day"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Import and export</b>: bring in the JSON or XML files you already have</td>
+    <td align="center"><b>Activity</b>: who changed what, and when</td>
+  </tr>
 </table>
 
 ## Tech stack
@@ -137,6 +145,21 @@ Each team sets up its own provider under **Settings → Teams → your team → 
 every team a default, set `ANTHROPIC_API_KEY` in `.env`. On shared, multi-tenant installs set
 `AI_ALLOW_OLLAMA=false`: Ollama lets a team admin make the server call any URL. See
 [backend configuration](docs/architecture/backend.md#configuration).
+
+### Use the API (optional)
+
+Create a token in the project settings, under **API access → API tokens**. It is shown once; Locally stores only its hash.
+
+<img src="docs/images/api-tokens.png" alt="The API tokens page with the token name, its scopes and the active tokens" width="720">
+
+Then pull a language as a JSON file:
+
+```bash
+curl -H "Authorization: Bearer $LOCALLY_TOKEN" "http://localhost:8000/api/v1/projects/checkout-app/locales/pt-BR/translations?format=json"
+```
+
+Every endpoint, with its scopes and errors, is in the [API contract](docs/api/README.md) and the generated
+reference at `/docs/api`.
 
 ## Development
 
