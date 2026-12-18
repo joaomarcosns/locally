@@ -177,7 +177,9 @@ event to the hash of the previous one per project, or periodic export to write-o
 - **Key history** (editor): every event for one key, newest first, rendered as a diff per locale. A
   "restore this value" button calls `UpdateTranslation` with the old value, which itself produces a new
   event; history is never rewritten.
-- **Project and team activity** (owners and admins): filter by actor, action, locale, and date range.
+- **Project activity** (**Implemented**, `projects/activity`): every team member who can open the project;
+  filter by actor, action, locale, and date range. Request context (IP address, user agent) is not shown.
+  **Planned:** the team-wide view for owners and admins.
 - **API**: `GET /api/v1/projects/{project}/audit-events`, described in [the API docs](../api/README.md#audit-events).
 
 Who can read: team owners and admins see team and project events; members see events for projects they can

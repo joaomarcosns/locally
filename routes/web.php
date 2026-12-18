@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Projects\ActivityController;
 use App\Http\Controllers\Projects\ApiTokenController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Teams\TeamInvitationController;
@@ -26,6 +27,7 @@ Route::prefix('{current_team}')
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
         Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
         Route::get('projects/{project}/review', [ReviewController::class, 'index'])->name('projects.review');
+        Route::get('projects/{project}/activity', [ActivityController::class, 'index'])->name('projects.activity');
         Route::get('projects/{project}/tokens', [ApiTokenController::class, 'index'])->name('projects.tokens');
         Route::post('projects/{project}/tokens', [ApiTokenController::class, 'store'])->name('tokens.store');
         Route::delete('projects/{project}/tokens/{token}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');
