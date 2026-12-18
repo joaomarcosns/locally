@@ -72,14 +72,15 @@ Consequences worth knowing:
 
 **Planned.**
 
-| Page                | Path                                  | Purpose                                                |
-| ------------------- | ------------------------------------- | ------------------------------------------------------ |
-| `projects/index`    | `/{team}/projects`                    | List and create projects. **Implemented.**             |
-| `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**       |
-| `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**  |
-| `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once.  |
-| `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters.                       |
-| `projects/import`   | `/{team}/projects/{project}/import`   | Upload a file, preview the diff, start the import job. |
+| Page                | Path                                  | Purpose                                                                 |
+| ------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| `projects/index`    | `/{team}/projects`                    | List and create projects. **Implemented.**                              |
+| `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**                        |
+| `projects/review`   | `/{team}/projects/{project}/review`   | Approve drafts and outdated translations per language. **Implemented.** |
+| `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**                   |
+| `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once.                   |
+| `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters.                                        |
+| `projects/import`   | `/{team}/projects/{project}/import`   | Upload a file, preview the diff, start the import job.                  |
 
 All project pages sit inside the existing `{current_team}` route group, so `EnsureTeamMembership` protects them.
 
@@ -104,6 +105,11 @@ warnings come from the server after a save rather than while typing. The screen 
 
 Behaviour:
 
+- **New key dialog.** Namespace, key, base text, and context on the left; one optional field per target language
+  on the right, saved as drafts for review. "Generate with AI" fills the empty language fields from the base
+  text with the team's AI provider, set up under team settings → AI translation (see
+  [backend configuration](backend.md#configuration)); it never overwrites what the person typed, and it is disabled
+  with a hint when the team has no provider. **Implemented.**
 - **Inline editing.** Clicking a cell edits it; saving sends that translation's current `version`. The cell shows a
   saving state, then the new state badge.
 - **Conflicts.** A `409` opens a small dialog with "yours" and "theirs" and lets the translator pick or merge.

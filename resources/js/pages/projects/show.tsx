@@ -1,5 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { KeyRound, Plus, Search, Settings, Trash2 } from 'lucide-react';
+import {
+    CheckCheck,
+    KeyRound,
+    Plus,
+    Search,
+    Settings,
+    Trash2,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CreateKeyModal from '@/components/create-key-modal';
 import TranslationCell from '@/components/translation-cell';
@@ -10,7 +17,7 @@ import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import { cn } from '@/lib/utils';
 import { destroy } from '@/routes/keys';
-import { index, settings, show } from '@/routes/projects';
+import { index, review, settings, show } from '@/routes/projects';
 import type { Project, TranslationKeyRow } from '@/types';
 
 type Paginated<T> = {
@@ -30,6 +37,7 @@ type Props = {
     filters: Filters;
     keys: Paginated<TranslationKeyRow>;
     canDeleteKeys: boolean;
+    canSuggest: boolean;
 };
 
 const STATES = ['missing', 'draft', 'approved', 'outdated'] as const;
@@ -40,6 +48,7 @@ export default function ProjectEditor({
     filters,
     keys,
     canDeleteKeys,
+    canSuggest,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -93,8 +102,8 @@ export default function ProjectEditor({
     const newKey = (
         <CreateKeyModal
             teamSlug={teamSlug}
-            projectSlug={project.slug}
-            baseLocale={project.base_locale}
+            project={project}
+            canSuggest={canSuggest}
         >
             <Button>
                 <Plus />
@@ -119,7 +128,13 @@ export default function ProjectEditor({
                             {project.name}
                         </h1>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" asChild>
+                            <Link href={review([teamSlug, project.slug])}>
+                                <CheckCheck />
+                                {t('Review')}
+                            </Link>
+                        </Button>
                         <Button variant="outline" asChild>
                             <Link href={settings([teamSlug, project.slug])}>
                                 <Settings />

@@ -15,9 +15,12 @@ class CreateKey
     public function __construct(private AuditRecorder $audit) {}
 
     /**
-     * Add a key, optionally with its base-language text. The base text is the source, so it is saved approved.
+     * Add a key, optionally with its base-language text and target-language texts. The base text is the
+     * source, so it is saved approved; target texts are drafts that go to the review queue.
      *
-     * @throws InvalidArgumentException when the project already has this key
+     * @param  array<string, string>  $targetValues  text by target locale
+     *
+     * @throws InvalidArgumentException when the project already has this key, or a locale is not a target language
      */
     public function handle(
         Project $project,
@@ -26,8 +29,17 @@ class CreateKey
         ?string $description,
         ?string $baseValue,
         Actor $actor,
+        array $targetValues = [],
     ): TranslationKey {
-        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor) {
+        $targetValues = array_filter($targetValues, fn ($value) => $value !== '');
+
+        foreach (array_keys($targetValues) as $locale) {
+            if ($locale === $project->base_locale || ! in_array($locale, $project->locales, true)) {
+                throw new InvalidArgumentException('The locale is not one of the project target languages.');
+            }
+        }
+
+        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues) {
             // Query, then create: firstOrCreate would open a nested transaction. The unique index backs this check.
             if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->exists()) {
                 throw new InvalidArgumentException('The project already has this key.');
@@ -39,6 +51,16 @@ class CreateKey
                 $translations[$project->base_locale] = [
                     'value' => $baseValue,
                     'state' => 'approved',
+                    'version' => 1,
+                    'updated_by' => $actor->id,
+                    'updated_at' => new UTCDateTime(now()),
+                ];
+            }
+
+            foreach ($targetValues as $locale => $value) {
+                $translations[$locale] = [
+                    'value' => $value,
+                    'state' => 'draft',
                     'version' => 1,
                     'updated_by' => $actor->id,
                     'updated_at' => new UTCDateTime(now()),
@@ -66,6 +88,19 @@ class CreateKey
                 projectId: $project->id,
                 subjectVersion: 1,
             );
+
+            // Same event the editor records for a first save, so each language's history starts here.
+            foreach ($targetValues as $locale => $value) {
+                $this->audit->record(
+                    action: 'translation.updated',
+                    actor: $actor,
+                    subject: ['type' => 'translation_key', 'id' => $translationKey->id, 'label' => $translationKey->label(), 'locale' => $locale],
+                    changes: AuditRecorder::diff([], ['value' => $value, 'state' => 'draft']),
+                    teamId: $project->team_id,
+                    projectId: $project->id,
+                    subjectVersion: 1,
+                );
+            }
 
             // Reload: translations went in as an object (so it is a BSON document, not an array) and must come back as an array.
             return $translationKey->fresh() ?? $translationKey;

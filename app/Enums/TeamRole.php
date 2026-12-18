@@ -31,6 +31,7 @@ enum TeamRole: string
                 TeamPermission::CancelInvitation,
                 TeamPermission::CreateProject,
                 TeamPermission::UpdateProject,
+                TeamPermission::ReviewTranslations,
             ],
             self::Member => [],
         };

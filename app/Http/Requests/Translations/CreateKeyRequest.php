@@ -29,6 +29,8 @@ class CreateKeyRequest extends FormRequest
             'key' => ['required', 'string', 'max:200', 'regex:'.TranslationKey::KEY_PATTERN],
             'description' => ['nullable', 'string', 'max:1000'],
             'value' => ['nullable', 'string', 'max:10000', new IcuMessageRule],
+            'translations' => ['nullable', 'array'],
+            'translations.*' => ['nullable', 'string', 'max:10000', new IcuMessageRule],
         ];
     }
 
