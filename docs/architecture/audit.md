@@ -1,6 +1,7 @@
 # Audit log
 
-**Planned.**
+**Implemented** for projects (`App\Audit\AuditRecorder`, `App\Models\AuditEvent`). Team flows do not record
+events yet, and the database-permission layer under [Immutability](#immutability) is still **Planned**.
 
 ## Purpose
 
@@ -82,6 +83,7 @@ as `"[redacted]"` so the event still shows that they changed.
 | `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored`                                | translation key                                                                        |
 | `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
 | `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |
+| `ai_provider.saved`, `ai_provider.removed`                                                                | AI provider (`changes` keep the key's last four characters, never the key)             |
 | `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
 | `user.deleted`                                                                                            | user (one event per team the user leaves, so each team's log explains the lost member) |
 
@@ -149,12 +151,13 @@ the batches; it is not atomic with them, and does not need to be.
 
 Three layers, from weakest to strongest:
 
-1. **Code.** The `AuditEvent` model throws on `update()`, `save()` of an existing document, and `delete()`.
-2. **Database permissions.** The application connects as a MongoDB user whose role grants only `insert` and
+1. **Code** (implemented). The `AuditEvent` model throws on `update()`, `save()` of an existing document, and `delete()`.
+2. **Database permissions** (planned, with the two database users in
+   [backend](backend.md#mongodb-integration)). The application connects as a MongoDB user whose role grants only `insert` and
    `find` on `audit_events`. Migrations that create indexes run with a separate, privileged user. Both users
    exist in every environment, including local Docker Compose and CI, so a test that tries to modify an event
    fails the same way production would.
-3. **Schema validation.** The collection has a `$jsonSchema` validator requiring `action`, `actor`,
+3. **Schema validation** (implemented). The collection has a `$jsonSchema` validator requiring `action`, `actor`,
    `occurred_at`, `subject`, and `schema_version`, so malformed events are rejected by the database.
 
 **Open question:** tamper evidence against someone with database admin access, for example chaining each

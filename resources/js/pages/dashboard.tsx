@@ -2,28 +2,37 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     FolderPlus,
+    Plus,
     Palette,
     ShieldCheck,
     UsersRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import CreateProjectModal from '@/components/create-project-modal';
 import PendingInvitationsModal from '@/components/pending-invitations-modal';
-import { REPOSITORY } from '@/components/site-footer';
+import ProjectCard from '@/components/project-card';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/hooks/use-translations';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { edit as editAppearance } from '@/routes/appearance';
+import { index as projectsIndex } from '@/routes/projects';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editTeam } from '@/routes/teams';
-import type { DashboardInvitation } from '@/types';
+import type { DashboardInvitation, Project } from '@/types';
 
 type Props = {
     pendingInvitations?: DashboardInvitation[];
+    projects?: Project[];
+    canCreateProject?: boolean;
 };
 
-export default function Dashboard({ pendingInvitations = [] }: Props) {
+export default function Dashboard({
+    pendingInvitations = [],
+    projects = [],
+    canCreateProject = false,
+}: Props) {
     const t = useTranslations();
     const { auth, currentTeam } = usePage().props;
     const [showInvitations, setShowInvitations] = useState(
@@ -94,33 +103,59 @@ export default function Dashboard({ pendingInvitations = [] }: Props) {
                     </p>
                 </header>
 
-                <section className="mt-10 rounded-xl border bg-card">
-                    <div className="flex items-center justify-between border-b border-border/70 px-5 py-3.5">
+                <section className="mt-10">
+                    <div className="flex items-center justify-between">
                         <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
                             {t('Projects')}
                         </h2>
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                            0
-                        </span>
+                        {currentTeam && projects.length > 0 && (
+                            <Link
+                                href={projectsIndex(currentTeam.slug)}
+                                className="text-sm text-muted-foreground hover:text-foreground"
+                            >
+                                {t('View all')}
+                            </Link>
+                        )}
                     </div>
-                    <div className="flex flex-col items-start gap-4 px-5 py-12 sm:items-center sm:text-center">
-                        <span className="flex size-10 items-center justify-center rounded-lg bg-brand-soft text-brand">
-                            <FolderPlus className="size-5" />
-                        </span>
-                        <div className="space-y-1.5">
-                            <p className="font-medium">
-                                {t('No projects yet.')}
-                            </p>
-                            <p className="max-w-[440px] text-sm text-muted-foreground">
-                                {t(
-                                    'Projects, keys, and the translation editor are being built. They will show up here.',
-                                )}
-                            </p>
+                    {currentTeam && projects.length > 0 ? (
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {projects.map((project) => (
+                                <ProjectCard
+                                    key={project.id}
+                                    project={project}
+                                    teamSlug={currentTeam.slug}
+                                />
+                            ))}
                         </div>
-                        <Button asChild variant="outline" className="h-9">
-                            <a href={REPOSITORY}>{t('Follow on GitHub')}</a>
-                        </Button>
-                    </div>
+                    ) : (
+                        <div className="mt-4 flex flex-col items-start gap-4 rounded-xl border bg-card px-5 py-12 sm:items-center sm:text-center">
+                            <span className="flex size-10 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                                <FolderPlus className="size-5" />
+                            </span>
+                            <div className="space-y-1.5">
+                                <p className="font-medium">
+                                    {t('No projects yet.')}
+                                </p>
+                                <p className="max-w-[440px] text-sm text-muted-foreground">
+                                    {canCreateProject
+                                        ? t(
+                                              'Create a project for each app or website you translate.',
+                                          )
+                                        : t(
+                                              'Ask a team owner or admin to create the first project.',
+                                          )}
+                                </p>
+                            </div>
+                            {currentTeam && canCreateProject && (
+                                <CreateProjectModal teamSlug={currentTeam.slug}>
+                                    <Button>
+                                        <Plus />
+                                        {t('New project')}
+                                    </Button>
+                                </CreateProjectModal>
+                            )}
+                        </div>
+                    )}
                 </section>
 
                 <section className="mt-12">

@@ -55,3 +55,16 @@ export type RoleOption = {
     value: TeamRole;
     label: string;
 };
+
+export type AiProviderSetting = {
+    provider: 'anthropic' | 'openai' | 'gemini' | 'mistral' | 'ollama';
+    label: string;
+    uses_key: boolean;
+    default_model: string;
+    configured: boolean;
+    key_hint: string | null;
+    base_url: string | null;
+    model: string | null;
+    active: boolean;
+    version: number | null;
+};

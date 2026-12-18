@@ -1,0 +1,206 @@
+import { Form, Head, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
+import LocalePicker from '@/components/locale-picker';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useTranslations } from '@/hooks/use-translations';
+import { localeName } from '@/lib/locales';
+import { index, settings, update } from '@/routes/projects';
+import type { Project } from '@/types';
+
+type Props = {
+    project: Project;
+    canUpdate: boolean;
+};
+
+export default function ProjectSettings({ project, canUpdate }: Props) {
+    const t = useTranslations();
+    const { currentTeam, locale } = usePage().props;
+    const teamSlug = currentTeam!.slug;
+    const [locales, setLocales] = useState(project.locales);
+    const [base, setBase] = useState(project.base_locale);
+
+    return (
+        <>
+            <Head title={t(':project settings', { project: project.name })} />
+
+            <div className="mx-auto w-full max-w-[1080px] px-5 py-8 lg:px-10 lg:py-12">
+                <header className="space-y-1.5">
+                    <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-brand uppercase">
+                        {project.slug}
+                    </p>
+                    <h1 className="font-display text-[30px] leading-[36px] font-semibold tracking-[-0.025em] lg:text-[34px] lg:leading-[40px]">
+                        {project.name}
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        {canUpdate
+                            ? t(
+                                  'Name, languages, and review rules for this project.',
+                              )
+                            : t(
+                                  'Only team owners and admins can change these settings.',
+                              )}
+                    </p>
+                </header>
+
+                <Form
+                    {...update.form([teamSlug, project.slug])}
+                    // The key resets local state when the saved project comes back with a new version.
+                    key={project.version}
+                    options={{ preserveScroll: true }}
+                    className="mt-10 max-w-2xl space-y-12 [&>section+section]:border-t [&>section+section]:border-border/70 [&>section+section]:pt-12"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <input
+                                type="hidden"
+                                name="version"
+                                value={project.version}
+                            />
+
+                            {errors.version && (
+                                <div
+                                    role="alert"
+                                    className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-3 text-sm"
+                                >
+                                    {errors.version}
+                                </div>
+                            )}
+
+                            <section className="space-y-6">
+                                <Heading variant="small" title="General" />
+                                <div className="grid gap-2">
+                                    <Label htmlFor="name">{t('Name')}</Label>
+                                    <Input
+                                        id="name"
+                                        name="name"
+                                        defaultValue={project.name}
+                                        disabled={!canUpdate}
+                                        required
+                                    />
+                                    <InputError message={errors.name} />
+                                </div>
+                            </section>
+
+                            <section className="space-y-6">
+                                <Heading
+                                    variant="small"
+                                    title="Languages"
+                                    description="Removing a language hides it from the editor and exports. Its translations are kept."
+                                />
+                                <div className="grid gap-2">
+                                    <Label htmlFor="base_locale">
+                                        {t('Base language')}
+                                    </Label>
+                                    <select
+                                        id="base_locale"
+                                        name="base_locale"
+                                        value={base}
+                                        disabled={!canUpdate}
+                                        onChange={(event) =>
+                                            setBase(event.target.value)
+                                        }
+                                        className="h-9 max-w-xs rounded-md border bg-card px-3 text-sm disabled:opacity-60"
+                                    >
+                                        {locales.map((tag) => (
+                                            <option key={tag} value={tag}>
+                                                {localeName(tag, locale)} ({tag}
+                                                )
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError message={errors.base_locale} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label>{t('Project languages')}</Label>
+                                    <LocalePicker
+                                        name="locales"
+                                        value={locales}
+                                        onChange={setLocales}
+                                        locked={base}
+                                        disabled={!canUpdate}
+                                    />
+                                    <InputError
+                                        message={
+                                            errors.locales ??
+                                            Object.entries(errors).find(
+                                                ([field]) =>
+                                                    field.startsWith(
+                                                        'locales.',
+                                                    ),
+                                            )?.[1]
+                                        }
+                                    />
+                                </div>
+                            </section>
+
+                            <section className="space-y-6">
+                                <Heading
+                                    variant="small"
+                                    title="Review"
+                                    description="Owners and admins approve translations before apps can download them."
+                                />
+                                <label className="flex items-start gap-3">
+                                    <input
+                                        type="hidden"
+                                        name="require_review"
+                                        value="0"
+                                    />
+                                    <Checkbox
+                                        name="require_review"
+                                        value="1"
+                                        defaultChecked={project.require_review}
+                                        disabled={!canUpdate}
+                                        className="mt-0.5"
+                                    />
+                                    <span className="grid gap-1">
+                                        <span className="text-sm font-medium">
+                                            {t('Require review')}
+                                        </span>
+                                        <span className="text-sm text-muted-foreground">
+                                            {t(
+                                                'When off, translations are available to apps as soon as they are saved.',
+                                            )}
+                                        </span>
+                                    </span>
+                                </label>
+                            </section>
+
+                            {canUpdate && (
+                                <section>
+                                    <Button type="submit" disabled={processing}>
+                                        {processing && <Spinner />}
+                                        {t('Save')}
+                                    </Button>
+                                </section>
+                            )}
+                        </>
+                    )}
+                </Form>
+            </div>
+        </>
+    );
+}
+
+ProjectSettings.layout = (props: {
+    currentTeam?: { slug: string } | null;
+    project: Project;
+}) => ({
+    breadcrumbs: [
+        {
+            title: 'Projects',
+            href: props.currentTeam ? index(props.currentTeam.slug) : '/',
+        },
+        {
+            title: props.project.name,
+            href: props.currentTeam
+                ? settings([props.currentTeam.slug, props.project.slug])
+                : '/',
+        },
+    ],
+});
