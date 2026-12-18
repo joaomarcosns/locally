@@ -102,12 +102,12 @@ GET /projects/{project}/locales/{locale}/translations
 
 Scope: `translations:read`. This is the endpoint apps and build steps call.
 
-| Query parameter | Default                                                                            | Meaning                                                                                                                       |
-| --------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `format`        | `json`                                                                             | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
-| `states`        | `approved` (or `approved,reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
-| `namespace`     | all                                                                                | Restrict to one namespace.                                                                                                    |
-| `fallback`      | `true`                                                                             | Fill missing values from the project's fallback locale.                                                                       |
+| Query parameter | Default                                                                     | Meaning                                                                                                                       |
+| --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `json`                                                                      | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
+| `states`        | `approved,outdated` (plus `draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
+| `namespace`     | all                                                                         | Restrict to one namespace.                                                                                                    |
+| `fallback`      | `true`                                                                      | Fill missing values from the project's fallback locale.                                                                       |
 
 Response with `format=json`:
 
@@ -122,8 +122,9 @@ Response with `format=json`:
 }
 ```
 
-**Open question:** whether `outdated` values (the source changed after approval) are exported by default or
-fall back, and what happens when the fallback value itself is not in the requested states.
+`outdated` values (the source changed after approval) are exported by default: an older translation beats
+none while someone reviews it. So the default `states` are `approved,outdated`, plus `draft` when the project
+does not require review. The fallback is the base text, which is always approved.
 
 The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
 no body when nothing changed. Polling clients must do this.

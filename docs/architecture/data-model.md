@@ -46,7 +46,7 @@ erDiagram
 | `team_ai_providers`               | New         | AI services a team set up: encrypted key or Ollama URL, model, which one is active. One per team and provider (unique index). **Implemented.** |
 | `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
 | `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                                                                                                      |
-| `imports`                         | New         | One document per import job: status, counts, rejected rows.                                                                                    |
+| `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
@@ -258,9 +258,12 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
     "locale": "en",
     "format": "json",
     "mode": "add_missing",
+    "namespace": null,
+    "file_name": "en.json",
+    "path": "imports/<random>.json",
     "status": "completed",
     "counts": { "created": 12, "updated": 0, "skipped": 340, "rejected": 1 },
-    "failed_batches": [],
+    "error": null,
     "rejected_rows": [
         {
             "key": "checkout:Bad Key",
@@ -269,15 +272,19 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
     ],
     "actor": {
         "type": "api_token",
-        "id": { "$oid": "665f1c2e9b1e8a3d4c2a0400" }
+        "id": "665f1c2e9b1e8a3d4c2a0400",
+        "display": "GitHub Actions"
     },
     "created_at": { "$date": "2026-12-06T22:00:00Z" },
     "finished_at": { "$date": "2026-12-06T22:00:04Z" }
 }
 ```
 
-`status` moves `queued` → `running` → `completed` or `failed`. The uploaded file is stored on the local
-filesystem disk and deleted when the job finishes, whatever the outcome; only this summary is kept.
+**Implemented.** `status` moves `queued` → `running` → `completed` or `failed`; `error` says why a failed
+import stopped. The uploaded file is stored on the local filesystem disk under `path` and deleted when the job
+finishes, whatever the outcome; only this summary is kept. With `namespace`, every key in the file goes into
+that namespace (an app's own `en.json`); without it, the file's top level names the namespaces, as in
+Locally's exports. At most 100 `rejected_rows` are kept; `counts.rejected` has the full number.
 
 ### `audit_events`
 
@@ -341,7 +348,8 @@ MongoDB applies a single-document write atomically. Anything that touches more t
 multi-document transaction:
 
 - a translation change plus its audit event (always, see [audit log: atomicity](audit.md#atomicity));
-- bulk imports, in batches of at most 500 keys per transaction to stay within transaction time and size limits;
+- bulk imports, one transaction per key with its audit events, so a rejected row or a concurrent edit affects
+  only that key;
 - deleting a project, which soft-deletes its keys and revokes its tokens.
 
 Transactions need a replica set. This is why production and local development both run MongoDB as a replica
