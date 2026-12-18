@@ -54,3 +54,13 @@ export type ImportRecord = {
     created_at: string | null;
     finished_at: string | null;
 };
+
+/** Mirrors App\Http\Resources\ApiTokenResource. */
+export type ApiTokenRow = {
+    id: string;
+    name: string;
+    prefix: string;
+    scopes: string[];
+    last_used_at: string | null;
+    created_at: string | null;
+};

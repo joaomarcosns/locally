@@ -1,7 +1,8 @@
 # Locally API
 
-**Planned**, except [Status](#status), which is **Implemented**. This document is the contract the
-implementation must meet.
+**Implemented**, except where a section says **Planned**: [changing a translation's state](#change-a-translations-state),
+[deleting and restoring keys](#delete-and-restore-a-key), and key `tags` and `max_length`. This document is the
+contract the implementation must meet.
 
 ## Reference
 
@@ -45,12 +46,12 @@ token cannot be used to discover which projects exist.
 
 ### Scopes
 
-| Scope                | Allows                                                                            |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `translations:read`  | Read project info, keys, translations; export.                                    |
-| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.    |
-| `keys:delete`        | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
-| `audit:read`         | Read the project's audit events.                                                  |
+| Scope                | Allows                                                                                         |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| `translations:read`  | Read project info, keys, translations; export.                                                 |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.                 |
+| `keys:delete`        | **Planned.** Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
+| `audit:read`         | Read the project's audit events.                                                               |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -140,7 +141,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
 | Query parameter | Meaning                                                                 |
 | --------------- | ----------------------------------------------------------------------- |
 | `namespace`     | Filter by namespace.                                                    |
-| `tag`           | Filter by tag. Repeat for AND.                                          |
+| `tag`           | **Planned.** Filter by tag. Repeat for AND.                             |
 | `missing`       | A locale; returns keys without a value in it.                           |
 | `state`         | `locale:state`, for example `pt-BR:outdated`.                           |
 | `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
@@ -154,8 +155,6 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "namespace": "checkout",
             "key": "button.pay",
             "description": "Primary button on the payment step. Max 20 characters.",
-            "tags": ["mobile", "critical"],
-            "max_length": 20,
             "version": 3,
             "translations": {
                 "en": {
@@ -199,7 +198,6 @@ Scope: `translations:write`.
     "namespace": "checkout",
     "key": "button.retry",
     "description": "Shown after a failed payment.",
-    "tags": ["mobile"],
     "translations": { "en": "Try again" }
 }
 ```
@@ -241,8 +239,9 @@ Scope: `translations:write`.
 { "state": "reviewed", "expected_version": 8 }
 ```
 
-**Open question:** whether API tokens may approve, or only people in the web app. Allowing it lets CI
-pipelines bypass review.
+**Planned**, and only for `reviewed`: API tokens may never approve, so a CI pipeline cannot bypass review;
+approving stays with people in the web app. Today review has one step (`draft` → `approved`), so there is
+no state a token may set yet, and this endpoint does not exist. It arrives with a `reviewed` state.
 
 ### Import
 
@@ -261,7 +260,15 @@ Scope: `translations:write`. Multipart upload with `file`, `locale`, `format` (s
 Imports run in the background. The response is `202` with an import id:
 
 ```json
-{ "data": { "id": "imp_665f1c2e9b1e8a3d4c2a0a00", "status": "queued" } }
+{
+    "data": {
+        "id": "665f1c2e9b1e8a3d4c2a0a00",
+        "status": "queued",
+        "locale": "en",
+        "format": "json",
+        "mode": "add_missing"
+    }
+}
 ```
 
 Poll `GET /projects/{project}/imports/{id}` until `status` is `completed` or `failed`. The completed import
@@ -274,7 +281,8 @@ DELETE /projects/{project}/keys/{namespace:key}
 POST   /projects/{project}/keys/{namespace:key}/restore
 ```
 
-Scope: `keys:delete`. Deleting is soft: the key disappears from exports and the editor but keeps its history.
+**Planned.** Keys are hard-deleted in the web app today (the audit event keeps their content). Scope:
+`keys:delete`. Deleting will be soft: the key disappears from exports and the editor but keeps its history.
 
 ### Audit events
 
@@ -325,9 +333,9 @@ Errors use the Problem Details format (RFC 9457) with `Content-Type: application
 
 ## Rate limits
 
-Each token gets 600 requests per minute; exports with a matching `ETag` count too, so cache. Responses include
-`RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset`. **Open question:** final numbers, and
-whether self-hosters configure them.
+Each token gets 600 requests per minute; exports with a matching `ETag` count too, so cache. Self-hosters
+change the number with `API_RATE_LIMIT`. Responses include `X-RateLimit-Limit` and `X-RateLimit-Remaining`;
+a `429` carries `Retry-After` and `X-RateLimit-Reset`.
 
 ## Guidance for AI agents
 
