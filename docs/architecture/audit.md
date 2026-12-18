@@ -141,11 +141,11 @@ See [decision 0002](../decisions/0002-append-only-audit.md) for the full reasoni
 The change and the event are written in one MongoDB multi-document transaction. If the event insert fails,
 the change rolls back and the user sees an error. Locally never accepts a change it cannot audit.
 
-Bulk imports run in batches of at most 500 keys. Each batch is one transaction holding the batch's changes and
-their per-key events, so every change is still atomic with its own event. A failed batch rolls back only
-itself. After the last batch, the job writes the `import.completed` summary (with counts and the list of failed
-batches) in a final, separate transaction together with the `imports` document update. The summary describes
-the batches; it is not atomic with them, and does not need to be.
+Bulk imports apply one key at a time: each key's change and its events are one transaction, through the same
+Actions the editor uses (`CreateKey`, `SaveTranslation`), so every change is still atomic with its own event
+and a rejected row rolls back only itself. After the last key, the import writes the `import.completed`
+summary (counts, file name, and mode in `changes`) in a final, separate transaction together with the
+`imports` document update. The summary is not atomic with the key changes, and does not need to be.
 
 ## Immutability
 

@@ -177,11 +177,11 @@ Authorization runs in two steps:
 
 ## Queues and jobs
 
-**Planned.** Work that can take longer than a request or must survive a failure runs on the queue:
+**Implemented** for imports. Work that can take longer than a request or must survive a failure runs on the queue:
 
 | Job                                  | Why queued                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------- |
-| `ImportTranslations`                 | A file with thousands of keys; runs in batches with per-batch transactions.         |
+| `ImportTranslations`                 | A file with thousands of keys. **Implemented**; one transaction per key.            |
 | Team invitation mail                 | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`). |
 | Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them.        |
 

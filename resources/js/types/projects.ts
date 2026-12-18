@@ -30,3 +30,27 @@ export type TranslationKeyRow = {
     missing_variables: string[];
     unknown_variables: string[];
 };
+
+export type ImportStatus = 'queued' | 'running' | 'completed' | 'failed';
+
+/** Mirrors App\Http\Resources\ImportResource. */
+export type ImportRecord = {
+    id: string;
+    file_name: string;
+    locale: string;
+    format: string;
+    mode: 'add_missing' | 'overwrite';
+    namespace: string | null;
+    status: ImportStatus;
+    counts: {
+        created: number;
+        updated: number;
+        skipped: number;
+        rejected: number;
+    } | null;
+    rejected_rows: { key: string; reason: string }[];
+    error: string | null;
+    actor: string | null;
+    created_at: string | null;
+    finished_at: string | null;
+};
