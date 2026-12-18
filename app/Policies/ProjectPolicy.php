@@ -23,4 +23,9 @@ class ProjectPolicy
     {
         return $user->hasTeamPermission($project->team, TeamPermission::UpdateProject);
     }
+
+    public function review(User $user, Project $project): bool
+    {
+        return $user->hasTeamPermission($project->team, TeamPermission::ReviewTranslations);
+    }
 }

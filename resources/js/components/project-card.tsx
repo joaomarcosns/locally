@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { useTranslations } from '@/hooks/use-translations';
-import { settings } from '@/routes/projects';
+import { show } from '@/routes/projects';
 import type { Project } from '@/types';
 
 export default function ProjectCard({
@@ -14,7 +14,7 @@ export default function ProjectCard({
 
     return (
         <Link
-            href={settings([teamSlug, project.slug])}
+            href={show([teamSlug, project.slug])}
             className="flex flex-col gap-4 rounded-xl border bg-card p-5 transition-colors hover:border-brand/40"
         >
             <div className="space-y-1">

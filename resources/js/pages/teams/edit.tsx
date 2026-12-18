@@ -1,6 +1,7 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { ChevronDown, Mail, UserPlus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import AiProviderCard from '@/components/ai-provider-card';
 import CancelInvitationModal from '@/components/cancel-invitation-modal';
 import DeleteTeamModal from '@/components/delete-team-modal';
 import Heading from '@/components/heading';
@@ -29,6 +30,7 @@ import { useTranslations } from '@/hooks/use-translations';
 import { edit, index, update } from '@/routes/teams';
 import { update as updateMember } from '@/routes/teams/members';
 import type {
+    AiProviderSetting,
     RoleOption,
     Team,
     TeamInvitation,
@@ -42,6 +44,7 @@ type Props = {
     invitations: TeamInvitation[];
     permissions: TeamPermissions;
     availableRoles: RoleOption[];
+    aiProviders: AiProviderSetting[];
 };
 
 export default function TeamEdit({
@@ -50,6 +53,7 @@ export default function TeamEdit({
     invitations,
     permissions,
     availableRoles,
+    aiProviders,
 }: Props) {
     const getInitials = useInitials();
     const t = useTranslations();
@@ -319,6 +323,25 @@ export default function TeamEdit({
                                         </TooltipProvider>
                                     ) : null}
                                 </div>
+                            ))}
+                        </div>
+                    </div>
+                ) : null}
+
+                {aiProviders.length > 0 ? (
+                    <div className="space-y-6">
+                        <Heading
+                            variant="small"
+                            title="AI translation"
+                            description="Add a key so Generate with AI can suggest translations. Keys are encrypted and never shown again."
+                        />
+                        <div className="space-y-3">
+                            {aiProviders.map((setting) => (
+                                <AiProviderCard
+                                    key={setting.provider}
+                                    teamSlug={team.slug}
+                                    setting={setting}
+                                />
                             ))}
                         </div>
                     </div>

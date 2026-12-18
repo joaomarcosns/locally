@@ -27,6 +27,7 @@ erDiagram
     teams ||--o{ team_members : has
     teams ||--o{ team_invitations : has
     teams ||--o{ projects : owns
+    teams ||--o{ team_ai_providers : configures
     projects ||--o{ translation_keys : contains
     projects ||--o{ api_tokens : "is accessed by"
     users ||--o{ passkeys : registers
@@ -34,19 +35,20 @@ erDiagram
     projects ||--o{ audit_events : scopes
 ```
 
-| Collection                        | Origin      | Holds                                                             |
-| --------------------------------- | ----------- | ----------------------------------------------------------------- |
-| `users`                           | Starter kit | Account, password hash, 2FA secret, `current_team_id`.            |
-| `passkeys`                        | Starter kit | WebAuthn credentials per user.                                    |
-| `teams`                           | Starter kit | Team name, slug, personal flag.                                   |
-| `team_members`                    | Starter kit | One membership per user and team, with the role.                  |
-| `team_invitations`                | Starter kit | Pending invitations by email.                                     |
-| `projects`                        | New         | Translatable product: locales, base locale, settings.             |
-| `translation_keys`                | New         | One document per key, with every locale's translation embedded.   |
-| `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                         |
-| `imports`                         | New         | One document per import job: status, counts, rejected rows.       |
-| `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                |
-| `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis. |
+| Collection                        | Origin      | Holds                                                                                                                                          |
+| --------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                           | Starter kit | Account, password hash, 2FA secret, `current_team_id`.                                                                                         |
+| `passkeys`                        | Starter kit | WebAuthn credentials per user.                                                                                                                 |
+| `teams`                           | Starter kit | Team name, slug, personal flag.                                                                                                                |
+| `team_members`                    | Starter kit | One membership per user and team, with the role.                                                                                               |
+| `team_invitations`                | Starter kit | Pending invitations by email.                                                                                                                  |
+| `projects`                        | New         | Translatable product: locales, base locale, settings.                                                                                          |
+| `team_ai_providers`               | New         | AI services a team set up: encrypted key or Ollama URL, model, which one is active. One per team and provider (unique index). **Implemented.** |
+| `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
+| `api_tokens`                      | New         | Hashed project-scoped tokens with scopes.                                                                                                      |
+| `imports`                         | New         | One document per import job: status, counts, rejected rows.                                                                                    |
+| `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
+| `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
 ## Documents
 
@@ -125,6 +127,11 @@ the name and is unique per team (`checkout-app`, `checkout-app-2`).
 
 The central collection. One document is one key in one project, with all its locales.
 
+**Implemented** for keys, descriptions, and translations (`App\Models\TranslationKey`, Actions in
+`app/Actions/Translations`). `tags`, `max_length`, and renaming are still planned. **Decided:** deleting a key
+removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description and
+every translation, so it can be recreated, and the unique index stays simple.
+
 ```json
 {
     "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
@@ -185,7 +192,10 @@ scan per project.
 
 Values are plain strings. ICU MessageFormat placeholders and plurals (`{count, plural, one {# item} other {# items}}`)
 are stored as written and validated on save. **Decided:** variables use ICU syntax, `{name}` and plurals.
-**Open question:** whether to parse and validate ICU syntax server-side or only in the editor.
+**Decided:** the server parses every saved value (`App\Support\IcuMessage`) and rejects broken syntax, such as
+an unclosed brace or a plural without `other`. A translation whose variables differ from the base text is
+saved, and the editor shows the difference as a warning, because some languages reword around a variable on
+purpose.
 
 #### Translation states
 
@@ -205,6 +215,14 @@ stateDiagram-v2
 
 **Decided:** review has one step for now. A translation goes from `draft` straight to `approved` when an owner
 or admin accepts it, and `reviewed` is not used. The diagram keeps the two-step path for a later change.
+
+**Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft` and
+`outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
+reviewer may correct the text in the same step. An approved translation also stores `reviewed_by` and
+`reviewed_at`. There is no "send back" state: a reviewer who disagrees edits the text and approves it, or leaves
+it waiting.
+
+Base-locale text is the source, so saving it sets `approved`; target-locale saves set `draft`.
 
 `missing` is not stored: a locale absent from `translations` is missing. Editing the base locale moves every
 other locale that was `reviewed` or `approved` to `outdated`, in the same write. When
