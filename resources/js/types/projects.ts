@@ -64,3 +64,14 @@ export type ApiTokenRow = {
     last_used_at: string | null;
     created_at: string | null;
 };
+
+/** Mirrors App\Http\Resources\ActivityResource. */
+export type ActivityEvent = {
+    id: string;
+    occurred_at: string;
+    action: string;
+    actor: { type: 'user' | 'api_token' | 'system'; display: string };
+    subject: { type: string; label: string; locale: string | null };
+    changes: Record<string, { before: unknown; after: unknown }>;
+    channel: string | null;
+};

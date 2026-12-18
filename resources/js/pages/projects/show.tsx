@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownUp,
     CheckCheck,
+    History,
     KeyRound,
     Plus,
     Search,
@@ -18,7 +19,14 @@ import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import { cn } from '@/lib/utils';
 import { destroy } from '@/routes/keys';
-import { importMethod, index, review, settings, show } from '@/routes/projects';
+import {
+    activity,
+    importMethod,
+    index,
+    review,
+    settings,
+    show,
+} from '@/routes/projects';
 import type { Project, TranslationKeyRow } from '@/types';
 
 type Paginated<T> = {
@@ -134,6 +142,12 @@ export default function ProjectEditor({
                             <Link href={review([teamSlug, project.slug])}>
                                 <CheckCheck />
                                 {t('Review')}
+                            </Link>
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={activity([teamSlug, project.slug])}>
+                                <History />
+                                {t('Activity')}
                             </Link>
                         </Button>
                         <Button variant="outline" asChild>
