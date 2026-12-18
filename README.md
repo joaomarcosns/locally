@@ -24,8 +24,8 @@ translate them per locale, review them, and ship them to your apps through one A
 </div>
 
 > [!NOTE]
-> Locally is in early development. The web app works end to end; the public API for apps and CI
-> pipelines is being built in the open. See the [roadmap](#roadmap).
+> Locally is in early development. The web app and the public API work end to end; see the
+> [roadmap](#roadmap) for what comes next.
 
 ## Features
 
@@ -40,8 +40,14 @@ translate them per locale, review them, and ship them to your apps through one A
   owner picks the provider: Claude, OpenAI, Google Gemini, Mistral, or a self-hosted Ollama server.
   Keys are stored encrypted and never sent back to the browser. Suggestions are saved as drafts, so
   they go through review like anything else.
-- **Audit log.** Every change records who made it, when, and what it was before and after. Events are
-  insert-only.
+- **Import and export.** Bring in the files you already have (JSON, flat JSON, Android XML, Apple
+  `.strings`, XLIFF) without overwriting existing texts unless you ask to, and download any language in
+  the same formats.
+- **Public REST API.** `/api/v1` for apps, CLIs, CI pipelines and agents: pull translations with ETags,
+  push keys, update texts with version checks, and run imports. Project tokens carry only the scopes they
+  need and can be revoked at once.
+- **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
+  what it was before and after. Events are insert-only, and each project has a filterable activity feed.
 - **Safe concurrent editing.** Every edited document carries a version. If two people edit the same
   translation, the second save gets a conflict instead of overwriting the first.
 - **Teams and roles.** Owners, admins and members, invitations by email, and one workspace per team.
@@ -162,14 +168,16 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue, AI
-suggestions, and the audit log.
+suggestions, the audit log and project activity feed, import and export of translation files, and the public
+REST API (`/api/v1`) with project tokens.
 
 Next, as designed in [`docs/`](docs/README.md):
 
-- [ ] Public REST API (`/api/v1`) to pull approved translations and push keys
-- [ ] Project API tokens with scopes
-- [ ] Import and export of translation files
-- [ ] Project activity feed built on the audit log
+- [ ] Delete and restore keys through the API (soft delete)
+- [ ] Key tags and maximum lengths
+- [ ] A `reviewed` state that API tokens may set
+- [ ] Diff preview before an import
+- [ ] Key history and restore in the editor's side panel
 
 ## Contributing
 

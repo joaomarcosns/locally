@@ -2,6 +2,7 @@
 
 namespace App\Audit;
 
+use App\Models\ApiToken;
 use App\Models\User;
 
 /**
@@ -21,6 +22,11 @@ final readonly class Actor
     public static function user(User $user): self
     {
         return new self('user', $user->id, $user->name);
+    }
+
+    public static function token(ApiToken $token): self
+    {
+        return new self('api_token', $token->id, $token->name);
     }
 
     public static function system(): self

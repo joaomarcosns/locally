@@ -161,12 +161,12 @@ before running `composer ci:check`.
 
 ## Authentication and authorization
 
-**Implemented** (web), **Planned** (API).
+**Implemented.**
 
-| Caller                        | Authenticates with                            | Implemented by                    |
-| ----------------------------- | --------------------------------------------- | --------------------------------- |
-| Browser                       | Session cookie after login, 2FA, or passkey   | Laravel Fortify (starter kit)     |
-| Machine (CLI, CI, app, agent) | `Authorization: Bearer lcl_...` project token | Custom guard reading `api_tokens` |
+| Caller                        | Authenticates with                            | Implemented by                                                               |
+| ----------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------- |
+| Browser                       | Session cookie after login, 2FA, or passkey   | Laravel Fortify (starter kit)                                                |
+| Machine (CLI, CI, app, agent) | `Authorization: Bearer lcl_...` project token | `AuthenticateApiToken` middleware (`api.token:<scope>`) reading `api_tokens` |
 
 Authorization runs in two steps:
 

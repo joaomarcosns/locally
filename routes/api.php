@@ -1,6 +1,32 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AuditEventController;
+use App\Http\Controllers\Api\V1\ExportController;
+use App\Http\Controllers\Api\V1\ImportController;
+use App\Http\Controllers\Api\V1\KeyController;
+use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\StatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('status', StatusController::class)->name('api.v1.status');
+
+// Each group authenticates the token for one scope, then rate-limits that token.
+Route::prefix('projects/{project}')->name('api.v1.')->group(function () {
+    Route::middleware(['api.token:translations:read', 'throttle:api-token'])->group(function () {
+        Route::get('/', [ProjectController::class, 'show'])->name('projects.show');
+        Route::get('locales/{locale}/translations', ExportController::class)->name('translations.export');
+        Route::get('keys', [KeyController::class, 'index'])->name('keys.index');
+        Route::get('keys/{key}', [KeyController::class, 'show'])->name('keys.show');
+    });
+
+    Route::middleware(['api.token:translations:write', 'throttle:api-token'])->group(function () {
+        Route::post('keys', [KeyController::class, 'store'])->name('keys.store');
+        Route::put('keys/{key}/translations/{locale}', [KeyController::class, 'updateTranslation'])->name('translations.update');
+        Route::post('imports', [ImportController::class, 'store'])->name('imports.store');
+        Route::get('imports/{import}', [ImportController::class, 'show'])->name('imports.show');
+    });
+
+    Route::middleware(['api.token:audit:read', 'throttle:api-token'])->group(function () {
+        Route::get('audit-events', [AuditEventController::class, 'index'])->name('audit-events.index');
+    });
+});

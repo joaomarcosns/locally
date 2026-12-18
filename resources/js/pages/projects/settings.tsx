@@ -1,4 +1,5 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -10,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
-import { index, settings, update } from '@/routes/projects';
+import { index, settings, tokens, update } from '@/routes/projects';
 import type { Project } from '@/types';
 
 type Props = {
@@ -182,6 +183,24 @@ export default function ProjectSettings({ project, canUpdate }: Props) {
                         </>
                     )}
                 </Form>
+
+                {canUpdate && (
+                    <section className="mt-12 max-w-2xl space-y-6 border-t border-border/70 pt-12">
+                        <Heading
+                            variant="small"
+                            title={t('API access')}
+                            description={t(
+                                'Create tokens for build pipelines, CLIs, apps, and agents that use the API.',
+                            )}
+                        />
+                        <Button variant="outline" asChild>
+                            <Link href={tokens([teamSlug, project.slug])}>
+                                <KeyRound />
+                                {t('API tokens')}
+                            </Link>
+                        </Button>
+                    </section>
+                )}
             </div>
         </>
     );
