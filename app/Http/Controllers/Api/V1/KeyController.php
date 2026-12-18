@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Actions\Translations\CreateKey;
+use App\Actions\Translations\SaveTranslation;
+use App\Exceptions\VersionConflict;
+use App\Http\ProblemDetails;
+use App\Http\Resources\Api\V1\KeyResource;
+use App\Models\TranslationKey;
+use App\Rules\IcuMessageRule;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use MongoDB\BSON\Regex;
+use MongoDB\BSON\UTCDateTime;
+
+class KeyController extends ApiController
+{
+    /**
+     * List keys.
+     *
+     * Scope: `translations:read`. Cursor-paginated: pass `next_cursor` back as `cursor`.
+     */
+    public function index(Request $request, string $project): JsonResponse
+    {
+        $project = $this->project($request);
+        $filters = $request->validate([
+            'namespace' => ['nullable', 'string', 'max:64'],
+            'missing' => ['nullable', 'string'],
+            'state' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]+:(draft|approved|outdated)$/'],
+            'updated_since' => ['nullable', 'date'],
+            'q' => ['nullable', 'string', 'max:200'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'cursor' => ['nullable', 'string'],
+        ]);
+
+        $query = TranslationKey::where('project_id', $project->id);
+
+        if (isset($filters['namespace'])) {
+            $query->where('namespace', $filters['namespace']);
+        }
+
+        if (isset($filters['missing']) && in_array($filters['missing'], $project->locales, true)) {
+            $query->whereNull("translations.{$filters['missing']}");
+        }
+
+        if (isset($filters['state'])) {
+            [$locale, $state] = explode(':', $filters['state']);
+            $query->where("translations.$locale.state", $state);
+        }
+
+        if (isset($filters['updated_since'])) {
+            $query->where('updated_at', '>', new UTCDateTime(now()->parse($filters['updated_since'])));
+        }
+
+        if (isset($filters['q'])) {
+            // shortcut: unindexed regex scan, like the editor's search; add the planned text index for large projects.
+            $pattern = new Regex(preg_quote($filters['q']), 'i');
+            $query->where(function ($where) use ($pattern, $project) {
+                $where->where('key', 'regex', $pattern)->orWhere('description', 'regex', $pattern);
+
+                foreach ($project->locales as $locale) {
+                    $where->orWhere("translations.$locale.value", 'regex', $pattern);
+                }
+            });
+        }
+
+        [$keys, $next] = $this->page($request, $query);
+
+        return response()->json([
+            'data' => KeyResource::collection($keys)->resolve(),
+            'next_cursor' => $next,
+        ]);
+    }
+
+    /**
+     * Get one key.
+     *
+     * Scope: `translations:read`. The key is `namespace:key`, URL-encoded.
+     */
+    public function show(Request $request, string $project, string $key): KeyResource
+    {
+        return new KeyResource($this->key($this->project($request), $key));
+    }
+
+    /**
+     * Create a key.
+     *
+     * Scope: `translations:write`. Returns `409` when the key already exists; update its translations instead.
+     * The base-language text is saved approved; other languages are saved as drafts for review.
+     */
+    public function store(Request $request, string $project, CreateKey $createKey): JsonResponse
+    {
+        $project = $this->project($request);
+        $data = $request->validate([
+            'namespace' => ['nullable', 'string', 'max:64', 'regex:'.TranslationKey::NAMESPACE_PATTERN],
+            'key' => ['required', 'string', 'max:200', 'regex:'.TranslationKey::KEY_PATTERN],
+            'description' => ['nullable', 'string', 'max:1000'],
+            'translations' => ['nullable', 'array'],
+            'translations.*' => ['nullable', 'string', 'max:10000', new IcuMessageRule],
+        ]);
+        $namespace = $data['namespace'] ?? TranslationKey::DEFAULT_NAMESPACE;
+        $translations = array_filter($data['translations'] ?? [], fn ($value) => $value !== null && $value !== '');
+
+        if ($unknown = array_diff(array_keys($translations), $project->locales)) {
+            throw ValidationException::withMessages(['translations' => 'Not project languages: '.implode(', ', $unknown).'.']);
+        }
+
+        $id = $namespace.':'.$data['key'];
+
+        if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $data['key'])->exists()) {
+            return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", title: 'The key already exists');
+        }
+
+        try {
+            $key = $createKey->handle(
+                $project,
+                $namespace,
+                $data['key'],
+                $data['description'] ?? null,
+                $translations[$project->base_locale] ?? null,
+                $this->actor($request),
+                array_diff_key($translations, [$project->base_locale => true]),
+            );
+        } catch (InvalidArgumentException) {
+            // Someone created it between the check and the write.
+            return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", title: 'The key already exists');
+        }
+
+        return (new KeyResource($key))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Update a translation.
+     *
+     * Scope: `translations:write`. `expected_version` is this locale's translation `version` you last read, or
+     * `null` when the translation was missing. Returns `409` with the current key when someone changed it
+     * first: re-read, decide, and retry. The text becomes a draft; a base-language change marks approved
+     * translations as outdated.
+     */
+    public function updateTranslation(Request $request, string $project, string $key, string $locale, SaveTranslation $saveTranslation): JsonResponse|KeyResource
+    {
+        $project = $this->project($request);
+        $translationKey = $this->key($project, $key);
+        $data = $request->validate([
+            'value' => ['required', 'string', 'max:10000'],
+            'expected_version' => ['present', 'nullable', 'integer', 'min:1'],
+        ]);
+
+        try {
+            return new KeyResource($saveTranslation->handle(
+                $project,
+                $translationKey,
+                $locale,
+                $data['value'],
+                $data['expected_version'],
+                $this->actor($request),
+            ));
+        } catch (VersionConflict $conflict) {
+            /** @var TranslationKey $current */
+            $current = $conflict->current;
+            $version = $current->translation($locale)['version'] ?? null;
+
+            return ProblemDetails::response(
+                409,
+                "Translation {$current->label()} in {$locale} is at version ".($version ?? 'none (missing)')
+                    .'; you sent expected_version '.($data['expected_version'] ?? 'null').'.',
+                title: 'The key changed since you read it',
+                extra: ['current' => (new KeyResource($current))->resolve()],
+            );
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                str_contains($exception->getMessage(), 'locale') ? 'locale' : 'value' => $exception->getMessage(),
+            ]);
+        }
+    }
+}

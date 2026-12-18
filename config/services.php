@@ -46,4 +46,9 @@ return [
         ],
     ],
 
+    'api' => [
+        // Requests per minute for each API token.
+        'rate_limit' => env('API_RATE_LIMIT', 600),
+    ],
+
 ];
