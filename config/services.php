@@ -18,10 +18,15 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
-    // Optional: fills in translations from the base text. Without a key the "Generate with AI" button is hidden.
+    // Optional server-wide Claude key, used by teams that have not set up an AI provider in their settings.
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ANTHROPIC_MODEL', 'claude-opus-5-5'),
+    ],
+
+    // Ollama makes the server call a URL that a team admin types. Turn it off on shared, multi-tenant installs.
+    'ollama' => [
+        'allowed' => (bool) env('AI_ALLOW_OLLAMA', true),
     ],
 
     'resend' => [

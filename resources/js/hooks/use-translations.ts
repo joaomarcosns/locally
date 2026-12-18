@@ -16,11 +16,14 @@ export function useTranslations(): TranslateFn {
 
     return useCallback(
         (key, replace = {}) =>
-            Object.entries(replace).reduce(
-                (line, [name, value]) =>
-                    line.replaceAll(`:${name}`, String(value)),
-                translations[key] ?? key,
-            ),
+            // Longest names first, like Laravel, so :to does not eat into :total.
+            Object.entries(replace)
+                .sort(([a], [b]) => b.length - a.length)
+                .reduce(
+                    (line, [name, value]) =>
+                        line.replaceAll(`:${name}`, String(value)),
+                    translations[key] ?? key,
+                ),
         [translations],
     );
 }

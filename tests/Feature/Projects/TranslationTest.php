@@ -3,7 +3,7 @@
 namespace Tests\Feature\Projects;
 
 use App\Actions\Projects\CreateProject;
-use App\Actions\Translations\SuggestTranslations;
+use App\Ai\AiClient;
 use App\Audit\Actor;
 use App\Enums\TeamRole;
 use App\Models\AuditEvent;
@@ -124,10 +124,9 @@ class TranslationTest extends TestCase
     public function test_suggestions_keep_only_valid_icu_for_project_targets()
     {
         config(['services.anthropic.key' => 'test-key']);
-        $this->partialMock(SuggestTranslations::class, function ($mock) {
-            $mock->shouldAllowMockingProtectedMethods()
-                ->shouldReceive('ask')
-                ->withArgs(fn (string $prompt, array $locales) => $locales === ['pt-BR', 'es'] && str_contains($prompt, 'checkout:button.pay'))
+        $this->mock(AiClient::class, function ($mock) {
+            $mock->shouldReceive('json')
+                ->withArgs(fn ($provider, string $system, string $prompt, array $fields) => $fields === ['pt-BR', 'es'] && str_contains($prompt, 'checkout:button.pay'))
                 ->andReturn('{"pt-BR": "Pagar {amount} agora", "es": "Pagar {amount"}');
         });
 
