@@ -48,7 +48,7 @@ import 'dart:io';
 Future<void> main(List<String> args) async {
   final env = Platform.environment;
   final base = '${env['LOCALLY_URL']}/api/v1/projects/${env['LOCALLY_PROJECT']}';
-  final states = args.contains('--drafts') ? '&states=draft,approved,outdated' : '';
+  final states = args.contains('--drafts') ? '&states=draft,reviewed,approved,outdated' : '';
   final client = HttpClient();
 
   Future<String> get(String path) async {

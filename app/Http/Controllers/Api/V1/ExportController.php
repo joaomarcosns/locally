@@ -36,7 +36,7 @@ class ExportController extends ApiController
 
         $query = $request->validate([
             'format' => ['nullable', Rule::in(array_keys(TranslationFile::FORMATS))],
-            'states' => ['nullable', 'string', 'regex:/^(draft|approved|outdated)(,(draft|approved|outdated))*$/'],
+            'states' => ['nullable', 'string', 'regex:/^(draft|reviewed|approved|outdated)(,(draft|reviewed|approved|outdated))*$/'],
             'namespace' => ['nullable', 'string', 'max:64'],
             'fallback' => ['nullable', Rule::in(['true', 'false', '1', '0'])],
         ]);

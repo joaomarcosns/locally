@@ -41,7 +41,7 @@ done
 ```
 
 ```bash
-STATES=draft,approved,outdated ./scripts/pull-translations.sh
+STATES=draft,reviewed,approved,outdated ./scripts/pull-translations.sh
 ```
 
 Use the default states in release builds so only reviewed texts ship. If your app keeps other strings in

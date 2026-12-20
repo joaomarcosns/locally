@@ -216,11 +216,13 @@ stateDiagram-v2
     outdated --> draft: value edited
 ```
 
-**Decided:** review has one step for now. A translation goes from `draft` straight to `approved` when an owner
-or admin accepts it, and `reviewed` is not used. The diagram keeps the two-step path for a later change.
+**Decided:** people approve in one step: an owner or admin takes a `draft`, `reviewed`, or `outdated`
+translation straight to `approved`. `reviewed` is an optional middle state that API tokens set
+(`MarkReviewed`, only from `draft`) for automated checks; tokens can never approve. The web app does not set
+`reviewed` itself yet.
 
-**Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft` and
-`outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
+**Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft`, `reviewed`,
+and `outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
 reviewer may correct the text in the same step. An approved translation also stores `reviewed_by` and
 `reviewed_at`. There is no "send back" state: a reviewer who disagrees edits the text and approves it, or leaves
 it waiting.

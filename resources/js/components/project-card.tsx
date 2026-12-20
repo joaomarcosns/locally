@@ -43,6 +43,16 @@ export default function ProjectCard({
                     {targets.map((tag) => {
                         const counts = progress.locales[tag];
                         const done = Math.round(percent(counts.approved));
+                        const summary = t(
+                            ':approved approved, :reviewed reviewed, :draft drafts, :outdated outdated, :missing missing',
+                            {
+                                approved: String(counts.approved),
+                                reviewed: String(counts.reviewed),
+                                draft: String(counts.draft),
+                                outdated: String(counts.outdated),
+                                missing: String(counts.missing),
+                            },
+                        );
 
                         return (
                             <li key={tag} className="space-y-1">
@@ -50,19 +60,7 @@ export default function ProjectCard({
                                     <span>{tag}</span>
                                     <span
                                         className="tabular-nums"
-                                        title={t(
-                                            ':approved approved, :draft drafts, :outdated outdated, :missing missing',
-                                            {
-                                                approved: String(
-                                                    counts.approved,
-                                                ),
-                                                draft: String(counts.draft),
-                                                outdated: String(
-                                                    counts.outdated,
-                                                ),
-                                                missing: String(counts.missing),
-                                            },
-                                        )}
+                                        title={summary}
                                     >
                                         {t(':percent% approved', {
                                             percent: String(done),
@@ -72,15 +70,7 @@ export default function ProjectCard({
                                 <div
                                     className="flex h-1.5 overflow-hidden rounded-full bg-missing-soft"
                                     role="img"
-                                    aria-label={t(
-                                        ':approved approved, :draft drafts, :outdated outdated, :missing missing',
-                                        {
-                                            approved: String(counts.approved),
-                                            draft: String(counts.draft),
-                                            outdated: String(counts.outdated),
-                                            missing: String(counts.missing),
-                                        },
-                                    )}
+                                    aria-label={summary}
                                 >
                                     <span
                                         className="bg-approved"
@@ -91,7 +81,7 @@ export default function ProjectCard({
                                     <span
                                         className="bg-review"
                                         style={{
-                                            width: `${percent(counts.draft + counts.outdated)}%`,
+                                            width: `${percent(counts.reviewed + counts.draft + counts.outdated)}%`,
                                         }}
                                     />
                                 </div>

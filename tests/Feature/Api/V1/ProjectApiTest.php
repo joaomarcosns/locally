@@ -247,4 +247,28 @@ class ProjectApiTest extends TestCase
         $this->postJson($this->url("/keys/{$key}/restore"), [], $deleter)->assertStatus(409);
         $this->postJson($this->url('/keys/'.rawurlencode('checkout:never').'/restore'), [], $deleter)->assertNotFound();
     }
+
+    public function test_tokens_mark_drafts_reviewed_but_never_approve()
+    {
+        $headers = $this->auth(['translations:write', 'translations:read']);
+        $key = rawurlencode('checkout:button.pay');
+        $this->putJson($this->url("/keys/{$key}/translations/pt-BR"), ['value' => 'Pagar agora', 'expected_version' => null], $headers)->assertOk();
+        $state = $this->url("/keys/{$key}/translations/pt-BR/state");
+
+        $this->postJson($state, ['state' => 'approved', 'expected_version' => 1], $headers)->assertStatus(422)->assertJsonValidationErrors('state');
+        $this->postJson($state, ['state' => 'reviewed', 'expected_version' => 1], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.translations.pt-BR.state', 'reviewed')
+            ->assertJsonPath('data.translations.pt-BR.version', 2);
+        $this->postJson($state, ['state' => 'reviewed', 'expected_version' => 2], $headers)->assertStatus(409)->assertJsonPath('current.translations.pt-BR.state', 'reviewed');
+        $this->postJson($this->url("/keys/{$key}/translations/en/state"), ['state' => 'reviewed', 'expected_version' => 1], $headers)->assertStatus(422);
+
+        $event = AuditEvent::where('action', 'translation.state_changed')->sole();
+        $this->assertSame(['before' => 'draft', 'after' => 'reviewed'], $event->changes['state']);
+        $this->getJson($this->url('/keys?state=pt-BR:reviewed'), $headers)->assertJsonCount(1, 'data');
+
+        // A new source text makes the reviewed translation outdated, like an approved one.
+        $this->putJson($this->url("/keys/{$key}/translations/en"), ['value' => 'Pay', 'expected_version' => 1], $headers)->assertOk()
+            ->assertJsonPath('data.translations.pt-BR.state', 'outdated');
+    }
 }

@@ -11,11 +11,11 @@ use Illuminate\Support\Collection;
  */
 final class ProjectProgress
 {
-    private const STATES = ['approved', 'draft', 'outdated'];
+    private const STATES = ['approved', 'reviewed', 'draft', 'outdated'];
 
     /**
      * @param  iterable<Project>  $projects
-     * @return array<string, array{total: int, locales: array<string, array{approved: int, draft: int, outdated: int, missing: int}>}>
+     * @return array<string, array{total: int, locales: array<string, array{approved: int, reviewed: int, draft: int, outdated: int, missing: int}>}>
      */
     public static function for(iterable $projects): array
     {
@@ -23,7 +23,7 @@ final class ProjectProgress
     }
 
     /**
-     * @return array{total: int, locales: array<string, array{approved: int, draft: int, outdated: int, missing: int}>}
+     * @return array{total: int, locales: array<string, array{approved: int, reviewed: int, draft: int, outdated: int, missing: int}>}
      */
     private static function one(Project $project): array
     {

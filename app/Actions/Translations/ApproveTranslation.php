@@ -15,13 +15,13 @@ use MongoDB\BSON\UTCDateTime;
 class ApproveTranslation
 {
     /** States that wait in the review queue. */
-    public const PENDING = ['draft', 'outdated'];
+    public const PENDING = ['draft', 'reviewed', 'outdated'];
 
     public function __construct(private AuditRecorder $audit) {}
 
     /**
-     * Approve a draft or outdated translation, optionally correcting its text in the same step.
-     * Review has one step: draft → approved (data-model.md#translation-states).
+     * Approve a draft, reviewed, or outdated translation, optionally correcting its text in the same step
+     * (data-model.md#translation-states).
      *
      * @throws InvalidArgumentException when the locale is not a target language or the text is not valid ICU
      * @throws VersionConflict when the translation changed since $expectedVersion or is no longer pending

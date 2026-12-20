@@ -37,7 +37,7 @@ use MongoDB\BSON\Regex;
  */
 class TranslationController extends Controller
 {
-    private const STATES = ['missing', 'draft', 'approved', 'outdated'];
+    private const STATES = ['missing', 'draft', 'reviewed', 'approved', 'outdated'];
 
     public function show(Request $request, string $currentTeam, string $project): Response
     {
