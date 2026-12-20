@@ -97,8 +97,11 @@ link here: each Problem Details `type` is `/docs/errors#<section>`.
 
 **Implemented** in part: one target language at a time, inline editing with Enter, Shift+Enter, and Esc,
 version conflicts that show the other person's text, variable warnings, search, state filters, and offset
-pagination (50 keys a page). Still **Planned:** cursor pagination with a virtualised table, the side panel with
-history and restore, Tab between locales, tag and namespace filters, and `max_length` warnings. Variable
+pagination (50 keys a page), and a side panel per key (click the key name) with its description, current texts,
+and history from the audit log (newest 100 events, `GET …/keys/{key}/history`). "Restore this text" saves an
+older value again through the normal save, so it is version-checked and audited as a new change. Still
+**Planned:** cursor pagination with a virtualised table, Tab between locales, tag and namespace filters, and
+`max_length` warnings. Variable
 warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:
 
 ```

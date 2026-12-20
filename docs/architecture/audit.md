@@ -174,9 +174,9 @@ event to the hash of the previous one per project, or periodic export to write-o
 
 ## Reading the log
 
-- **Key history** (editor): every event for one key, newest first, rendered as a diff per locale. A
-  "restore this value" button calls `UpdateTranslation` with the old value, which itself produces a new
-  event; history is never rewritten.
+- **Key history** (**Implemented**, editor side panel): the newest 100 events for one key, rendered as a diff
+  per locale. "Restore this text" calls `SaveTranslation` with the old value and the current version, which
+  itself produces a new event; history is never rewritten.
 - **Project activity** (**Implemented**, `projects/activity`): every team member who can open the project;
   filter by actor, action, locale, and date range. Request context (IP address, user agent) is not shown.
   **Planned:** the team-wide view for owners and admins.

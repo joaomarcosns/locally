@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CreateKeyModal from '@/components/create-key-modal';
+import KeyHistorySheet from '@/components/key-history-sheet';
 import TranslationCell from '@/components/translation-cell';
 import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
@@ -67,6 +68,9 @@ export default function ProjectEditor({
         (tag) => tag !== project.base_locale,
     );
     const [search, setSearch] = useState(filters.search);
+    const [openKeyId, setOpenKeyId] = useState<string | null>(null);
+    // The open row comes from the latest props, so a save or restore shows in the panel at once.
+    const openRow = keys.data.find((row) => row.id === openKeyId) ?? null;
 
     const visit = (next: Partial<Filters & { locale: string }>) =>
         router.get(
@@ -299,12 +303,21 @@ export default function ProjectEditor({
                                                 className="align-top"
                                             >
                                                 <td className="px-4 py-3">
-                                                    <p className="font-mono text-[12.5px] break-all">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setOpenKeyId(row.id)
+                                                        }
+                                                        title={t(
+                                                            'Details and history',
+                                                        )}
+                                                        className="text-left font-mono text-[12.5px] break-all hover:text-brand hover:underline"
+                                                    >
                                                         <span className="text-muted-foreground">
                                                             {row.namespace}:
                                                         </span>
                                                         {row.key}
-                                                    </p>
+                                                    </button>
                                                     {row.description && (
                                                         <p className="mt-1 text-xs text-muted-foreground">
                                                             {row.description}
@@ -483,6 +496,15 @@ export default function ProjectEditor({
                     </>
                 )}
             </div>
+
+            <KeyHistorySheet
+                teamSlug={teamSlug}
+                projectSlug={project.slug}
+                baseLocale={project.base_locale}
+                targetLocale={locale}
+                row={openRow}
+                onClose={() => setOpenKeyId(null)}
+            />
         </>
     );
 }
