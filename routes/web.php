@@ -30,6 +30,7 @@ Route::prefix('{current_team}')
         Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
         Route::get('projects/{project}/settings', [ProjectController::class, 'settings'])->name('projects.settings');
         Route::put('projects/{project}/locale-access/{member}', [ProjectController::class, 'localeAccess'])->name('projects.locale-access');
+        Route::put('projects/{project}/delivery', [ProjectController::class, 'delivery'])->name('projects.delivery');
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::get('projects/{project}', [TranslationController::class, 'show'])->name('projects.show');
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');

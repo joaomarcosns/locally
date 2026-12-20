@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
+import DeliverySection from '@/components/delivery-section';
 import {
     index,
     localeAccess,
@@ -27,12 +28,14 @@ type Props = {
     project: Project;
     canUpdate: boolean;
     members: Member[];
+    deliveryUrl: string | null;
 };
 
 export default function ProjectSettings({
     project,
     canUpdate,
     members,
+    deliveryUrl,
 }: Props) {
     const t = useTranslations();
     const { currentTeam, locale } = usePage().props;
@@ -197,6 +200,14 @@ export default function ProjectSettings({
                         </>
                     )}
                 </Form>
+
+                {canUpdate && (
+                    <DeliverySection
+                        teamSlug={teamSlug}
+                        project={project}
+                        url={deliveryUrl}
+                    />
+                )}
 
                 {canUpdate && members.length > 0 && (
                     <section className="mt-12 max-w-2xl space-y-6 border-t border-border/70 pt-12">

@@ -124,6 +124,12 @@ audited as `project.locale_access_changed` with the member as subject) and enfor
 `ProjectPolicy::translate` on every web save, including the base text and the New key dialog. API tokens
 belong to the project and are not limited by it.
 
+`delivery_key` (`dlv_…`, absent when off) is the public key of the project's delivery link
+(`GET /api/v1/delivery/{key}/{locale}`). **Decision:** it is stored in plain text with a unique sparse index,
+unlike API tokens, because it is meant to ship inside apps and only reads approved texts. Owners and admins turn
+it on, replace it, or turn it off in project settings (`SetDelivery`, version-checked, audited as
+`project.delivery_changed` without the key).
+
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
 the data is a separate, audited action.
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Projects;
 
 use App\Actions\Projects\CreateProject;
+use App\Actions\Projects\SetDelivery;
 use App\Actions\Projects\SetLocaleAccess;
 use App\Actions\Projects\UpdateProject;
 use App\Audit\Actor;
@@ -72,7 +73,31 @@ class ProjectController extends Controller
                     'locales' => $project->localesFor($member->id),
                 ])->values()
                 : [],
+            'deliveryUrl' => $request->user()->can('update', $project) && $project->delivery_key !== null
+                ? route('api.v1.delivery', ['key' => $project->delivery_key, 'locale' => '__LOCALE__'])
+                : null,
         ]);
+    }
+
+    public function delivery(Request $request, string $currentTeam, string $project, SetDelivery $setDelivery): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $setDelivery->handle($project, $data['enabled'], $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this project while you were editing. Reload to see their changes.')]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? __('Delivery link ready.') : __('Delivery link turned off.')]);
+
+        return back();
     }
 
     public function localeAccess(Request $request, string $currentTeam, string $project, string $member, SetLocaleAccess $setLocaleAccess): RedirectResponse

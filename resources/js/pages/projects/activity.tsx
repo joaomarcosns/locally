@@ -55,6 +55,7 @@ const ACTION_LABELS: Record<string, string> = {
     'project.locale_added': 'added a language',
     'project.locale_removed': 'removed a language',
     'project.locale_access_changed': 'changed the languages of',
+    'project.delivery_changed': 'changed the delivery link of',
     'api_token.created': 'created an API token',
     'api_token.revoked': 'revoked an API token',
     'webhook.created': 'added a webhook',

@@ -33,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
 
         // Per token, after AuthenticateApiToken has found it (docs/api/README.md#rate-limits).
+        // Public and cached: a generous per-IP limit is enough to stop scraping for keys.
+        RateLimiter::for('delivery', fn (Request $request) => Limit::perMinute(300)->by((string) $request->ip()));
+
         RateLimiter::for('api-token', function (Request $request) {
             $token = $request->attributes->get('api_token');
 
