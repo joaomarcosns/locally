@@ -80,6 +80,7 @@ as `"[redacted]"` so the event still shows that they changed.
 | `member.added`, `member.role_changed`, `member.removed`                                                   | team (member in `changes`)                                                             |
 | `invitation.created`, `invitation.cancelled`, `invitation.accepted`, `invitation.declined`                | team invitation                                                                        |
 | `project.created`, `project.updated`, `project.deleted`, `project.locale_added`, `project.locale_removed` | project                                                                                |
+| `project.locale_access_changed`                                                                           | project member (`locales` before and after; `null` means every language)               |
 | `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored`                                | translation key                                                                        |
 | `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
 | `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |

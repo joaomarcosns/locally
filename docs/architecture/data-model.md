@@ -110,11 +110,19 @@ in `team_members`.
         "require_review": true,
         "fallback_locale": "en"
     },
+    "locale_access": { "665f1c2e9b1e8a3d4c2a0101": ["pt-BR"] },
     "version": 3,
     "created_at": { "$date": "2026-12-04T09:00:00Z" },
     "updated_at": { "$date": "2026-12-05T11:30:00Z" }
 }
 ```
+
+`locale_access` limits members (the Member role) to editing some languages, by user id; a member who is not
+listed edits every language. Owners and admins are never limited, since they can change this setting
+themselves. It is set per member in the project settings (`SetLocaleAccess`, version-checked on the project,
+audited as `project.locale_access_changed` with the member as subject) and enforced by
+`ProjectPolicy::translate` on every web save, including the base text and the New key dialog. API tokens
+belong to the project and are not limited by it.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
 the data is a separate, audited action.

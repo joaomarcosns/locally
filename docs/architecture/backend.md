@@ -173,7 +173,9 @@ Authorization runs in two steps:
 1. **Team membership.** `EnsureTeamMembership` middleware (already in the starter kit) checks that the user
    belongs to the team in the URL and, optionally, has a minimum role.
 2. **Resource policy.** A Policy decides the specific action. For API tokens, the policy checks the token's
-   project and scopes instead of a user role.
+   project and scopes instead of a user role. Saving a text also checks the language:
+   `ProjectPolicy::translate($user, $project, $locale)` applies the project's `locale_access` limit for members
+   ([data model](data-model.md#projects)).
 
 ## Queues and jobs
 

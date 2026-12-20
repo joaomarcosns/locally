@@ -84,6 +84,8 @@ class TranslationController extends Controller
             // Changing or deleting a key (not its translations) is for people who can change the project.
             'canDeleteKeys' => $request->user()->can('update', $project),
             'canSuggest' => SuggestTranslations::providerFor($project->team_id) !== null,
+            // Languages this person may edit; null means all.
+            'editableLocales' => $request->user()->can('update', $project) ? null : $project->localesFor($request->user()->id),
         ]);
     }
 
@@ -97,6 +99,10 @@ class TranslationController extends Controller
 
         if (array_diff(array_keys($translations), $targets) !== []) {
             throw ValidationException::withMessages(['translations' => __('Translations must be for the project languages.')]);
+        }
+
+        foreach ([...array_keys($translations), ...($request->validated('value') ? [$project->base_locale] : [])] as $locale) {
+            Gate::authorize('translate', [$project, $locale]);
         }
 
         try {
@@ -156,7 +162,7 @@ class TranslationController extends Controller
     public function update(SaveTranslationRequest $request, string $currentTeam, string $project, string $key, string $locale, SaveTranslation $saveTranslation): RedirectResponse
     {
         $project = $this->project($currentTeam, $project);
-        Gate::authorize('view', $project);
+        Gate::authorize('translate', [$project, $locale]);
         $translationKey = $this->key($project, $key);
 
         try {

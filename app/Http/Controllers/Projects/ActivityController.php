@@ -32,6 +32,7 @@ class ActivityController extends Controller
         'project.updated',
         'project.locale_added',
         'project.locale_removed',
+        'project.locale_access_changed',
         'api_token.created',
         'api_token.revoked',
     ];

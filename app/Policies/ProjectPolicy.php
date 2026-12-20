@@ -24,6 +24,20 @@ class ProjectPolicy
         return $user->hasTeamPermission($project->team, TeamPermission::UpdateProject);
     }
 
+    /**
+     * Edit texts in one language. Owners and admins edit every language; a member may be limited to some.
+     */
+    public function translate(User $user, Project $project, string $locale): bool
+    {
+        if (! $this->view($user, $project)) {
+            return false;
+        }
+
+        $allowed = $this->update($user, $project) ? null : $project->localesFor($user->id);
+
+        return $allowed === null || in_array($locale, $allowed, true);
+    }
+
     public function review(User $user, Project $project): bool
     {
         return $user->hasTeamPermission($project->team, TeamPermission::ReviewTranslations);

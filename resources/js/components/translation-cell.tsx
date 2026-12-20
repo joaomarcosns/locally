@@ -13,6 +13,7 @@ type Props = {
     translation: Translation | null;
     placeholder: string;
     maxLength?: number | null;
+    readOnly?: boolean;
 };
 
 /**
@@ -27,6 +28,7 @@ export default function TranslationCell({
     translation,
     placeholder,
     maxLength = null,
+    readOnly = false,
 }: Props) {
     const t = useTranslations();
     const [editing, setEditing] = useState(false);
@@ -85,6 +87,20 @@ export default function TranslationCell({
             setStartVersion(translation?.version ?? null);
         }
     }, [conflict, translation?.version]);
+
+    if (readOnly) {
+        return (
+            <p
+                title={t('You cannot edit this language.')}
+                className={cn(
+                    'px-2 py-1.5 text-sm break-words whitespace-pre-wrap',
+                    !translation && 'text-muted-foreground/70 italic',
+                )}
+            >
+                {translation?.value ?? '—'}
+            </p>
+        );
+    }
 
     if (!editing) {
         return (
