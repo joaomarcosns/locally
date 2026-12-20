@@ -71,3 +71,4 @@ Run `composer ci:check` before declaring a change done.
 | `tests/Feature`, `tests/Unit`                  | PHPUnit-style test classes run by Pest.                                                    |
 | `lang/`                                        | Interface translations: `pt_BR.json` keyed by English text, `pt_BR/*.php` for messages.    |
 | `docs/`                                        | Architecture, API contract, decisions.                                                     |
+| `packages/cli`                                 | The `locally` CLI (Node, no dependencies); its tests run in `composer ci:check`.           |
