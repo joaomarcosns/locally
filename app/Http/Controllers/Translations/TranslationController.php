@@ -8,6 +8,7 @@ use App\Actions\Translations\DeleteKey;
 use App\Actions\Translations\RestoreKey;
 use App\Actions\Translations\SaveTranslation;
 use App\Actions\Translations\SuggestTranslations;
+use App\Actions\Translations\TranslateMissing;
 use App\Actions\Translations\UpdateKey;
 use App\Audit\Actor;
 use App\Exceptions\VersionConflict;
@@ -16,6 +17,7 @@ use App\Http\Requests\Translations\CreateKeyRequest;
 use App\Http\Requests\Translations\SaveTranslationRequest;
 use App\Http\Resources\ProjectResource;
 use App\Http\Resources\TranslationKeyResource;
+use App\Jobs\TranslateMissing as TranslateMissingJob;
 use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\Team;
@@ -26,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -127,6 +130,40 @@ class TranslationController extends Controller
     /**
      * Suggested target-language texts for the New key dialog. Saves nothing.
      */
+    /**
+     * How many keys an AI run for this language would translate, and roughly how many tokens it would use.
+     */
+    public function aiEstimate(Request $request, string $currentTeam, string $project, TranslateMissing $translateMissing): JsonResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        $locale = $this->aiLocale($request, $project);
+
+        return response()->json($translateMissing->estimate($project, $locale));
+    }
+
+    public function aiTranslate(Request $request, string $currentTeam, string $project): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        $locale = $this->aiLocale($request, $project);
+
+        TranslateMissingJob::dispatch($project->id, $locale, Actor::user($request->user()));
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Translating the missing :locale texts in the background. Drafts appear as they are ready.', ['locale' => $locale])]);
+
+        return back();
+    }
+
+    private function aiLocale(Request $request, Project $project): string
+    {
+        abort_unless(SuggestTranslations::providerFor($project->team_id) !== null, 404);
+
+        $locale = $request->validate([
+            'locale' => ['required', 'string', Rule::in(array_values(array_diff($project->locales, [$project->base_locale])))],
+        ])['locale'];
+        Gate::authorize('translate', [$project, $locale]);
+
+        return $locale;
+    }
+
     public function suggest(Request $request, string $currentTeam, string $project, SuggestTranslations $suggest): JsonResponse
     {
         $project = $this->project($currentTeam, $project);

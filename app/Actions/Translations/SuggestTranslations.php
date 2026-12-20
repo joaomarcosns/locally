@@ -6,6 +6,7 @@ use App\Ai\AiClient;
 use App\Enums\AiProvider;
 use App\Models\Project;
 use App\Models\TeamAiProvider;
+use App\Models\TranslationKey;
 use App\Support\IcuMessage;
 
 /**
@@ -87,5 +88,50 @@ class SuggestTranslations
         }
 
         return $suggestions;
+    }
+
+    /**
+     * Translate several keys into one language in a single request.
+     *
+     * @param  list<TranslationKey>  $keys  keys with a base text
+     * @return array<string, string> valid ICU text by key id; a key is left out when the model gave nothing usable
+     */
+    public function batch(Project $project, string $locale, array $keys): array
+    {
+        $provider = self::providerFor($project->team_id);
+
+        if ($provider === null || $keys === []) {
+            return [];
+        }
+
+        $fields = [];
+        $items = [];
+
+        foreach ($keys as $i => $key) {
+            $fields[] = $field = 'k'.($i + 1);
+            $items[] = implode("\n", array_filter([
+                "[$field] Key: {$key->label()}",
+                $key->description ? "Context for translators: {$key->description}" : null,
+                $key->max_length ? "At most {$key->max_length} characters." : null,
+                'Source text:',
+                $key->translation($project->base_locale)['value'] ?? '',
+            ]));
+        }
+
+        $prompt = "Source language: {$project->base_locale}\nTarget language: $locale\n"
+            ."Translate each item below. Answer with a JSON object that has one key per item id (k1, k2, …).\n\n"
+            .implode("\n\n", $items);
+        $decoded = json_decode($this->client->json($provider, self::SYSTEM, $prompt, $fields) ?? '', true);
+        $translations = [];
+
+        foreach ($keys as $i => $key) {
+            $value = is_array($decoded) ? ($decoded['k'.($i + 1)] ?? null) : null;
+
+            if (is_string($value) && trim($value) !== '' && IcuMessage::error($value) === null) {
+                $translations[$key->id] = $value;
+            }
+        }
+
+        return $translations;
     }
 }

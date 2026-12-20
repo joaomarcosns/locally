@@ -11,6 +11,7 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import AiTranslateDialog from '@/components/ai-translate-dialog';
 import CreateKeyModal from '@/components/create-key-modal';
 import KeyHistorySheet from '@/components/key-history-sheet';
 import TranslationCell from '@/components/translation-cell';
@@ -85,6 +86,9 @@ export default function ProjectEditor({
     const [search, setSearch] = useState(filters.search);
     const canEdit = (tag: string) =>
         editableLocales === null || editableLocales.includes(tag);
+    const aiLocales = project.locales.filter(
+        (tag) => tag !== project.base_locale && canEdit(tag),
+    );
     const [openKeyId, setOpenKeyId] = useState<string | null>(null);
     // The open row comes from the latest props, so a save or restore shows in the panel at once.
     const openRow = keys.data.find((row) => row.id === openKeyId) ?? null;
@@ -161,6 +165,13 @@ export default function ProjectEditor({
                         </h1>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        {canSuggest && aiLocales.length > 0 && (
+                            <AiTranslateDialog
+                                teamSlug={teamSlug}
+                                project={project}
+                                locales={aiLocales}
+                            />
+                        )}
                         <Button variant="outline" asChild>
                             <Link href={review([teamSlug, project.slug])}>
                                 <CheckCheck />
