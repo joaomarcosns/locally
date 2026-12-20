@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownUp,
+    BookA,
     CheckCheck,
     History,
     KeyRound,
@@ -24,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { destroy } from '@/routes/keys';
 import {
     activity,
+    glossary,
     importMethod,
     index,
     review,
@@ -176,6 +178,12 @@ export default function ProjectEditor({
                             <Link href={review([teamSlug, project.slug])}>
                                 <CheckCheck />
                                 {t('Review')}
+                            </Link>
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={glossary([teamSlug, project.slug])}>
+                                <BookA />
+                                {t('Glossary')}
                             </Link>
                         </Button>
                         <Button variant="outline" asChild>
