@@ -17,13 +17,15 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property string $namespace
  * @property string $key
  * @property string|null $description
+ * @property int|null $max_length
+ * @property list<string>|null $tags
  * @property array<string, array{value: string, state: string, version: int, updated_by: string|null, updated_at?: UTCDateTime}> $translations
  * @property int $version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Project $project
  */
-#[Fillable(['project_id', 'namespace', 'key', 'description', 'translations', 'version'])]
+#[Fillable(['project_id', 'namespace', 'key', 'description', 'max_length', 'tags', 'translations', 'version'])]
 class TranslationKey extends Model
 {
     public const DEFAULT_NAMESPACE = 'common';
@@ -32,9 +34,13 @@ class TranslationKey extends Model
 
     public const KEY_PATTERN = '/^[A-Za-z0-9_.-]+$/';
 
+    public const TAG_PATTERN = '/^[a-z0-9_-]{1,32}$/';
+
+    public const MAX_TAGS = 20;
+
     protected function casts(): array
     {
-        return ['version' => 'integer'];
+        return ['version' => 'integer', 'max_length' => 'integer'];
     }
 
     /**

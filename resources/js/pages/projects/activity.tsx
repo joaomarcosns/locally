@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Bot, History, User } from 'lucide-react';
+import { Bot, History, RotateCcw, User } from 'lucide-react';
 import { Fragment } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/select';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
+import { restore } from '@/routes/keys';
 import { activity, index, show } from '@/routes/projects';
 import type { ActivityEvent, Project } from '@/types';
 
@@ -35,6 +36,7 @@ type Props = {
     filters: Filters;
     actions: string[];
     actors: string[];
+    canRestoreKeys: boolean;
 };
 
 const ALL = '__all';
@@ -44,14 +46,23 @@ const ACTION_LABELS: Record<string, string> = {
     'translation.updated': 'changed a translation',
     'translation.state_changed': 'changed a translation’s state',
     'key.created': 'added a key',
+    'key.updated': 'changed a key',
     'key.deleted': 'deleted a key',
+    'key.restored': 'restored a key',
     'import.completed': 'imported a file',
     'project.created': 'created the project',
     'project.updated': 'changed the project settings',
     'project.locale_added': 'added a language',
     'project.locale_removed': 'removed a language',
+    'project.locale_access_changed': 'changed the languages of',
+    'project.delivery_changed': 'changed the delivery link of',
+    'translation.ai_batch_completed': 'translated missing texts with AI in',
+    'glossary.term_added': 'added the glossary term',
+    'glossary.term_removed': 'removed the glossary term',
     'api_token.created': 'created an API token',
     'api_token.revoked': 'revoked an API token',
+    'webhook.created': 'added a webhook',
+    'webhook.deleted': 'deleted a webhook',
 };
 
 function text(value: unknown): string {
@@ -68,6 +79,7 @@ export default function ProjectActivity({
     filters,
     actions,
     actors,
+    canRestoreKeys,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -181,7 +193,26 @@ export default function ProjectActivity({
                                             {day(event.occurred_at)}
                                         </li>
                                     )}
-                                    <ActivityItem event={event} />
+                                    <ActivityItem
+                                        event={event}
+                                        onRestore={
+                                            canRestoreKeys &&
+                                            event.action === 'key.deleted'
+                                                ? () =>
+                                                      router.post(
+                                                          restore.url([
+                                                              teamSlug,
+                                                              project.slug,
+                                                              event.id,
+                                                          ]),
+                                                          {},
+                                                          {
+                                                              preserveScroll: true,
+                                                          },
+                                                      )
+                                                : undefined
+                                        }
+                                    />
                                 </Fragment>
                             );
                         })}
@@ -253,7 +284,13 @@ function FilterSelect({
     );
 }
 
-function ActivityItem({ event }: { event: ActivityEvent }) {
+function ActivityItem({
+    event,
+    onRestore,
+}: {
+    event: ActivityEvent;
+    onRestore?: () => void;
+}) {
     const t = useTranslations();
     const { locale: interfaceLocale } = usePage().props;
     const ActorIcon =
@@ -311,6 +348,17 @@ function ActivityItem({ event }: { event: ActivityEvent }) {
                         </div>
                     ))}
                 </dl>
+            )}
+            {onRestore && (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-2 h-7"
+                    onClick={onRestore}
+                >
+                    <RotateCcw />
+                    {t('Restore this key')}
+                </Button>
             )}
         </li>
     );

@@ -4,6 +4,7 @@ namespace Tests\Feature\Projects;
 
 use App\Actions\Projects\CreateProject;
 use App\Actions\Translations\CreateKey;
+use App\Actions\Translations\MarkReviewed;
 use App\Actions\Translations\SaveTranslation;
 use App\Audit\Actor;
 use App\Enums\TeamRole;
@@ -95,6 +96,16 @@ class ReviewTest extends TestCase
         $this->assertSame(['before' => 'draft', 'after' => 'approved'], AuditEvent::where('action', 'translation.state_changed')->sole()->changes['state']);
 
         $this->queue('pt-BR')->assertInertia(fn (Assert $page) => $page->has('keys.data', 0)->where('counts.pt-BR', 0));
+    }
+
+    public function test_reviewed_translations_wait_in_the_queue_and_are_approved_from_there()
+    {
+        $key = $this->translated('pay', 'Pay', 'pt-BR', 'Pagar');
+        $key = app(MarkReviewed::class)->handle($this->project, $key, 'pt-BR', 1, Actor::user($this->member));
+
+        $this->queue('pt-BR')->assertInertia(fn (Assert $page) => $page->has('keys.data', 1)->where('counts.pt-BR', 1));
+        $this->approve($key, 'pt-BR', 2)->assertSessionHasNoErrors();
+        $this->assertSame('approved', $key->fresh()->translation('pt-BR')['state']);
     }
 
     public function test_a_reviewer_can_correct_the_text_while_approving()

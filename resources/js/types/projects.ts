@@ -10,7 +10,7 @@ export type Project = {
     updated_at: string | null;
 };
 
-export type TranslationState = 'draft' | 'approved' | 'outdated';
+export type TranslationState = 'draft' | 'reviewed' | 'approved' | 'outdated';
 
 export type Translation = {
     value: string;
@@ -24,11 +24,15 @@ export type TranslationKeyRow = {
     namespace: string;
     key: string;
     description: string | null;
+    version: number;
+    max_length: number | null;
+    tags: string[];
     base: Translation | null;
     target: Translation | null;
     variables: string[];
     missing_variables: string[];
     unknown_variables: string[];
+    checks: ('too_long' | 'whitespace' | 'punctuation')[];
 };
 
 export type ImportStatus = 'queued' | 'running' | 'completed' | 'failed';
@@ -66,6 +70,21 @@ export type ApiTokenRow = {
 };
 
 /** Mirrors App\Http\Resources\ActivityResource. */
+/** Mirrors App\Support\ProjectProgress: keys per review state for each language. */
+export type ProjectProgress = {
+    total: number;
+    locales: Record<
+        string,
+        {
+            approved: number;
+            reviewed: number;
+            draft: number;
+            outdated: number;
+            missing: number;
+        }
+    >;
+};
+
 export type ActivityEvent = {
     id: string;
     occurred_at: string;

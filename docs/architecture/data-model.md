@@ -30,6 +30,8 @@ erDiagram
     teams ||--o{ team_ai_providers : configures
     projects ||--o{ translation_keys : contains
     projects ||--o{ api_tokens : "is accessed by"
+    projects ||--o{ webhooks : notifies
+    projects ||--o{ glossary_terms : defines
     users ||--o{ passkeys : registers
     translation_keys ||--o{ audit_events : "is subject of"
     projects ||--o{ audit_events : scopes
@@ -47,6 +49,8 @@ erDiagram
 | `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
 | `api_tokens`                      | Implemented | Hashed project-scoped tokens with scopes.                                                                                                      |
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
+| `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
+| `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
@@ -110,11 +114,40 @@ in `team_members`.
         "require_review": true,
         "fallback_locale": "en"
     },
+    "locale_access": { "665f1c2e9b1e8a3d4c2a0101": ["pt-BR"] },
     "version": 3,
     "created_at": { "$date": "2026-12-04T09:00:00Z" },
     "updated_at": { "$date": "2026-12-05T11:30:00Z" }
 }
 ```
+
+`locale_access` limits members (the Member role) to editing some languages, by user id; a member who is not
+listed edits every language. Owners and admins are never limited, since they can change this setting
+themselves. It is set per member in the project settings (`SetLocaleAccess`, version-checked on the project,
+audited as `project.locale_access_changed` with the member as subject) and enforced by
+`ProjectPolicy::translate` on every web save, including the base text and the New key dialog. API tokens
+belong to the project and are not limited by it.
+
+`delivery_key` (`dlv_…`, absent when off) is the public key of the project's delivery link
+(`GET /api/v1/delivery/{key}/{locale}`). **Decision:** it is stored in plain text with a unique sparse index,
+unlike API tokens, because it is meant to ship inside apps and only reads approved texts. Owners and admins turn
+it on, replace it, or turn it off in project settings (`SetDelivery`, version-checked, audited as
+`project.delivery_changed` without the key).
+
+### Glossary and translation memory
+
+**Implemented.** `glossary_terms` holds `{project_id, term, translations: {locale: text}, note}`; a language
+without a translation means "keep the term as is". Owners and admins add and remove terms on the project's
+Glossary page (`AddGlossaryTerm`, `RemoveGlossaryTerm`, audited as `glossary.term_added` and
+`glossary.term_removed`); there is no edit, so remove and add a term again to change it. A term applies to a key
+when its base text contains the term, case-insensitively (a substring match, so `cart` also matches `carts`).
+The key panel lists the terms that apply (`GET …/keys/{key}/context?locale=`), and every AI request, single or
+batch, includes them as instructions.
+
+Translation memory is the same endpoint's `memory`: up to five approved translations, in that language, of keys
+with exactly the same base text, in any of the team's projects with the same base language. A translator with
+access to the language can use one with a click, which saves it as a draft. **Open question:** fuzzy matches; the
+exact match scans the team's keys without an index, which is fine for tens of thousands of keys.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
 the data is a separate, audited action.
@@ -128,9 +161,12 @@ the name and is unique per team (`checkout-app`, `checkout-app-2`).
 The central collection. One document is one key in one project, with all its locales.
 
 **Implemented** for keys, descriptions, and translations (`App\Models\TranslationKey`, Actions in
-`app/Actions/Translations`). `tags`, `max_length`, and renaming are still planned. **Decided:** deleting a key
-removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description and
-every translation, so it can be recreated, and the unique index stays simple.
+`app/Actions/Translations`), and `max_length` (set when the key is created, or by owners and admins in the
+editor's key panel through `UpdateKey`, which bumps the key `version` and records `key.updated`). `tags` work the
+same way (lowercase `[a-z0-9_-]`, up to 20 per key). Renaming is still planned. **Decided:** deleting a key
+removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description,
+`max_length`, tags, and every translation, so `RestoreKey` can recreate it under the same `_id` (its history
+continues) and the unique index stays simple. Restored texts start again at version 1.
 
 ```json
 {
@@ -213,11 +249,13 @@ stateDiagram-v2
     outdated --> draft: value edited
 ```
 
-**Decided:** review has one step for now. A translation goes from `draft` straight to `approved` when an owner
-or admin accepts it, and `reviewed` is not used. The diagram keeps the two-step path for a later change.
+**Decided:** people approve in one step: an owner or admin takes a `draft`, `reviewed`, or `outdated`
+translation straight to `approved`. `reviewed` is an optional middle state that API tokens set
+(`MarkReviewed`, only from `draft`) for automated checks; tokens can never approve. The web app does not set
+`reviewed` itself yet.
 
-**Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft` and
-`outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
+**Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft`, `reviewed`,
+and `outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
 reviewer may correct the text in the same step. An approved translation also stores `reviewed_by` and
 `reviewed_at`. There is no "send back" state: a reviewer who disagrees edits the text and approves it, or leaves
 it waiting.
@@ -306,6 +344,9 @@ Described in full in [audit log](audit.md#event-shape).
 | `translation_keys` | `{ project_id: 1, tags: 1 }`                                               | Tag filters in the editor.                                                                                                                                                                             |
 | `translation_keys` | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only).                                                                                                  |
 | `api_tokens`       | `{ token_hash: 1 }` unique                                                 | Authenticate a request in one lookup.                                                                                                                                                                  |
+| `projects`         | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
+| `webhooks`         | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
+| `glossary_terms`   | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
 | `audit_events`     | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 
 Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every
@@ -364,6 +405,6 @@ keys, and tokens (tokens must stop working at once) needs a decision before proj
 
 ## Soft deletes
 
-`teams` (already, in the starter kit) and `translation_keys` and `projects` (planned) use `deleted_at`.
-Soft-deleted keys are excluded from the editor and from exports but keep their history. Purging is an
+`teams` (already, in the starter kit) and `projects` (planned) use `deleted_at`. `translation_keys` do not: a
+deleted key is removed and restored from its audit event (see [translation_keys](#translation_keys)). Purging is an
 explicit, audited admin action. **Open question:** retention period before automatic purge.

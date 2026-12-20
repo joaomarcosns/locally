@@ -12,6 +12,8 @@ type Props = {
     locale: string;
     translation: Translation | null;
     placeholder: string;
+    maxLength?: number | null;
+    readOnly?: boolean;
 };
 
 /**
@@ -25,6 +27,8 @@ export default function TranslationCell({
     locale,
     translation,
     placeholder,
+    maxLength = null,
+    readOnly = false,
 }: Props) {
     const t = useTranslations();
     const [editing, setEditing] = useState(false);
@@ -84,6 +88,20 @@ export default function TranslationCell({
         }
     }, [conflict, translation?.version]);
 
+    if (readOnly) {
+        return (
+            <p
+                title={t('You cannot edit this language.')}
+                className={cn(
+                    'px-2 py-1.5 text-sm break-words whitespace-pre-wrap',
+                    !translation && 'text-muted-foreground/70 italic',
+                )}
+            >
+                {translation?.value ?? '—'}
+            </p>
+        );
+    }
+
     if (!editing) {
         return (
             <button
@@ -132,7 +150,18 @@ export default function TranslationCell({
                     )}
                 </div>
             ) : (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="flex gap-2 text-[11px] text-muted-foreground">
+                    {maxLength !== null && (
+                        <span
+                            className={cn(
+                                'tabular-nums',
+                                draft.length > maxLength &&
+                                    'font-medium text-review',
+                            )}
+                        >
+                            {draft.length}/{maxLength}
+                        </span>
+                    )}
                     {saving
                         ? t('Saving…')
                         : t(

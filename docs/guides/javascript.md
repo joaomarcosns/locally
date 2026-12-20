@@ -7,6 +7,18 @@ use. The script runs on Node 18 or newer and needs no dependencies.
 > Run the pull script at build time or on your server. Never put the token in code that runs in the browser:
 > anything in a bundle can be read by anyone.
 
+## Load translations at runtime
+
+For texts that should change without a new release, turn on the delivery link in project settings and fetch
+it from the app. It needs no token, so it is safe in browser and mobile code:
+
+```js
+const url = `https://locally.example.com/api/v1/delivery/${DELIVERY_KEY}/${locale}`;
+const messages = await fetch(url).then((response) => response.json());
+```
+
+Ship the pulled files below as the fallback for the first start and for when the network is down.
+
 ## Pull translations
 
 Create `scripts/pull-translations.mjs`:
@@ -43,7 +55,7 @@ await mkdir(OUT_DIR, { recursive: true });
 
 for (const locale of project.locales) {
     const query = new URLSearchParams({ format: 'json' });
-    if (drafts) query.set('states', 'draft,approved,outdated');
+    if (drafts) query.set('states', 'draft,reviewed,approved,outdated');
 
     const response = await call(
         `/locales/${locale}/translations?${query}`,

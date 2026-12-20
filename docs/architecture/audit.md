@@ -80,11 +80,13 @@ as `"[redacted]"` so the event still shows that they changed.
 | `member.added`, `member.role_changed`, `member.removed`                                                   | team (member in `changes`)                                                             |
 | `invitation.created`, `invitation.cancelled`, `invitation.accepted`, `invitation.declined`                | team invitation                                                                        |
 | `project.created`, `project.updated`, `project.deleted`, `project.locale_added`, `project.locale_removed` | project                                                                                |
+| `project.locale_access_changed`                                                                           | project member (`locales` before and after; `null` means every language)               |
 | `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored`                                | translation key                                                                        |
 | `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
 | `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |
 | `ai_provider.saved`, `ai_provider.removed`                                                                | AI provider (`changes` keep the key's last four characters, never the key)             |
 | `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
+| `webhook.created`, `webhook.deleted`                                                                      | webhook (`url` and `events`; never the secret)                                         |
 | `user.deleted`                                                                                            | user (one event per team the user leaves, so each team's log explains the lost member) |
 
 Deliberately **not** audited, because they are bookkeeping rather than content changes: `api_tokens.last_used_at`
@@ -174,9 +176,9 @@ event to the hash of the previous one per project, or periodic export to write-o
 
 ## Reading the log
 
-- **Key history** (editor): every event for one key, newest first, rendered as a diff per locale. A
-  "restore this value" button calls `UpdateTranslation` with the old value, which itself produces a new
-  event; history is never rewritten.
+- **Key history** (**Implemented**, editor side panel): the newest 100 events for one key, rendered as a diff
+  per locale. "Restore this text" calls `SaveTranslation` with the old value and the current version, which
+  itself produces a new event; history is never rewritten.
 - **Project activity** (**Implemented**, `projects/activity`): every team member who can open the project;
   filter by actor, action, locale, and date range. Request context (IP address, user agent) is not shown.
   **Planned:** the team-wide view for owners and admins.

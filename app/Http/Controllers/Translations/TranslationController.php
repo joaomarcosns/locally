@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Translations;
 use Anthropic\Core\Exceptions\AnthropicException;
 use App\Actions\Translations\CreateKey;
 use App\Actions\Translations\DeleteKey;
+use App\Actions\Translations\RestoreKey;
 use App\Actions\Translations\SaveTranslation;
 use App\Actions\Translations\SuggestTranslations;
+use App\Actions\Translations\TranslateMissing;
+use App\Actions\Translations\UpdateKey;
 use App\Audit\Actor;
 use App\Exceptions\VersionConflict;
 use App\Http\Controllers\Controller;
@@ -14,6 +17,8 @@ use App\Http\Requests\Translations\CreateKeyRequest;
 use App\Http\Requests\Translations\SaveTranslationRequest;
 use App\Http\Resources\ProjectResource;
 use App\Http\Resources\TranslationKeyResource;
+use App\Jobs\TranslateMissing as TranslateMissingJob;
+use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
@@ -23,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -34,7 +40,7 @@ use MongoDB\BSON\Regex;
  */
 class TranslationController extends Controller
 {
-    private const STATES = ['missing', 'draft', 'approved', 'outdated'];
+    private const STATES = ['missing', 'draft', 'reviewed', 'approved', 'outdated'];
 
     public function show(Request $request, string $currentTeam, string $project): Response
     {
@@ -45,6 +51,7 @@ class TranslationController extends Controller
         $locale = in_array($request->query('locale'), $targets, true) ? $request->query('locale') : ($targets[0] ?? $project->base_locale);
         $state = in_array($request->query('state'), self::STATES, true) ? $request->query('state') : null;
         $search = trim((string) $request->query('search'));
+        $tag = is_string($request->query('tag')) && preg_match(TranslationKey::TAG_PATTERN, $request->query('tag')) ? $request->query('tag') : null;
 
         $query = TranslationKey::where('project_id', $project->id);
 
@@ -52,6 +59,10 @@ class TranslationController extends Controller
             $query->whereNull("translations.$locale");
         } elseif ($state !== null) {
             $query->where("translations.$locale.state", $state);
+        }
+
+        if ($tag !== null) {
+            $query->where('tags', $tag);
         }
 
         if ($search !== '') {
@@ -71,10 +82,13 @@ class TranslationController extends Controller
             'project' => (new ProjectResource($project))->resolve(),
             // Not "locale": that shared prop is the interface language.
             'targetLocale' => $locale,
-            'filters' => ['state' => $state, 'search' => $search],
+            'filters' => ['state' => $state, 'search' => $search, 'tag' => $tag],
             'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
+            // Changing or deleting a key (not its translations) is for people who can change the project.
             'canDeleteKeys' => $request->user()->can('update', $project),
             'canSuggest' => SuggestTranslations::providerFor($project->team_id) !== null,
+            // Languages this person may edit; null means all.
+            'editableLocales' => $request->user()->can('update', $project) ? null : $project->localesFor($request->user()->id),
         ]);
     }
 
@@ -88,6 +102,10 @@ class TranslationController extends Controller
 
         if (array_diff(array_keys($translations), $targets) !== []) {
             throw ValidationException::withMessages(['translations' => __('Translations must be for the project languages.')]);
+        }
+
+        foreach ([...array_keys($translations), ...($request->validated('value') ? [$project->base_locale] : [])] as $locale) {
+            Gate::authorize('translate', [$project, $locale]);
         }
 
         try {
@@ -112,6 +130,40 @@ class TranslationController extends Controller
     /**
      * Suggested target-language texts for the New key dialog. Saves nothing.
      */
+    /**
+     * How many keys an AI run for this language would translate, and roughly how many tokens it would use.
+     */
+    public function aiEstimate(Request $request, string $currentTeam, string $project, TranslateMissing $translateMissing): JsonResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        $locale = $this->aiLocale($request, $project);
+
+        return response()->json($translateMissing->estimate($project, $locale));
+    }
+
+    public function aiTranslate(Request $request, string $currentTeam, string $project): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        $locale = $this->aiLocale($request, $project);
+
+        TranslateMissingJob::dispatch($project->id, $locale, Actor::user($request->user()));
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Translating the missing :locale texts in the background. Drafts appear as they are ready.', ['locale' => $locale])]);
+
+        return back();
+    }
+
+    private function aiLocale(Request $request, Project $project): string
+    {
+        abort_unless(SuggestTranslations::providerFor($project->team_id) !== null, 404);
+
+        $locale = $request->validate([
+            'locale' => ['required', 'string', Rule::in(array_values(array_diff($project->locales, [$project->base_locale])))],
+        ])['locale'];
+        Gate::authorize('translate', [$project, $locale]);
+
+        return $locale;
+    }
+
     public function suggest(Request $request, string $currentTeam, string $project, SuggestTranslations $suggest): JsonResponse
     {
         $project = $this->project($currentTeam, $project);
@@ -147,7 +199,7 @@ class TranslationController extends Controller
     public function update(SaveTranslationRequest $request, string $currentTeam, string $project, string $key, string $locale, SaveTranslation $saveTranslation): RedirectResponse
     {
         $project = $this->project($currentTeam, $project);
-        Gate::authorize('view', $project);
+        Gate::authorize('translate', [$project, $locale]);
         $translationKey = $this->key($project, $key);
 
         try {
@@ -170,6 +222,31 @@ class TranslationController extends Controller
         return back();
     }
 
+    public function updateKey(Request $request, string $currentTeam, string $project, string $key, UpdateKey $updateKey): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+        $translationKey = $this->key($project, $key);
+
+        $data = $request->validate([
+            'description' => ['nullable', 'string', 'max:1000'],
+            'max_length' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'tags' => ['nullable', 'array', 'max:'.TranslationKey::MAX_TAGS],
+            'tags.*' => ['string', 'regex:'.TranslationKey::TAG_PATTERN],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $updateKey->handle($project, $translationKey, $data['description'] ?? null, $data['max_length'] ?? null, $data['tags'] ?? [], $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this key while you were editing. Review their change and try again.')]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key updated.', ['key' => $translationKey->label()])]);
+
+        return back();
+    }
+
     public function destroyKey(Request $request, string $currentTeam, string $project, string $key, DeleteKey $deleteKey): RedirectResponse
     {
         $project = $this->project($currentTeam, $project);
@@ -179,6 +256,28 @@ class TranslationController extends Controller
         $deleteKey->handle($project, $translationKey, Actor::user($request->user()));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key deleted.', ['key' => $translationKey->label()])]);
+
+        return back();
+    }
+
+    /**
+     * Recreate a deleted key from its key.deleted event on the activity page.
+     */
+    public function restoreKey(Request $request, string $currentTeam, string $project, string $event, RestoreKey $restoreKey): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+        $deletion = AuditEvent::where('project_id', $project->id)->where('_id', $event)->where('action', 'key.deleted')->firstOrFail();
+
+        try {
+            $key = $restoreKey->handle($project, $deletion, Actor::user($request->user()));
+        } catch (InvalidArgumentException) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('The project already has a key named :key.', ['key' => $deletion->subject['label']])]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key restored.', ['key' => $key->label()])]);
 
         return back();
     }

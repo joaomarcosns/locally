@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownUp,
+    BookA,
     CheckCheck,
     History,
     KeyRound,
@@ -8,9 +9,12 @@ import {
     Search,
     Settings,
     Trash2,
+    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import AiTranslateDialog from '@/components/ai-translate-dialog';
 import CreateKeyModal from '@/components/create-key-modal';
+import KeyHistorySheet from '@/components/key-history-sheet';
 import TranslationCell from '@/components/translation-cell';
 import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
@@ -21,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { destroy } from '@/routes/keys';
 import {
     activity,
+    glossary,
     importMethod,
     index,
     review,
@@ -38,7 +43,7 @@ type Paginated<T> = {
     next_page_url: string | null;
 };
 
-type Filters = { state: string | null; search: string };
+type Filters = { state: string | null; search: string; tag: string | null };
 
 type Props = {
     project: Project;
@@ -47,9 +52,22 @@ type Props = {
     keys: Paginated<TranslationKeyRow>;
     canDeleteKeys: boolean;
     canSuggest: boolean;
+    editableLocales: string[] | null;
 };
 
-const STATES = ['missing', 'draft', 'approved', 'outdated'] as const;
+const STATES = [
+    'missing',
+    'draft',
+    'reviewed',
+    'approved',
+    'outdated',
+] as const;
+
+const CHECK_LABELS: Record<TranslationKeyRow['checks'][number], string> = {
+    too_long: 'Longer than :count characters.',
+    whitespace: 'Spaces at the start or end differ from the base text.',
+    punctuation: 'Ending punctuation differs from the base text.',
+};
 
 export default function ProjectEditor({
     project,
@@ -58,6 +76,7 @@ export default function ProjectEditor({
     keys,
     canDeleteKeys,
     canSuggest,
+    editableLocales,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -67,6 +86,14 @@ export default function ProjectEditor({
         (tag) => tag !== project.base_locale,
     );
     const [search, setSearch] = useState(filters.search);
+    const canEdit = (tag: string) =>
+        editableLocales === null || editableLocales.includes(tag);
+    const aiLocales = project.locales.filter(
+        (tag) => tag !== project.base_locale && canEdit(tag),
+    );
+    const [openKeyId, setOpenKeyId] = useState<string | null>(null);
+    // The open row comes from the latest props, so a save or restore shows in the panel at once.
+    const openRow = keys.data.find((row) => row.id === openKeyId) ?? null;
 
     const visit = (next: Partial<Filters & { locale: string }>) =>
         router.get(
@@ -75,6 +102,7 @@ export default function ProjectEditor({
                     locale,
                     state: filters.state,
                     search: filters.search || null,
+                    tag: filters.tag,
                     ...next,
                 },
             }),
@@ -121,7 +149,8 @@ export default function ProjectEditor({
         </CreateKeyModal>
     );
 
-    const filtering = filters.state !== null || filters.search !== '';
+    const filtering =
+        filters.state !== null || filters.search !== '' || filters.tag !== null;
 
     return (
         <>
@@ -138,10 +167,23 @@ export default function ProjectEditor({
                         </h1>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        {canSuggest && aiLocales.length > 0 && (
+                            <AiTranslateDialog
+                                teamSlug={teamSlug}
+                                project={project}
+                                locales={aiLocales}
+                            />
+                        )}
                         <Button variant="outline" asChild>
                             <Link href={review([teamSlug, project.slug])}>
                                 <CheckCheck />
                                 {t('Review')}
+                            </Link>
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={glossary([teamSlug, project.slug])}>
+                                <BookA />
+                                {t('Glossary')}
                             </Link>
                         </Button>
                         <Button variant="outline" asChild>
@@ -236,6 +278,20 @@ export default function ProjectEditor({
                                     </button>
                                 ))}
                             </div>
+
+                            {filters.tag && (
+                                <button
+                                    type="button"
+                                    onClick={() => visit({ tag: null })}
+                                    aria-label={t('Remove the :tag filter', {
+                                        tag: filters.tag,
+                                    })}
+                                    className="flex h-9 items-center gap-1.5 rounded-md border bg-brand-soft px-3 font-mono text-xs text-brand"
+                                >
+                                    #{filters.tag}
+                                    <X className="size-3.5" />
+                                </button>
+                            )}
                         </div>
 
                         {keys.data.length === 0 ? (
@@ -299,12 +355,45 @@ export default function ProjectEditor({
                                                 className="align-top"
                                             >
                                                 <td className="px-4 py-3">
-                                                    <p className="font-mono text-[12.5px] break-all">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setOpenKeyId(row.id)
+                                                        }
+                                                        title={t(
+                                                            'Details and history',
+                                                        )}
+                                                        className="text-left font-mono text-[12.5px] break-all hover:text-brand hover:underline"
+                                                    >
                                                         <span className="text-muted-foreground">
                                                             {row.namespace}:
                                                         </span>
                                                         {row.key}
-                                                    </p>
+                                                    </button>
+                                                    {row.tags.length > 0 && (
+                                                        <p className="mt-1 flex flex-wrap gap-1">
+                                                            {row.tags.map(
+                                                                (tag) => (
+                                                                    <button
+                                                                        key={
+                                                                            tag
+                                                                        }
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            visit(
+                                                                                {
+                                                                                    tag,
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                        className="rounded border px-1 font-mono text-[11px] text-muted-foreground hover:border-brand/40 hover:text-brand"
+                                                                    >
+                                                                        #{tag}
+                                                                    </button>
+                                                                ),
+                                                            )}
+                                                        </p>
+                                                    )}
                                                     {row.description && (
                                                         <p className="mt-1 text-xs text-muted-foreground">
                                                             {row.description}
@@ -340,6 +429,11 @@ export default function ProjectEditor({
                                                             project.base_locale
                                                         }
                                                         translation={row.base}
+                                                        readOnly={
+                                                            !canEdit(
+                                                                project.base_locale,
+                                                            )
+                                                        }
                                                         placeholder={t(
                                                             'Add the source text',
                                                         )}
@@ -355,10 +449,34 @@ export default function ProjectEditor({
                                                         keyId={row.id}
                                                         locale={locale}
                                                         translation={row.target}
+                                                        readOnly={
+                                                            !canEdit(locale)
+                                                        }
                                                         placeholder={t(
                                                             'Add translation',
                                                         )}
+                                                        maxLength={
+                                                            row.max_length
+                                                        }
                                                     />
+                                                    {row.checks.length > 0 && (
+                                                        <p className="mt-1 px-2 text-xs text-review">
+                                                            {row.checks
+                                                                .map((check) =>
+                                                                    t(
+                                                                        CHECK_LABELS[
+                                                                            check
+                                                                        ],
+                                                                        {
+                                                                            count: String(
+                                                                                row.max_length,
+                                                                            ),
+                                                                        },
+                                                                    ),
+                                                                )
+                                                                .join(' ')}
+                                                        </p>
+                                                    )}
                                                     {(row.missing_variables
                                                         .length > 0 ||
                                                         row.unknown_variables
@@ -483,6 +601,17 @@ export default function ProjectEditor({
                     </>
                 )}
             </div>
+
+            <KeyHistorySheet
+                teamSlug={teamSlug}
+                projectSlug={project.slug}
+                baseLocale={project.base_locale}
+                targetLocale={locale}
+                row={openRow}
+                canEdit={canDeleteKeys}
+                canEditLocale={canEdit}
+                onClose={() => setOpenKeyId(null)}
+            />
         </>
     );
 }

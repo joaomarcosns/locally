@@ -3,16 +3,23 @@
 namespace App\Http\Controllers\Projects;
 
 use App\Actions\Projects\CreateProject;
+use App\Actions\Projects\SetDelivery;
+use App\Actions\Projects\SetLocaleAccess;
 use App\Actions\Projects\UpdateProject;
 use App\Audit\Actor;
+use App\Enums\TeamRole;
 use App\Exceptions\VersionConflict;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\ProjectResource;
+use App\Models\Membership;
 use App\Models\Project;
 use App\Models\Team;
+use App\Models\User;
+use App\Support\ProjectProgress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -23,9 +30,11 @@ class ProjectController extends Controller
     public function index(Request $request, string $currentTeam): Response
     {
         $team = $this->team($currentTeam);
+        $projects = $team->projects()->orderBy('name')->get();
 
         return Inertia::render('projects/index', [
-            'projects' => ProjectResource::collection($team->projects()->orderBy('name')->get())->resolve(),
+            'projects' => ProjectResource::collection($projects)->resolve(),
+            'progress' => (object) ProjectProgress::for($projects),
             'canCreate' => $request->user()->can('create', [Project::class, $team]),
         ]);
     }
@@ -56,7 +65,83 @@ class ProjectController extends Controller
         return Inertia::render('projects/settings', [
             'project' => (new ProjectResource($project))->resolve(),
             'canUpdate' => $request->user()->can('update', $project),
+            // Members only: owners and admins can change these settings, so a limit would not hold them.
+            'members' => $request->user()->can('update', $project)
+                ? $this->members($project)->map(fn (User $member) => [
+                    'id' => $member->id,
+                    'name' => $member->name,
+                    'locales' => $project->localesFor($member->id),
+                ])->values()
+                : [],
+            'deliveryUrl' => $request->user()->can('update', $project) && $project->delivery_key !== null
+                ? route('api.v1.delivery', ['key' => $project->delivery_key, 'locale' => '__LOCALE__'])
+                : null,
         ]);
+    }
+
+    public function delivery(Request $request, string $currentTeam, string $project, SetDelivery $setDelivery): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+
+        $data = $request->validate([
+            'enabled' => ['required', 'boolean'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $setDelivery->handle($project, $data['enabled'], $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this project while you were editing. Reload to see their changes.')]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? __('Delivery link ready.') : __('Delivery link turned off.')]);
+
+        return back();
+    }
+
+    public function localeAccess(Request $request, string $currentTeam, string $project, string $member, SetLocaleAccess $setLocaleAccess): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+        $member = $this->members($project)->firstWhere('id', $member) ?? abort(404);
+
+        $data = $request->validate([
+            'all' => ['boolean'],
+            'locales' => ['array'],
+            'locales.*' => ['string'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $setLocaleAccess->handle(
+                $project,
+                $member,
+                ($data['all'] ?? false) ? null : ($data['locales'] ?? []),
+                $data['version'],
+                Actor::user($request->user()),
+            );
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this project while you were editing. Reload to see their changes.')]);
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['locales' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Language access for :name saved.', ['name' => $member->name])]);
+
+        return back();
+    }
+
+    /**
+     * The team's members with the Member role: the people a language limit applies to.
+     *
+     * @return Collection<int, User>
+     */
+    private function members(Project $project)
+    {
+        $ids = Membership::where('team_id', $project->team_id)->where('role', TeamRole::Member->value)->pluck('user_id')->all();
+
+        return User::whereIn('id', $ids)->orderBy('name')->get();
     }
 
     public function update(SaveProjectRequest $request, string $currentTeam, string $project, UpdateProject $updateProject): RedirectResponse

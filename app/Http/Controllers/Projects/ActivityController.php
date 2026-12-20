@@ -24,14 +24,23 @@ class ActivityController extends Controller
         'translation.updated',
         'translation.state_changed',
         'key.created',
+        'key.updated',
         'key.deleted',
+        'key.restored',
         'import.completed',
         'project.created',
         'project.updated',
         'project.locale_added',
         'project.locale_removed',
+        'project.locale_access_changed',
+        'project.delivery_changed',
+        'translation.ai_batch_completed',
+        'glossary.term_added',
+        'glossary.term_removed',
         'api_token.created',
         'api_token.revoked',
+        'webhook.created',
+        'webhook.deleted',
     ];
 
     public function index(Request $request, string $currentTeam, string $project): Response
@@ -84,6 +93,7 @@ class ActivityController extends Controller
             ],
             'actions' => self::ACTIONS,
             'actors' => $this->actors($project),
+            'canRestoreKeys' => $request->user()->can('update', $project),
         ]);
     }
 

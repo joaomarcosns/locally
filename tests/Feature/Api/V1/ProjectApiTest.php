@@ -150,8 +150,9 @@ class ProjectApiTest extends TestCase
     {
         $headers = $this->auth(['translations:write', 'translations:read']);
 
-        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry', 'translations' => ['en' => 'Try again', 'pt-BR' => 'Tentar de novo']], $headers)
+        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry', 'max_length' => 20, 'translations' => ['en' => 'Try again', 'pt-BR' => 'Tentar de novo']], $headers)
             ->assertCreated()
+            ->assertJsonPath('data.max_length', 20)
             ->assertJsonPath('data.translations.pt-BR.state', 'draft');
         $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry'], $headers)
             ->assertStatus(409)
@@ -216,5 +217,58 @@ class ProjectApiTest extends TestCase
         $this->getJson($this->url(), $headers)->assertOk();
         $this->getJson($this->url(), $headers)->assertOk();
         $this->getJson($this->url(), $headers)->assertStatus(429)->assertHeader('Retry-After');
+    }
+
+    public function test_keys_are_tagged_deleted_and_restored_with_their_own_scope()
+    {
+        $writer = $this->auth(['translations:write', 'translations:read']);
+        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry', 'tags' => ['mobile', 'critical'], 'translations' => ['en' => 'Try again']], $writer)
+            ->assertCreated()
+            ->assertJsonPath('data.tags', ['mobile', 'critical']);
+        $this->postJson($this->url('/keys'), ['key' => 'bad', 'tags' => ['Not OK']], $writer)->assertStatus(422);
+        $this->getJson($this->url('/keys?tag[]=mobile&tag[]=critical'), $writer)->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 'checkout:button.retry');
+        $this->getJson($this->url('/keys?tag[]=mobile&tag[]=web'), $writer)->assertJsonCount(0, 'data');
+
+        $key = rawurlencode('checkout:button.retry');
+        $id = TranslationKey::where('key', 'button.retry')->value('_id');
+        $this->deleteJson($this->url("/keys/{$key}"), [], $writer)->assertForbidden();
+
+        $deleter = $this->auth(['keys:delete']);
+        $this->deleteJson($this->url("/keys/{$key}"), [], $deleter)->assertNoContent();
+        $this->assertFalse(TranslationKey::where('key', 'button.retry')->exists());
+
+        $this->postJson($this->url("/keys/{$key}/restore"), [], $deleter)
+            ->assertCreated()
+            ->assertJsonPath('data.tags', ['mobile', 'critical'])
+            ->assertJsonPath('data.translations.en.value', 'Try again');
+        $this->assertSame((string) $id, (string) TranslationKey::where('key', 'button.retry')->value('_id'));
+        $this->assertSame(1, AuditEvent::where('action', 'key.restored')->count());
+
+        $this->postJson($this->url("/keys/{$key}/restore"), [], $deleter)->assertStatus(409);
+        $this->postJson($this->url('/keys/'.rawurlencode('checkout:never').'/restore'), [], $deleter)->assertNotFound();
+    }
+
+    public function test_tokens_mark_drafts_reviewed_but_never_approve()
+    {
+        $headers = $this->auth(['translations:write', 'translations:read']);
+        $key = rawurlencode('checkout:button.pay');
+        $this->putJson($this->url("/keys/{$key}/translations/pt-BR"), ['value' => 'Pagar agora', 'expected_version' => null], $headers)->assertOk();
+        $state = $this->url("/keys/{$key}/translations/pt-BR/state");
+
+        $this->postJson($state, ['state' => 'approved', 'expected_version' => 1], $headers)->assertStatus(422)->assertJsonValidationErrors('state');
+        $this->postJson($state, ['state' => 'reviewed', 'expected_version' => 1], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.translations.pt-BR.state', 'reviewed')
+            ->assertJsonPath('data.translations.pt-BR.version', 2);
+        $this->postJson($state, ['state' => 'reviewed', 'expected_version' => 2], $headers)->assertStatus(409)->assertJsonPath('current.translations.pt-BR.state', 'reviewed');
+        $this->postJson($this->url("/keys/{$key}/translations/en/state"), ['state' => 'reviewed', 'expected_version' => 1], $headers)->assertStatus(422);
+
+        $event = AuditEvent::where('action', 'translation.state_changed')->sole();
+        $this->assertSame(['before' => 'draft', 'after' => 'reviewed'], $event->changes['state']);
+        $this->getJson($this->url('/keys?state=pt-BR:reviewed'), $headers)->assertJsonCount(1, 'data');
+
+        // A new source text makes the reviewed translation outdated, like an approved one.
+        $this->putJson($this->url("/keys/{$key}/translations/en"), ['value' => 'Pay', 'expected_version' => 1], $headers)->assertOk()
+            ->assertJsonPath('data.translations.pt-BR.state', 'outdated');
     }
 }

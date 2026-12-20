@@ -72,17 +72,20 @@ Consequences worth knowing:
 
 **Planned.**
 
-| Page                | Path                                  | Purpose                                                                                                              |
-| ------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `projects/index`    | `/{team}/projects`                    | List and create projects. **Implemented.**                                                                           |
-| `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**                                                                     |
-| `projects/review`   | `/{team}/projects/{project}/review`   | Approve drafts and outdated translations per language. **Implemented.**                                              |
-| `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**                                                                |
-| `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once. **Implemented**, for owners and admins.                        |
-| `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters (what, who, language, dates). **Implemented**, for every team member.                |
-| `projects/import`   | `/{team}/projects/{project}/import`   | Upload a file and start the import job; download each language as a file. **Implemented**, without the diff preview. |
+| Page                | Path                                  | Purpose                                                                                                                                                                                                |
+| ------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `projects/index`    | `/{team}/projects`                    | List and create projects, with each language's progress (`ProjectProgress`). **Implemented.**                                                                                                          |
+| `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**                                                                                                                                                       |
+| `projects/review`   | `/{team}/projects/{project}/review`   | Approve drafts and outdated translations per language. **Implemented.**                                                                                                                                |
+| `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**                                                                                                                                                  |
+| `projects/tokens`   | `/{team}/projects/{project}/tokens`   | Create and revoke API tokens; shows a new token once. **Implemented**, for owners and admins.                                                                                                          |
+| `projects/activity` | `/{team}/projects/{project}/activity` | Project audit feed with filters (what, who, language, dates). **Implemented**, for every team member.                                                                                                  |
+| `projects/import`   | `/{team}/projects/{project}/import`   | Preview what a file would create, change, and reject (`POST …/imports/preview`, saves nothing, same rules as the import), start the import job, and download each language as a file. **Implemented.** |
 
 All project pages sit inside the existing `{current_team}` route group, so `EnsureTeamMembership` protects them.
+
+Project cards on the dashboard and the projects list show, per target language, the share of keys approved and
+waiting for review, from one MongoDB aggregation per project (`App\Support\ProjectProgress`). **Implemented.**
 
 ### Developer docs
 
@@ -97,8 +100,15 @@ link here: each Problem Details `type` is `/docs/errors#<section>`.
 
 **Implemented** in part: one target language at a time, inline editing with Enter, Shift+Enter, and Esc,
 version conflicts that show the other person's text, variable warnings, search, state filters, and offset
-pagination (50 keys a page). Still **Planned:** cursor pagination with a virtualised table, the side panel with
-history and restore, Tab between locales, tag and namespace filters, and `max_length` warnings. Variable
+pagination (50 keys a page), and a side panel per key (click the key name) with its description, current texts,
+and history from the audit log (newest 100 events, `GET …/keys/{key}/history`). "Restore this text" saves an
+older value again through the normal save, so it is version-checked and audited as a new change. Owners and admins change
+the key's description, tags, and `max_length` in the same panel; a tag under a key name filters the list by it,
+and a deleted key can be restored from the activity page. Each target text shows warnings from
+`App\Support\TranslationChecks` (longer than `max_length`, leading or trailing spaces, or ending punctuation
+that differ from the base text), and the cell counts characters against `max_length` while typing. Still
+**Planned:** cursor pagination with a virtualised table, Tab between locales, and a namespace filter.
+Variable
 warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:
 
 ```

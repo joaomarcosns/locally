@@ -8,6 +8,10 @@ Two jobs cover most teams:
 Store the token as a CI secret, never in the repository. The push job needs `translations:write`; the pull job
 only `translations:read`. Use two tokens so a leaked build log cannot write.
 
+The [Locally CLI](../../packages/cli/README.md) does both in one line each (`npx locally-cli push` and
+`npx locally-cli pull`) and fails the job when an import rejects rows. The workflows below use plain `curl`, for
+pipelines that cannot run Node.
+
 ## GitHub Actions
 
 Repository secrets `LOCALLY_READ_TOKEN` and `LOCALLY_WRITE_TOKEN`, and repository variables `LOCALLY_URL` and

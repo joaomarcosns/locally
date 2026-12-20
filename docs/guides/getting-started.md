@@ -90,7 +90,7 @@ With `format=json`, the top level is the namespace and dots in keys become nesti
 | `fallback`  | `true`                                                                     | Fill untranslated keys with the base text. `false` leaves them out. |
 
 > [!TIP]
-> While you are translating, add `states=draft,approved,outdated` to see texts that nobody has approved yet.
+> While you are translating, add `states=draft,reviewed,approved,outdated` to see texts that nobody has approved yet.
 > Leave the default in production builds so only reviewed texts ship.
 
 ### Formats

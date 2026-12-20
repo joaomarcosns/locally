@@ -22,7 +22,7 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * The review queue: draft and outdated translations waiting for an owner or admin, one language at a time.
+ * The review queue: draft, reviewed, and outdated translations waiting for an owner or admin, one language at a time.
  */
 class ReviewController extends Controller
 {

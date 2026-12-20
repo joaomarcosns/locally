@@ -1,7 +1,7 @@
 # Locally API
 
-**Implemented**, except where a section says **Planned**: [changing a translation's state](#change-a-translations-state),
-[deleting and restoring keys](#delete-and-restore-a-key), and key `tags` and `max_length`. This document is the
+**Implemented**, except where a section says **Planned**: changing a key's `description`, `tags`, or
+`max_length` after it is created. This document is the
 contract the implementation must meet.
 
 ## Reference
@@ -46,12 +46,12 @@ token cannot be used to discover which projects exist.
 
 ### Scopes
 
-| Scope                | Allows                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| `translations:read`  | Read project info, keys, translations; export.                                                 |
-| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.                 |
-| `keys:delete`        | **Planned.** Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
-| `audit:read`         | Read the project's audit events.                                                               |
+| Scope                | Allows                                                                            |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `translations:read`  | Read project info, keys, translations; export.                                    |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.    |
+| `keys:delete`        | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
+| `audit:read`         | Read the project's audit events.                                                  |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -103,12 +103,12 @@ GET /projects/{project}/locales/{locale}/translations
 
 Scope: `translations:read`. This is the endpoint apps and build steps call.
 
-| Query parameter | Default                                                                     | Meaning                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `format`        | `json`                                                                      | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
-| `states`        | `approved,outdated` (plus `draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
-| `namespace`     | all                                                                         | Restrict to one namespace.                                                                                                    |
-| `fallback`      | `true`                                                                      | Fill missing values from the project's fallback locale.                                                                       |
+| Query parameter | Default                                                                              | Meaning                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `json`                                                                               | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
+| `states`        | `approved,outdated` (plus `reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
+| `namespace`     | all                                                                                  | Restrict to one namespace.                                                                                                    |
+| `fallback`      | `true`                                                                               | Fill missing values from the project's fallback locale.                                                                       |
 
 Response with `format=json`:
 
@@ -124,7 +124,7 @@ Response with `format=json`:
 ```
 
 `outdated` values (the source changed after approval) are exported by default: an older translation beats
-none while someone reviews it. So the default `states` are `approved,outdated`, plus `draft` when the project
+none while someone reviews it. So the default `states` are `approved,outdated`, plus `reviewed,draft` when the project
 does not require review. The fallback is the base text, which is always approved.
 
 The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
@@ -141,7 +141,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
 | Query parameter | Meaning                                                                 |
 | --------------- | ----------------------------------------------------------------------- |
 | `namespace`     | Filter by namespace.                                                    |
-| `tag`           | **Planned.** Filter by tag. Repeat for AND.                             |
+| `tag[]`         | Filter by tag. Repeat for AND: `?tag[]=mobile&tag[]=critical`.          |
 | `missing`       | A locale; returns keys without a value in it.                           |
 | `state`         | `locale:state`, for example `pt-BR:outdated`.                           |
 | `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
@@ -154,7 +154,9 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "id": "checkout:button.pay",
             "namespace": "checkout",
             "key": "button.pay",
-            "description": "Primary button on the payment step. Max 20 characters.",
+            "description": "Primary button on the payment step.",
+            "max_length": 20,
+            "tags": ["mobile", "critical"],
             "version": 3,
             "translations": {
                 "en": {
@@ -198,6 +200,8 @@ Scope: `translations:write`.
     "namespace": "checkout",
     "key": "button.retry",
     "description": "Shown after a failed payment.",
+    "max_length": 20,
+    "tags": ["mobile"],
     "translations": { "en": "Try again" }
 }
 ```
@@ -239,9 +243,10 @@ Scope: `translations:write`.
 { "state": "reviewed", "expected_version": 8 }
 ```
 
-**Planned**, and only for `reviewed`: API tokens may never approve, so a CI pipeline cannot bypass review;
-approving stays with people in the web app. Today review has one step (`draft` → `approved`), so there is
-no state a token may set yet, and this endpoint does not exist. It arrives with a `reviewed` state.
+Only `reviewed`, and only from `draft`: API tokens may never approve, so a CI pipeline cannot bypass review;
+approving stays with people in the web app. Any other `state` returns `422`. `expected_version` is the
+translation's current `version`; a changed translation, or one that is no longer a draft, returns `409` with the
+current key. Use it for automated checks (a QA script, an AI review) that should mark what they looked at.
 
 ### Import
 
@@ -281,8 +286,26 @@ DELETE /projects/{project}/keys/{namespace:key}
 POST   /projects/{project}/keys/{namespace:key}/restore
 ```
 
-**Planned.** Keys are hard-deleted in the web app today (the audit event keeps their content). Scope:
-`keys:delete`. Deleting will be soft: the key disappears from exports and the editor but keeps its history.
+Scope: `keys:delete`. `DELETE` returns `204`; the key leaves exports and the editor at once. The `key.deleted`
+audit event keeps its description, `max_length`, tags, and texts, and `restore` recreates the key from the latest
+one, under the same id so its history continues. Texts in languages the project no longer has are left out.
+`restore` returns `201` with the key, `404` if the key was never deleted, or `409` (`key-exists`) if a key with
+that name exists again. Owners and admins can also restore a key from the project's activity page.
+
+### Delivery link
+
+```http
+GET /api/v1/delivery/{delivery_key}/{locale}
+```
+
+No token. For apps that fetch translations at runtime (over the air) instead of shipping them in the build.
+Owners and admins turn the link on in project settings → Delivery link, and can replace or turn off the key
+there at any time. It returns the nested JSON of the export, with approved and outdated texts only (both were
+approved by a reviewer) and the base text where a language has none. Responses are cached for 60 seconds, send
+`ETag` and `Access-Control-Allow-Origin: *`, and answer `If-None-Match` with `304`. An unknown key or language
+returns `404`. Limited to 300 requests a minute per IP.
+
+The key is public by design: anyone with it can read the project's approved texts, and nothing else.
 
 ### Audit events
 
@@ -349,7 +372,7 @@ Agents use the same API and tokens as any other client. Additional rules:
 - **Keep placeholders intact.** Every `{name}`, `{count, plural, ...}`, `%s`, `%1$d`, and HTML tag in the base
   value must appear in your translation, unchanged.
 - **Your writes are drafts.** Updating a value sets it to `draft`, and the audit log records your token as the
-  actor. Do not change states to `reviewed` or `approved` unless a person told you to.
+  actor. Mark a draft `reviewed` only when a person asked you to review it; tokens cannot approve.
 - **On `409`, stop and re-read.** Someone else edited the string. Do not overwrite a person's change to make
   your write succeed.
 - **Prefer `add_missing` imports** over `overwrite` when filling many strings at once.

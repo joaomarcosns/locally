@@ -59,7 +59,7 @@ class PullTranslations extends Command
         foreach ($project['locales'] as $locale) {
             $namespaces = $this->client()->get("locales/{$locale}/translations", array_filter([
                 'format' => 'json',
-                'states' => $this->option('drafts') ? 'draft,approved,outdated' : null,
+                'states' => $this->option('drafts') ? 'draft,reviewed,approved,outdated' : null,
             ]))->json();
 
             $folder = lang_path(str_replace('-', '_', $locale));
