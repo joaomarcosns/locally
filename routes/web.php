@@ -45,6 +45,7 @@ Route::prefix('{current_team}')
         Route::delete('projects/{project}/tokens/{token}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');
         Route::get('projects/{project}/import', [ImportController::class, 'index'])->name('projects.import');
         Route::post('projects/{project}/imports', [ImportController::class, 'store'])->name('imports.store');
+        Route::post('projects/{project}/imports/preview', [ImportController::class, 'preview'])->name('imports.preview');
         Route::get('projects/{project}/export/{locale}', [ImportController::class, 'export'])->name('projects.export');
         Route::post('projects/{project}/keys/{key}/translations/{locale}/approve', [ReviewController::class, 'approve'])->name('translations.approve');
     });

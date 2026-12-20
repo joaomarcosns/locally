@@ -105,11 +105,77 @@ class ImportTranslations
     }
 
     /**
+     * What importing these entries would do, without changing anything: counts and up to $limit rows that
+     * would be created, updated, or rejected.
+     *
+     * @param  array<string, mixed>  $entries  text by "namespace:key"
+     * @return array{counts: array{created: int, updated: int, skipped: int, rejected: int}, rows: list<array{key: string, change: string, before?: string|null, after?: string, reason?: string}>}
+     */
+    public function preview(Project $project, string $locale, string $mode, array $entries, int $limit = 200): array
+    {
+        // One read for the whole file: the current text of every key of the project in this language.
+        $current = [];
+
+        foreach (TranslationKey::where('project_id', $project->id)->get(['namespace', 'key', "translations.$locale"]) as $key) {
+            $current[$key->label()] = $key->translation($locale)['value'] ?? null;
+        }
+
+        $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'rejected' => 0];
+        $rows = [];
+
+        foreach ($entries as $label => $value) {
+            $label = (string) $label;
+
+            try {
+                $exists = array_key_exists($label, $current);
+                $change = $this->decide($mode, $label, $value, $exists, $current[$label] ?? null);
+                $row = ['key' => $label, 'change' => $change, 'before' => $current[$label] ?? null, 'after' => $value];
+            } catch (InvalidArgumentException $exception) {
+                $change = 'rejected';
+                $row = ['key' => $label, 'change' => $change, 'reason' => $exception->getMessage()];
+            }
+
+            $counts[$change]++;
+
+            if ($change !== 'skipped' && count($rows) < $limit) {
+                $rows[] = $row;
+            }
+        }
+
+        return ['counts' => $counts, 'rows' => $rows];
+    }
+
+    /**
      * @return 'created'|'updated'|'skipped'
      *
      * @throws InvalidArgumentException|VersionConflict
      */
     private function apply(Project $project, Import $import, string $label, mixed $value, Actor $actor): string
+    {
+        [$namespace, $key] = explode(':', $label, 2) + [1 => ''];
+        $locale = $import->locale;
+        $existing = TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first();
+        $current = $existing?->translation($locale);
+        $change = $this->decide($import->mode, $label, $value, $existing !== null, $current['value'] ?? null);
+
+        if ($change === 'created') {
+            $isBase = $locale === $project->base_locale;
+            $this->createKey->handle($project, $namespace, $key, null, $isBase ? $value : null, $actor, $isBase ? [] : [$locale => $value]);
+        } elseif ($change === 'updated') {
+            $this->saveTranslation->handle($project, $existing, $locale, $value, $current['version'] ?? null, $actor);
+        }
+
+        return $change;
+    }
+
+    /**
+     * The one rule for both the import and its preview.
+     *
+     * @return 'created'|'updated'|'skipped'
+     *
+     * @throws InvalidArgumentException when the row cannot be imported
+     */
+    private function decide(string $mode, string $label, mixed $value, bool $keyExists, ?string $currentValue): string
     {
         [$namespace, $key] = explode(':', $label, 2) + [1 => ''];
 
@@ -134,23 +200,13 @@ class ImportTranslations
             throw new InvalidArgumentException($error);
         }
 
-        $locale = $import->locale;
-        $existing = TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first();
-
-        if ($existing === null) {
-            $isBase = $locale === $project->base_locale;
-            $this->createKey->handle($project, $namespace, $key, null, $isBase ? $value : null, $actor, $isBase ? [] : [$locale => $value]);
-
+        if (! $keyExists) {
             return 'created';
         }
 
-        $current = $existing->translation($locale);
-
-        if ($current !== null && ($import->mode === 'add_missing' || $current['value'] === $value)) {
+        if ($currentValue !== null && ($mode === 'add_missing' || $currentValue === $value)) {
             return 'skipped';
         }
-
-        $this->saveTranslation->handle($project, $existing, $locale, $value, $current['version'] ?? null, $actor);
 
         return 'updated';
     }
