@@ -11,6 +11,7 @@ use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use App\Models\Team;
+use App\Support\ProjectProgress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -23,9 +24,11 @@ class ProjectController extends Controller
     public function index(Request $request, string $currentTeam): Response
     {
         $team = $this->team($currentTeam);
+        $projects = $team->projects()->orderBy('name')->get();
 
         return Inertia::render('projects/index', [
-            'projects' => ProjectResource::collection($team->projects()->orderBy('name')->get())->resolve(),
+            'projects' => ProjectResource::collection($projects)->resolve(),
+            'progress' => (object) ProjectProgress::for($projects),
             'canCreate' => $request->user()->can('create', [Project::class, $team]),
         ]);
     }

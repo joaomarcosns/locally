@@ -66,6 +66,15 @@ export type ApiTokenRow = {
 };
 
 /** Mirrors App\Http\Resources\ActivityResource. */
+/** Mirrors App\Support\ProjectProgress: keys per review state for each language. */
+export type ProjectProgress = {
+    total: number;
+    locales: Record<
+        string,
+        { approved: number; draft: number; outdated: number; missing: number }
+    >;
+};
+
 export type ActivityEvent = {
     id: string;
     occurred_at: string;

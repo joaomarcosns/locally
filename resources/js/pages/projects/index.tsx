@@ -5,14 +5,19 @@ import ProjectCard from '@/components/project-card';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/hooks/use-translations';
 import { index } from '@/routes/projects';
-import type { Project } from '@/types';
+import type { Project, ProjectProgress } from '@/types';
 
 type Props = {
     projects: Project[];
+    progress: Record<string, ProjectProgress>;
     canCreate: boolean;
 };
 
-export default function ProjectsIndex({ projects, canCreate }: Props) {
+export default function ProjectsIndex({
+    projects,
+    progress,
+    canCreate,
+}: Props) {
     const t = useTranslations();
     const team = usePage().props.currentTeam!;
 
@@ -53,6 +58,7 @@ export default function ProjectsIndex({ projects, canCreate }: Props) {
                             <ProjectCard
                                 key={project.id}
                                 project={project}
+                                progress={progress[project.id]}
                                 teamSlug={team.slug}
                             />
                         ))}

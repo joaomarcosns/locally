@@ -20,17 +20,19 @@ import { edit as editAppearance } from '@/routes/appearance';
 import { index as projectsIndex } from '@/routes/projects';
 import { edit as editSecurity } from '@/routes/security';
 import { edit as editTeam } from '@/routes/teams';
-import type { DashboardInvitation, Project } from '@/types';
+import type { DashboardInvitation, Project, ProjectProgress } from '@/types';
 
 type Props = {
     pendingInvitations?: DashboardInvitation[];
     projects?: Project[];
+    progress?: Record<string, ProjectProgress>;
     canCreateProject?: boolean;
 };
 
 export default function Dashboard({
     pendingInvitations = [],
     projects = [],
+    progress = {},
     canCreateProject = false,
 }: Props) {
     const t = useTranslations();
@@ -123,6 +125,7 @@ export default function Dashboard({
                                 <ProjectCard
                                     key={project.id}
                                     project={project}
+                                    progress={progress[project.id]}
                                     teamSlug={currentTeam.slug}
                                 />
                             ))}

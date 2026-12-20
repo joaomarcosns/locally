@@ -1,10 +1,13 @@
 {
     "(optional)": "(opcional)",
     "2FA recovery codes": "Códigos de recuperação de 2FA",
+    ":approved approved, :draft drafts, :outdated outdated, :missing missing": ":approved aprovadas, :draft rascunhos, :outdated desatualizadas, :missing faltando",
     ":browser on :os": ":browser no :os",
+    ":count keys": ":count chaves",
     ":created created, :updated updated, :skipped kept, :rejected rejected": ":created criadas, :updated atualizadas, :skipped mantidas, :rejected recusadas",
     ":from–:to of :total keys": ":from–:to de :total chaves",
     ":name invited you to join this team.": ":name convidou você para participar deste time.",
+    ":percent% approved": ":percent% aprovado",
     ":project settings": "Configurações de :project",
     ":provider removed.": ":provider removido.",
     ":provider saved.": ":provider salvo.",

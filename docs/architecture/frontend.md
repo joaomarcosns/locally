@@ -74,7 +74,7 @@ Consequences worth knowing:
 
 | Page                | Path                                  | Purpose                                                                                                              |
 | ------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `projects/index`    | `/{team}/projects`                    | List and create projects. **Implemented.**                                                                           |
+| `projects/index`    | `/{team}/projects`                    | List and create projects, with each language's progress (`ProjectProgress`). **Implemented.**                        |
 | `projects/show`     | `/{team}/projects/{project}`          | The translation editor (below). **Implemented.**                                                                     |
 | `projects/review`   | `/{team}/projects/{project}/review`   | Approve drafts and outdated translations per language. **Implemented.**                                              |
 | `projects/settings` | `/{team}/projects/{project}/settings` | Locales, base locale, review policy. **Implemented.**                                                                |
@@ -83,6 +83,9 @@ Consequences worth knowing:
 | `projects/import`   | `/{team}/projects/{project}/import`   | Upload a file and start the import job; download each language as a file. **Implemented**, without the diff preview. |
 
 All project pages sit inside the existing `{current_team}` route group, so `EnsureTeamMembership` protects them.
+
+Project cards on the dashboard and the projects list show, per target language, the share of keys approved and
+waiting for review, from one MongoDB aggregation per project (`App\Support\ProjectProgress`). **Implemented.**
 
 ### Developer docs
 
