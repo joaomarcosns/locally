@@ -13,11 +13,14 @@ use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Webhook;
+use App\Models\WebhookDelivery;
 use App\Notifications\ReviewDigest;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
@@ -104,5 +107,39 @@ class WebhookTest extends TestCase
     public function test_the_job_signs_with_the_documented_format()
     {
         $this->assertSame('t=1,v1='.hash_hmac('sha256', '1.{}', 's'), DeliverWebhook::signature('s', '{}', 1));
+    }
+
+    public function test_reviewers_can_turn_the_digest_off_in_settings_or_from_the_email()
+    {
+        Notification::fake();
+        $admin = User::factory()->create();
+        $this->owner->currentTeam->addMember($admin, TeamRole::Admin);
+        app(CreateKey::class)->handle($this->project, 'checkout', 'pay', null, 'Pay', Actor::user($this->owner), ['pt-BR' => 'Pagar']);
+
+        $this->actingAs($this->owner)->put(route('notifications.update'), ['review_digest' => false])->assertSessionHasNoErrors();
+        $this->get(URL::signedRoute('review-digest.unsubscribe', ['user' => $admin->id]))->assertOk();
+        $this->get(route('review-digest.unsubscribe', ['user' => $this->owner->id]))->assertForbidden();
+
+        $this->assertSame(0, app(SendReviewDigests::class)->handle());
+        $this->assertFalse($admin->fresh()->wantsReviewDigest());
+    }
+
+    public function test_every_delivery_attempt_is_logged_and_listed()
+    {
+        Http::fake(['example.com/ok' => Http::response('', 204), 'example.com/down' => Http::response('', 503)]);
+        [$ok] = app(CreateWebhook::class)->handle($this->project, 'https://example.com/ok', ['key'], Actor::user($this->owner));
+        [$down] = app(CreateWebhook::class)->handle($this->project, 'https://example.com/down', ['key'], Actor::user($this->owner));
+
+        // The sync queue rethrows the failed delivery after logging it.
+        try {
+            app(CreateKey::class)->handle($this->project, 'checkout', 'pay', null, 'Pay', Actor::user($this->owner));
+        } catch (RequestException) {
+        }
+
+        $this->assertSame([true, 204, null], [WebhookDelivery::where('webhook_id', $ok->id)->sole()->succeeded, WebhookDelivery::where('webhook_id', $ok->id)->sole()->response_status, WebhookDelivery::where('webhook_id', $ok->id)->sole()->error]);
+        $this->assertSame([false, 503, 'HTTP 503'], [WebhookDelivery::where('webhook_id', $down->id)->sole()->succeeded, WebhookDelivery::where('webhook_id', $down->id)->sole()->response_status, WebhookDelivery::where('webhook_id', $down->id)->sole()->error]);
+
+        $this->actingAs($this->owner)->get(route('projects.webhooks', $this->params()))
+            ->assertInertia(fn ($page) => $page->has('webhooks', 2)->where('webhooks.0.deliveries.0.action', 'key.created'));
     }
 }

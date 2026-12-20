@@ -10,6 +10,7 @@ use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\Webhook;
+use App\Models\WebhookDelivery;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,23 @@ class WebhookController extends Controller
         return Inertia::render('projects/webhooks', [
             'project' => (new ProjectResource($project))->resolve(),
             'webhooks' => Webhook::where('project_id', $project->id)->orderByDesc('created_at')->get()
-                ->map(fn (Webhook $webhook) => ['id' => $webhook->id, 'url' => $webhook->url, 'events' => $webhook->events])
+                ->map(fn (Webhook $webhook) => [
+                    'id' => $webhook->id,
+                    'url' => $webhook->url,
+                    'events' => $webhook->events,
+                    // shortcut: the newest 20 attempts per webhook; add paging if people need older ones (kept 30 days).
+                    'deliveries' => WebhookDelivery::where('webhook_id', $webhook->id)->orderByDesc('attempted_at')->limit(20)->get()
+                        ->map(fn (WebhookDelivery $delivery) => [
+                            'id' => $delivery->id,
+                            'action' => $delivery->action,
+                            'attempt' => $delivery->attempt,
+                            'succeeded' => $delivery->succeeded,
+                            'response_status' => $delivery->response_status,
+                            'error' => $delivery->error,
+                            'duration_ms' => $delivery->duration_ms,
+                            'attempted_at' => $delivery->attempted_at->toIso8601ZuluString(),
+                        ]),
+                ])
                 ->values(),
             'events' => Webhook::EVENTS,
         ]);

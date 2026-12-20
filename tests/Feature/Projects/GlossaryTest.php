@@ -71,6 +71,8 @@ class GlossaryTest extends TestCase
         $other = app(CreateProject::class)->handle($this->owner->currentTeam, 'Shop', 'en', ['pt-BR'], $actor);
         $done = app(CreateKey::class)->handle($other, 'shop', 'empty', null, 'Your cart is empty', $actor, ['pt-BR' => 'Seu carrinho está vazio']);
         app(ApproveTranslation::class)->handle($other, $done, 'pt-BR', 1, null, $actor);
+        $near = app(CreateKey::class)->handle($other, 'shop', 'near', null, 'Your cart is empty now', $actor, ['pt-BR' => 'Seu carrinho está vazio agora']);
+        app(ApproveTranslation::class)->handle($other, $near, 'pt-BR', 1, null, $actor);
         app(CreateKey::class)->handle($other, 'shop', 'draft', null, 'Your cart is empty', $actor, ['pt-BR' => 'Rascunho']);
         $key = app(CreateKey::class)->handle($this->project, 'checkout', 'empty', null, 'Your cart is empty', $actor);
 
@@ -78,7 +80,10 @@ class GlossaryTest extends TestCase
             ->assertOk()
             ->assertExactJson([
                 'glossary' => [['term' => 'cart', 'translation' => 'carrinho', 'note' => null]],
-                'memory' => [['value' => 'Seu carrinho está vazio', 'project' => 'Shop', 'key' => 'shop:empty']],
+                'memory' => [
+                    ['value' => 'Seu carrinho está vazio', 'project' => 'Shop', 'key' => 'shop:empty', 'score' => 100],
+                    ['value' => 'Seu carrinho está vazio agora', 'project' => 'Shop', 'key' => 'shop:near', 'score' => 81],
+                ],
             ]);
     }
 
@@ -94,5 +99,27 @@ class GlossaryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('translations.pt-BR', 'Ver carrinho');
         $this->assertSame(0, TranslationKey::count());
+    }
+
+    public function test_terms_are_edited_in_place_with_a_version_check()
+    {
+        $this->addTerm('Cart', ['pt-BR' => 'Carrinho']);
+        $this->addTerm('Card');
+        $term = GlossaryTerm::where('term', 'Cart')->sole();
+        $edit = fn (array $data, int $version) => $this->actingAs($this->owner)->put(
+            route('glossary.update', [...$this->params(), 'term' => $term->id]),
+            ['term' => 'Cart', 'translations' => [], 'note' => null, ...$data, 'version' => $version],
+        );
+
+        $edit(['term' => 'Basket', 'translations' => ['pt-BR' => 'Cesta'], 'note' => 'UK English'], 1)->assertSessionHasNoErrors();
+        $edit(['term' => 'Bag'], 1)->assertSessionHasErrors('term');
+        $edit(['term' => 'Card'], 2)->assertSessionHasErrors('term');
+
+        $term->refresh();
+        $this->assertSame(['Basket', ['pt-BR' => 'Cesta'], 'UK English', 2], [$term->term, $term->translations, $term->note, $term->version]);
+        $this->assertSame(['before' => 'Carrinho', 'after' => 'Cesta'], [
+            'before' => AuditEvent::where('action', 'glossary.term_updated')->sole()->changes['translations']['before']['pt-BR'],
+            'after' => AuditEvent::where('action', 'glossary.term_updated')->sole()->changes['translations']['after']['pt-BR'],
+        ]);
     }
 }

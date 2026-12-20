@@ -41,7 +41,7 @@ class SendReviewDigests
                 continue;
             }
 
-            $reviewers = $team->members()->get()->filter(fn ($user) => $user->hasTeamPermission($team, TeamPermission::ReviewTranslations));
+            $reviewers = $team->members()->get()->filter(fn ($user) => $user->wantsReviewDigest() && $user->hasTeamPermission($team, TeamPermission::ReviewTranslations));
             Notification::send($reviewers, new ReviewDigest($team->name, $projects));
             $sent += $reviewers->count();
         }

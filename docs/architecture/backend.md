@@ -232,11 +232,16 @@ commits, so a rolled-back change is never announced. The body is the audit event
 Headers: `Locally-Event` (the action) and `Locally-Signature: t=<unix time>,v1=<hex>`, where `<hex>` is the
 HMAC-SHA256 of `<t>.<raw body>` with the webhook's secret (`whsec_…`, shown once, stored encrypted). Receivers
 should check the signature and reject old `t` values. Outside local development, addresses must be `https://`
-and resolve to public IPs when saved. **Open question:** a delivery log in the UI; today failures show only in
-`failed_jobs`.
+and resolve to public IPs when saved.
+
+Every delivery attempt is logged in `webhook_deliveries` (event, attempt number, success, response status or
+connection error, duration), and the Webhooks page lists the newest 20 per webhook. It is an operational log
+like `failed_jobs`, written by the job and not audited; a TTL index removes entries after 30 days.
 
 The daily review digest goes to each team's owners and admins, listing the projects with translations waiting
-for review (`draft`, `reviewed`, `outdated`). Teams with nothing waiting get no e-mail. There is no opt-out yet.
+for review (`draft`, `reviewed`, `outdated`). Teams with nothing waiting get no e-mail. Each person can turn
+it off in profile settings or with the signed one-click link in the e-mail (`users.review_digest = false`; a
+personal preference, so not audited).
 
 ## Errors
 

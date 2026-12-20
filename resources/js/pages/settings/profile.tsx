@@ -1,10 +1,12 @@
-import { Form, Head, usePage } from '@inertiajs/react';
+import { Form, Head, router, usePage } from '@inertiajs/react';
 import { Link } from '@inertiajs/react';
+import NotificationController from '@/actions/App/Http/Controllers/Settings/NotificationController';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/delete-user';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -20,9 +22,11 @@ type PageProps = {
 export default function Profile({
     mustVerifyEmail,
     status,
+    reviewDigest,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
+    reviewDigest: boolean;
 }) {
     const { auth } = usePage<PageProps>().props;
     const t = useTranslations();
@@ -131,6 +135,29 @@ export default function Profile({
                         </>
                     )}
                 </Form>
+            </div>
+
+            <div className="space-y-6">
+                <Heading
+                    variant="small"
+                    title={t('E-mail')}
+                    description={t(
+                        'Owners and admins get a daily e-mail when translations wait for review.',
+                    )}
+                />
+                <label className="flex items-center gap-3 text-sm">
+                    <Checkbox
+                        checked={reviewDigest}
+                        onCheckedChange={(checked) =>
+                            router.put(
+                                NotificationController.update.url(),
+                                { review_digest: checked === true },
+                                { preserveScroll: true },
+                            )
+                        }
+                    />
+                    {t('Send me the daily review e-mail')}
+                </label>
             </div>
 
             <DeleteUser />

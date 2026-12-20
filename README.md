@@ -34,7 +34,7 @@ translate them per locale, review them, and ship them to your apps through one A
   <kbd>Esc</kbd> to cancel. Project cards show each language's progress.
 - **Key panel.** Click a key to see its description, tags and maximum length, its full history with
   "Restore this text", the glossary terms its text uses, and translation memory: approved translations of
-  the same text elsewhere in the team, usable with one click.
+  the same or a similar text elsewhere in the team, with a match score, usable with one click.
 - **Quality checks.** Warnings for texts longer than the key's maximum length, and for leading or trailing
   spaces and end punctuation that differ from the base text.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
@@ -235,15 +235,14 @@ change.
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
 `reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key history,
 tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
-import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks, and the daily
-review e-mail.
+import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
+log, and the daily review e-mail with a one-click opt-out.
 
 Open, as recorded in [`docs/`](docs/README.md):
 
-- [ ] Fuzzy matches in translation memory (today: exact base text only)
-- [ ] A webhook delivery log in the interface
-- [ ] Opting out of the daily review e-mail
-- [ ] Editing glossary terms in place (today: remove and add again)
+- [ ] A search index for translation memory on teams with more than 20,000 approved keys
+- [ ] Paging in the webhook delivery log (today: the newest 20 attempts)
+- [ ] Glossary matching on whole words (today: `cart` also matches `carts`)
 
 ## Contributing
 

@@ -44,6 +44,7 @@ Route::prefix('{current_team}')
         Route::get('projects/{project}/keys/{key}/context', KeyContextController::class)->name('keys.context');
         Route::get('projects/{project}/glossary', [GlossaryController::class, 'index'])->name('projects.glossary');
         Route::post('projects/{project}/glossary', [GlossaryController::class, 'store'])->name('glossary.store');
+        Route::put('projects/{project}/glossary/{term}', [GlossaryController::class, 'update'])->name('glossary.update');
         Route::delete('projects/{project}/glossary/{term}', [GlossaryController::class, 'destroy'])->name('glossary.destroy');
         Route::patch('projects/{project}/keys/{key}', [TranslationController::class, 'updateKey'])->name('keys.update');
         Route::post('projects/{project}/deleted-keys/{event}/restore', [TranslationController::class, 'restoreKey'])->name('keys.restore');

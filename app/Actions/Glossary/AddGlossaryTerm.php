@@ -32,7 +32,7 @@ class AddGlossaryTerm
         }
 
         return DB::transaction(function () use ($project, $term, $translations, $note, $actor) {
-            $glossaryTerm = GlossaryTerm::create(['project_id' => $project->id, 'term' => $term, 'translations' => $translations, 'note' => $note]);
+            $glossaryTerm = GlossaryTerm::create(['project_id' => $project->id, 'term' => $term, 'translations' => $translations, 'note' => $note, 'version' => 1]);
 
             $this->audit->record(
                 action: 'glossary.term_added',

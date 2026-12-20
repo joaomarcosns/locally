@@ -51,6 +51,7 @@ erDiagram
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
 | `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
+| `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
@@ -136,18 +137,21 @@ it on, replace it, or turn it off in project settings (`SetDelivery`, version-ch
 
 ### Glossary and translation memory
 
-**Implemented.** `glossary_terms` holds `{project_id, term, translations: {locale: text}, note}`; a language
-without a translation means "keep the term as is". Owners and admins add and remove terms on the project's
-Glossary page (`AddGlossaryTerm`, `RemoveGlossaryTerm`, audited as `glossary.term_added` and
-`glossary.term_removed`); there is no edit, so remove and add a term again to change it. A term applies to a key
+**Implemented.** `glossary_terms` holds `{project_id, term, translations: {locale: text}, note, version}`; a
+language without a translation means "keep the term as is". Owners and admins add, edit, and remove terms on the
+project's Glossary page (`AddGlossaryTerm`, `UpdateGlossaryTerm`, `RemoveGlossaryTerm`, audited as
+`glossary.term_added`, `glossary.term_updated`, and `glossary.term_removed`). Edits are version-checked: a term
+changed by someone else meanwhile returns an error instead of being overwritten. A term applies to a key
 when its base text contains the term, case-insensitively (a substring match, so `cart` also matches `carts`).
 The key panel lists the terms that apply (`GET …/keys/{key}/context?locale=`), and every AI request, single or
 batch, includes them as instructions.
 
 Translation memory is the same endpoint's `memory`: up to five approved translations, in that language, of keys
-with exactly the same base text, in any of the team's projects with the same base language. A translator with
-access to the language can use one with a click, which saves it as a draft. **Open question:** fuzzy matches; the
-exact match scans the team's keys without an index, which is fine for tens of thousands of keys.
+whose base text is the same or similar, in any of the team's projects with the same base language
+(`App\Support\TranslationMemory`). Similarity is 100 minus the edit distance as a share of the longer text,
+ignoring case; matches below 75% are left out, and each match shows its score. A translator with access to the
+language can use one with a click, which saves it as a draft. The lookup scans up to 20,000 approved keys
+without an index. **Open question:** a search index for teams beyond that.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
 the data is a separate, audited action.
@@ -331,23 +335,24 @@ Described in full in [audit log](audit.md#event-shape).
 
 ## Indexes
 
-| Collection         | Index                                                                      | Why                                                                                                                                                                                                    |
-| ------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`            | `{ email: 1 }` unique                                                      | Login lookup; one account per email.                                                                                                                                                                   |
-| `teams`            | `{ slug: 1 }` unique                                                       | Teams are routed by slug.                                                                                                                                                                              |
-| `team_members`     | `{ team_id: 1, user_id: 1 }` unique, `{ user_id: 1 }`                      | One membership per user and team; "which teams am I in?"                                                                                                                                               |
-| `team_invitations` | `{ code: 1 }` unique                                                       | The invitation link's code (starter kit).                                                                                                                                                              |
-| `team_invitations` | `{ team_id: 1, email: 1 }` (not unique)                                    | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of _pending_ invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
-| `projects`         | `{ team_id: 1, slug: 1 }` unique                                           | Project URLs are unique per team.                                                                                                                                                                      |
-| `translation_keys` | `{ project_id: 1, namespace: 1, key: 1 }` unique                           | Key identity and the export scan.                                                                                                                                                                      |
-| `translation_keys` | `{ project_id: 1, updated_at: -1 }`                                        | "Recently changed" list and incremental sync.                                                                                                                                                          |
-| `translation_keys` | `{ project_id: 1, tags: 1 }`                                               | Tag filters in the editor.                                                                                                                                                                             |
-| `translation_keys` | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only).                                                                                                  |
-| `api_tokens`       | `{ token_hash: 1 }` unique                                                 | Authenticate a request in one lookup.                                                                                                                                                                  |
-| `projects`         | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
-| `webhooks`         | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
-| `glossary_terms`   | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
-| `audit_events`     | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
+| Collection           | Index                                                                      | Why                                                                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`              | `{ email: 1 }` unique                                                      | Login lookup; one account per email.                                                                                                                                                                   |
+| `teams`              | `{ slug: 1 }` unique                                                       | Teams are routed by slug.                                                                                                                                                                              |
+| `team_members`       | `{ team_id: 1, user_id: 1 }` unique, `{ user_id: 1 }`                      | One membership per user and team; "which teams am I in?"                                                                                                                                               |
+| `team_invitations`   | `{ code: 1 }` unique                                                       | The invitation link's code (starter kit).                                                                                                                                                              |
+| `team_invitations`   | `{ team_id: 1, email: 1 }` (not unique)                                    | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of _pending_ invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
+| `projects`           | `{ team_id: 1, slug: 1 }` unique                                           | Project URLs are unique per team.                                                                                                                                                                      |
+| `translation_keys`   | `{ project_id: 1, namespace: 1, key: 1 }` unique                           | Key identity and the export scan.                                                                                                                                                                      |
+| `translation_keys`   | `{ project_id: 1, updated_at: -1 }`                                        | "Recently changed" list and incremental sync.                                                                                                                                                          |
+| `translation_keys`   | `{ project_id: 1, tags: 1 }`                                               | Tag filters in the editor.                                                                                                                                                                             |
+| `translation_keys`   | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only).                                                                                                  |
+| `api_tokens`         | `{ token_hash: 1 }` unique                                                 | Authenticate a request in one lookup.                                                                                                                                                                  |
+| `projects`           | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
+| `webhooks`           | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
+| `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
+| `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)     | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
+| `audit_events`       | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 
 Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every
 environment gets the same set. A migration that adds a unique index to existing data must first check for
