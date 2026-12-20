@@ -23,6 +23,7 @@ type Props = {
 const SCOPE_HINTS: Record<string, string> = {
     'translations:read': 'Read keys and translations; export files.',
     'translations:write': 'Create keys, change translations, import files.',
+    'keys:delete': 'Delete and restore keys. Leave it off for CI tokens.',
     'audit:read': 'Read the project’s audit log.',
 };
 

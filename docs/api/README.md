@@ -1,8 +1,7 @@
 # Locally API
 
 **Implemented**, except where a section says **Planned**: [changing a translation's state](#change-a-translations-state),
-[deleting and restoring keys](#delete-and-restore-a-key), key `tags`, and changing a key's `max_length` after it is
-created. This document is the
+and changing a key's `description`, `tags`, or `max_length` after it is created. This document is the
 contract the implementation must meet.
 
 ## Reference
@@ -47,12 +46,12 @@ token cannot be used to discover which projects exist.
 
 ### Scopes
 
-| Scope                | Allows                                                                                         |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| `translations:read`  | Read project info, keys, translations; export.                                                 |
-| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.                 |
-| `keys:delete`        | **Planned.** Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
-| `audit:read`         | Read the project's audit events.                                                               |
+| Scope                | Allows                                                                            |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `translations:read`  | Read project info, keys, translations; export.                                    |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.    |
+| `keys:delete`        | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
+| `audit:read`         | Read the project's audit events.                                                  |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -142,7 +141,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
 | Query parameter | Meaning                                                                 |
 | --------------- | ----------------------------------------------------------------------- |
 | `namespace`     | Filter by namespace.                                                    |
-| `tag`           | **Planned.** Filter by tag. Repeat for AND.                             |
+| `tag[]`         | Filter by tag. Repeat for AND: `?tag[]=mobile&tag[]=critical`.          |
 | `missing`       | A locale; returns keys without a value in it.                           |
 | `state`         | `locale:state`, for example `pt-BR:outdated`.                           |
 | `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
@@ -157,6 +156,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "key": "button.pay",
             "description": "Primary button on the payment step.",
             "max_length": 20,
+            "tags": ["mobile", "critical"],
             "version": 3,
             "translations": {
                 "en": {
@@ -201,6 +201,7 @@ Scope: `translations:write`.
     "key": "button.retry",
     "description": "Shown after a failed payment.",
     "max_length": 20,
+    "tags": ["mobile"],
     "translations": { "en": "Try again" }
 }
 ```
@@ -284,8 +285,11 @@ DELETE /projects/{project}/keys/{namespace:key}
 POST   /projects/{project}/keys/{namespace:key}/restore
 ```
 
-**Planned.** Keys are hard-deleted in the web app today (the audit event keeps their content). Scope:
-`keys:delete`. Deleting will be soft: the key disappears from exports and the editor but keeps its history.
+Scope: `keys:delete`. `DELETE` returns `204`; the key leaves exports and the editor at once. The `key.deleted`
+audit event keeps its description, `max_length`, tags, and texts, and `restore` recreates the key from the latest
+one, under the same id so its history continues. Texts in languages the project no longer has are left out.
+`restore` returns `201` with the key, `404` if the key was never deleted, or `409` (`key-exists`) if a key with
+that name exists again. Owners and admins can also restore a key from the project's activity page.
 
 ### Audit events
 

@@ -26,6 +26,7 @@ export type TranslationKeyRow = {
     description: string | null;
     version: number;
     max_length: number | null;
+    tags: string[];
     base: Translation | null;
     target: Translation | null;
     variables: string[];

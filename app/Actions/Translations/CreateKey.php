@@ -19,6 +19,7 @@ class CreateKey
      * source, so it is saved approved; target texts are drafts that go to the review queue.
      *
      * @param  array<string, string>  $targetValues  text by target locale
+     * @param  list<string>  $tags
      *
      * @throws InvalidArgumentException when the project already has this key, or a locale is not a target language
      */
@@ -31,6 +32,7 @@ class CreateKey
         Actor $actor,
         array $targetValues = [],
         ?int $maxLength = null,
+        array $tags = [],
     ): TranslationKey {
         $targetValues = array_filter($targetValues, fn ($value) => $value !== '');
 
@@ -40,7 +42,7 @@ class CreateKey
             }
         }
 
-        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues, $maxLength) {
+        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues, $maxLength, $tags) {
             // Query, then create: firstOrCreate would open a nested transaction. The unique index backs this check.
             if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->exists()) {
                 throw new InvalidArgumentException('The project already has this key.');
@@ -74,6 +76,7 @@ class CreateKey
                 'key' => $key,
                 'description' => $description,
                 'max_length' => $maxLength,
+                'tags' => array_values(array_unique($tags)),
                 'translations' => (object) $translations,
                 'version' => 1,
             ]);
@@ -85,8 +88,9 @@ class CreateKey
                 changes: AuditRecorder::diff([], array_filter([
                     'description' => $description,
                     'max_length' => $maxLength,
+                    'tags' => $tags,
                     'base_value' => $baseValue,
-                ], fn ($value) => $value !== null && $value !== '')),
+                ], fn ($value) => $value !== null && $value !== '' && $value !== [])),
                 teamId: $project->team_id,
                 projectId: $project->id,
                 subjectVersion: 1,

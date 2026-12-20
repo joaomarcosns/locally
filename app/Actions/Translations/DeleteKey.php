@@ -24,6 +24,8 @@ class DeleteKey
                 subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label()],
                 changes: [
                     'description' => ['before' => $key->description, 'after' => null],
+                    'max_length' => ['before' => $key->max_length, 'after' => null],
+                    'tags' => ['before' => $key->tags ?? [], 'after' => null],
                     'translations' => [
                         'before' => array_map(fn (array $translation) => [
                             'value' => $translation['value'],

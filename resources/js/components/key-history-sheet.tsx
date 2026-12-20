@@ -25,6 +25,8 @@ const ACTION_LABELS: Record<string, string> = {
     'translation.state_changed': 'changed a translation’s state',
     'key.created': 'added a key',
     'key.updated': 'changed a key',
+    'key.deleted': 'deleted a key',
+    'key.restored': 'restored a key',
 };
 
 function text(value: unknown): string {
@@ -164,6 +166,13 @@ export default function KeyHistorySheet({
                                     preserveScroll: true,
                                     preserveState: true,
                                 }}
+                                transform={(data) => ({
+                                    ...data,
+                                    tags: String(data.tags ?? '')
+                                        .split(',')
+                                        .map((tag) => tag.trim().toLowerCase())
+                                        .filter(Boolean),
+                                })}
                                 className="grid gap-3 border-b p-4"
                             >
                                 {({ errors, processing }) => (
@@ -191,6 +200,35 @@ export default function KeyHistorySheet({
                                             />
                                             <InputError
                                                 message={errors.description}
+                                            />
+                                        </div>
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="key-tags">
+                                                {t('Tags')}
+                                            </Label>
+                                            <Input
+                                                id="key-tags"
+                                                name="tags"
+                                                defaultValue={row.tags.join(
+                                                    ', ',
+                                                )}
+                                                placeholder="mobile, checkout"
+                                            />
+                                            <p className="text-xs text-muted-foreground">
+                                                {t(
+                                                    'Separate tags with commas. Lowercase letters, numbers, - and _.',
+                                                )}
+                                            </p>
+                                            <InputError
+                                                message={
+                                                    errors.tags ??
+                                                    Object.entries(errors).find(
+                                                        ([field]) =>
+                                                            field.startsWith(
+                                                                'tags.',
+                                                            ),
+                                                    )?.[1]
+                                                }
                                             />
                                         </div>
                                         <div className="flex items-end gap-3">

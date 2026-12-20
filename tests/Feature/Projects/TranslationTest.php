@@ -270,6 +270,44 @@ class TranslationTest extends TestCase
                 ->where('keys.data.0.checks', ['too_long', 'punctuation']));
     }
 
+    public function test_owners_tag_keys_and_the_editor_filters_by_tag()
+    {
+        $pay = $this->addKey();
+        $this->addKey('button.cancel', 'Cancel');
+
+        $this->actingAs($this->owner)->patch(route('keys.update', [...$this->params(), 'key' => $pay->id]), ['tags' => ['mobile', 'Bad tag'], 'version' => 1])
+            ->assertSessionHasErrors('tags.1');
+        $this->actingAs($this->owner)->patch(route('keys.update', [...$this->params(), 'key' => $pay->id]), ['tags' => ['mobile', 'mobile'], 'version' => 1])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['mobile'], $pay->fresh()->tags);
+
+        $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'tag' => 'mobile']))
+            ->assertInertia(fn (Assert $page) => $page->has('keys.data', 1)->where('keys.data.0.tags', ['mobile'])->where('filters.tag', 'mobile'));
+    }
+
+    public function test_a_deleted_key_is_restored_from_the_activity_log_with_its_history()
+    {
+        $key = $this->addKey();
+        $this->save($key, 'pt-BR', 'Pagar {amount} agora', null);
+        $this->actingAs($this->owner)->delete(route('keys.destroy', [...$this->params(), 'key' => $key->id]));
+        $deletion = AuditEvent::where('action', 'key.deleted')->sole();
+        $url = route('keys.restore', [...$this->params(), 'event' => $deletion->id]);
+
+        $member = User::factory()->create();
+        $this->owner->currentTeam->addMember($member, TeamRole::Member);
+        $this->actingAs($member)->post($url)->assertForbidden();
+
+        $this->actingAs($this->owner)->post($url)->assertSessionHasNoErrors();
+        $restored = TranslationKey::where('key', 'button.pay')->sole();
+        $this->assertSame($key->id, $restored->id);
+        $this->assertSame(['Pagar {amount} agora', 'draft'], [$restored->translation('pt-BR')['value'], $restored->translation('pt-BR')['state']]);
+        $this->assertSame(1, AuditEvent::where('action', 'key.restored')->where('subject.id', $key->id)->count());
+
+        // A second restore finds the key in place and changes nothing.
+        $this->actingAs($this->owner)->post($url);
+        $this->assertSame(1, AuditEvent::where('action', 'key.restored')->count());
+    }
+
     public function test_keys_of_other_projects_are_not_reachable()
     {
         $key = $this->addKey();
