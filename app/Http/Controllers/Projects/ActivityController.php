@@ -35,6 +35,8 @@ class ActivityController extends Controller
         'project.locale_access_changed',
         'api_token.created',
         'api_token.revoked',
+        'webhook.created',
+        'webhook.deleted',
     ];
 
     public function index(Request $request, string $currentTeam, string $project): Response
