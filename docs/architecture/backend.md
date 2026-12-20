@@ -115,6 +115,15 @@ to `ANTHROPIC_API_KEY` (model `ANTHROPIC_MODEL`, default `claude-opus-5-5`) when
 the button is disabled. Suggestions save nothing: they fill the dialog's empty fields, and what the person keeps is
 saved as drafts that go through the review queue. Suggestions that are not valid ICU are dropped.
 
+**Batch AI translation.** **Implemented.** "Translate missing" in the editor fills every key with no text in one
+language (`App\Actions\Translations\TranslateMissing`, queued as `App\Jobs\TranslateMissing`). Before it runs,
+the dialog shows the number of keys and requests and a rough token count (`GET …/ai-translate`, 4 characters a
+token plus the instructions); there is no price, since that depends on the team's provider and model. Each request
+sends 20 keys with their descriptions and `max_length`; results that are not valid ICU are skipped, and each kept
+text is saved through `SaveTranslation` as a draft, only if the text is still missing, so it never replaces a
+translation typed meanwhile. A run translates at most 2,000 keys and ends with a `translation.ai_batch_completed`
+audit event with the counts. Members can only run it for languages they may edit.
+
 Changing `APP_KEY` makes saved provider keys unreadable; teams then enter them again. `AI_ALLOW_OLLAMA=false`
 hides Ollama, because it lets a team admin make the server call any URL; turn it off on shared, multi-tenant
 installs.
