@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Translations;
 
 use App\Actions\Translations\ExportTranslations;
+use App\Actions\Translations\ImportTranslations;
 use App\Actions\Translations\QueueImport;
 use App\Audit\Actor;
 use App\Http\Controllers\Controller;
@@ -13,6 +14,7 @@ use App\Models\Import;
 use App\Models\Project;
 use App\Models\Team;
 use App\Support\TranslationFile;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -41,6 +43,27 @@ class ImportController extends Controller
             'formats' => array_keys(TranslationFile::FORMATS),
             'canImport' => $request->user()->can('update', $project),
         ]);
+    }
+
+    /**
+     * What the file would change, before it is imported. Saves nothing.
+     */
+    public function preview(ImportRequest $request, string $currentTeam, string $project, ImportTranslations $importTranslations): JsonResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+
+        if (! in_array($request->validated('locale'), $project->locales, true)) {
+            throw ValidationException::withMessages(['locale' => __('The locale is not one of the project languages.')]);
+        }
+
+        try {
+            $entries = TranslationFile::parse((string) $request->file('file')->get(), $request->validated('format'), $request->validated('namespace'));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['file' => __($exception->getMessage())]);
+        }
+
+        return response()->json($importTranslations->preview($project, $request->validated('locale'), $request->validated('mode'), $entries));
     }
 
     public function store(ImportRequest $request, string $currentTeam, string $project, QueueImport $queueImport): RedirectResponse
