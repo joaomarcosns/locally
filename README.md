@@ -24,28 +24,45 @@ translate them per locale, review them, and ship them to your apps through one A
 </div>
 
 > [!NOTE]
-> Locally is in early development. The web app and the public API work end to end; see the
+> Locally is in early development. The web app, the public API and the CLI work end to end; see the
 > [roadmap](#roadmap) for what comes next.
 
 ## Features
 
-- **Translation editor.** One table per target language with search and filters by state (missing,
-  draft, approved, outdated). Edit inline with <kbd>Enter</kbd> to save and <kbd>Esc</kbd> to cancel.
+- **Translation editor.** One table per target language with search, tag chips and filters by state
+  (missing, draft, reviewed, approved, outdated). Edit inline with <kbd>Enter</kbd> to save and
+  <kbd>Esc</kbd> to cancel. Project cards show each language's progress.
+- **Key panel.** Click a key to see its description, tags and maximum length, its full history with
+  "Restore this text", the glossary terms its text uses, and translation memory: approved translations of
+  the same text elsewhere in the team, usable with one click.
+- **Quality checks.** Warnings for texts longer than the key's maximum length, and for leading or trailing
+  spaces and end punctuation that differ from the base text.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
   are validated on save, and each key shows the variables it expects.
 - **Review workflow.** Base-language saves are approved; other saves become drafts. A review queue per
   language lets reviewers approve or edit them, oldest first. When the base text changes, translations
-  become outdated. Review can be required or optional per project.
+  become outdated. Review can be required or optional per project. API tokens can mark drafts `reviewed`
+  for a second pass, and a daily e-mail tells reviewers what is waiting.
+- **Language access per member.** Owners and admins can limit a member to some of a project's languages.
 - **AI suggestions.** "Generate with AI" fills the empty languages of a new key from its base text. A team
   owner picks the provider: Claude, OpenAI, Google Gemini, Mistral, or a self-hosted Ollama server.
-  Keys are stored encrypted and never sent back to the browser. Suggestions are saved as drafts, so
-  they go through review like anything else.
+  Keys are stored encrypted and never sent back to the browser. "Translate missing" fills every empty text
+  of a language in bulk, after showing how many keys and roughly how many tokens it will use. AI output is
+  always saved as drafts, so it goes through review like anything else.
+- **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
+  to each key, and every AI request follows them.
 - **Import and export.** Bring in the files you already have (JSON, flat JSON, Android XML, Apple
-  `.strings`, XLIFF) without overwriting existing texts unless you ask to, and download any language in
-  the same formats.
+  `.strings`, XLIFF) without overwriting existing texts unless you ask to, preview what a file would
+  create, change and reject before running it, and download any language in the same formats.
 - **Public REST API.** `/api/v1` for apps, CLIs, CI pipelines and agents: pull translations with ETags,
-  push keys, update texts with version checks, and run imports. Project tokens carry only the scopes they
-  need and can be revoked at once.
+  push keys, update texts with version checks, run imports, and delete or restore keys. Project tokens
+  carry only the scopes they need and can be revoked at once.
+- **CLI.** `locally pull` and `locally push` sync your repository's language files with a project, in one
+  line each in CI. See [`packages/cli`](packages/cli/README.md).
+- **Delivery link (over the air).** A public, read-only URL per language that apps fetch at runtime, so
+  approved texts reach users without a new release. No token in the app; the link can be replaced or turned
+  off at any time.
+- **Webhooks.** Signed HTTPS calls to your services when texts, keys, imports or project settings change.
 - **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
   what it was before and after. Events are insert-only, and each project has a filterable activity feed.
 - **Safe concurrent editing.** Every edited document carries a version. If two people edit the same
@@ -146,6 +163,25 @@ every team a default, set `ANTHROPIC_API_KEY` in `.env`. On shared, multi-tenant
 `AI_ALLOW_OLLAMA=false`: Ollama lets a team admin make the server call any URL. See
 [backend configuration](docs/architecture/backend.md#configuration).
 
+### Use the CLI (optional)
+
+Add `locally.json` to your app's repository, set `LOCALLY_TOKEN` to an API token, and run:
+
+```json
+{
+    "url": "http://localhost:8000",
+    "project": "checkout-app",
+    "path": "src/locales/{locale}.json"
+}
+```
+
+```bash
+npx locally-cli pull
+```
+
+`npx locally-cli push` uploads the base-language file and waits for the import. See
+[`packages/cli`](packages/cli/README.md).
+
 ### Use the API (optional)
 
 Create a token in the project settings, under **API access → API tokens**. It is shown once; Locally stores only its hash.
@@ -196,17 +232,18 @@ change.
 
 ## Roadmap
 
-Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue, AI
-suggestions, the audit log and project activity feed, import and export of translation files, and the public
-REST API (`/api/v1`) with project tokens.
+Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key history,
+tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
+import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks, and the daily
+review e-mail.
 
-Next, as designed in [`docs/`](docs/README.md):
+Open, as recorded in [`docs/`](docs/README.md):
 
-- [ ] Delete and restore keys through the API (soft delete)
-- [ ] Key tags and maximum lengths
-- [ ] A `reviewed` state that API tokens may set
-- [ ] Diff preview before an import
-- [ ] Key history and restore in the editor's side panel
+- [ ] Fuzzy matches in translation memory (today: exact base text only)
+- [ ] A webhook delivery log in the interface
+- [ ] Opting out of the daily review e-mail
+- [ ] Editing glossary terms in place (today: remove and add again)
 
 ## Contributing
 
