@@ -1,4 +1,6 @@
+import { Link } from '@inertiajs/react';
 import { useTranslations } from '@/hooks/use-translations';
+import { show } from '@/routes/docs';
 
 export const REPOSITORY = 'https://github.com/joaomarcosns/locally';
 
@@ -14,18 +16,15 @@ export default function SiteFooter() {
                 </span>
             </p>
             <nav className="flex gap-4 text-[12.5px] text-muted-foreground lg:gap-6">
-                <a
-                    href={`${REPOSITORY}/tree/main/docs`}
-                    className="hover:text-foreground"
-                >
+                <Link href={show()} className="hover:text-foreground">
                     {t('Docs')}
-                </a>
-                <a
-                    href={`${REPOSITORY}/blob/main/docs/api/README.md`}
+                </Link>
+                <Link
+                    href={show('reference')}
                     className="hover:text-foreground"
                 >
                     API
-                </a>
+                </Link>
                 <a href={REPOSITORY} className="hover:text-foreground">
                     GitHub
                 </a>

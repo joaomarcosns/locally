@@ -6,6 +6,7 @@ import TranslationSheet from '@/components/translation-sheet';
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/hooks/use-translations';
 import { dashboard, home, login, register } from '@/routes';
+import { show } from '@/routes/docs';
 
 const STEPS = [
     [
@@ -82,12 +83,9 @@ export default function Welcome() {
                         <a href="#features" className="hover:text-foreground">
                             {t('Features')}
                         </a>
-                        <a
-                            href={`${REPOSITORY}/tree/main/docs`}
-                            className="hover:text-foreground"
-                        >
+                        <Link href={show()} className="hover:text-foreground">
                             {t('Docs')}
-                        </a>
+                        </Link>
                         <a href={REPOSITORY} className="hover:text-foreground">
                             GitHub
                         </a>
@@ -143,9 +141,7 @@ export default function Welcome() {
                             </Link>
                         </Button>
                         <Button asChild variant="outline" className="h-11 px-5">
-                            <a href={`${REPOSITORY}/tree/main/docs`}>
-                                {t('Read the docs')}
-                            </a>
+                            <Link href={show()}>{t('Read the docs')}</Link>
                         </Button>
                     </div>
                     <p className="mt-6 text-[13px] leading-5 text-muted-foreground">

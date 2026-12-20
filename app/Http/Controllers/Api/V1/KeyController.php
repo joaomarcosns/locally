@@ -111,7 +111,7 @@ class KeyController extends ApiController
         $id = $namespace.':'.$data['key'];
 
         if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $data['key'])->exists()) {
-            return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", title: 'The key already exists');
+            return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", type: 'key-exists', title: 'The key already exists');
         }
 
         try {
@@ -126,7 +126,7 @@ class KeyController extends ApiController
             );
         } catch (InvalidArgumentException) {
             // Someone created it between the check and the write.
-            return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", title: 'The key already exists');
+            return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", type: 'key-exists', title: 'The key already exists');
         }
 
         return (new KeyResource($key))->response()->setStatusCode(201);
@@ -167,6 +167,7 @@ class KeyController extends ApiController
                 409,
                 "Translation {$current->label()} in {$locale} is at version ".($version ?? 'none (missing)')
                     .'; you sent expected_version '.($data['expected_version'] ?? 'null').'.',
+                type: 'version-conflict',
                 title: 'The key changed since you read it',
                 extra: ['current' => (new KeyResource($current))->resolve()],
             );

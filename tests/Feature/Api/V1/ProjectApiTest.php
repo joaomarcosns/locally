@@ -54,7 +54,8 @@ class ProjectApiTest extends TestCase
 
     public function test_tokens_need_to_be_valid_scoped_and_for_this_project()
     {
-        $this->getJson($this->url())->assertUnauthorized()->assertHeader('Content-Type', 'application/problem+json');
+        $this->getJson($this->url())->assertUnauthorized()->assertHeader('Content-Type', 'application/problem+json')
+            ->assertJsonPath('type', url('/docs/errors#unauthenticated'));
         $this->getJson($this->url(), ['Authorization' => 'Bearer lcl_wrong'])->assertUnauthorized();
 
         $this->getJson($this->url(), $this->auth(['audit:read']))->assertForbidden()->assertJsonPath('status', 403);
@@ -152,7 +153,9 @@ class ProjectApiTest extends TestCase
         $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry', 'translations' => ['en' => 'Try again', 'pt-BR' => 'Tentar de novo']], $headers)
             ->assertCreated()
             ->assertJsonPath('data.translations.pt-BR.state', 'draft');
-        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry'], $headers)->assertStatus(409);
+        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry'], $headers)
+            ->assertStatus(409)
+            ->assertJsonPath('type', url('/docs/errors#key-exists'));
 
         $url = $this->url('/keys/'.rawurlencode('checkout:button.pay').'/translations/pt-BR');
         $this->putJson($url, ['value' => 'Pagar agora', 'expected_version' => null], $headers)
@@ -162,6 +165,7 @@ class ProjectApiTest extends TestCase
         // A second writer that read before the first write gets the current key back, not an overwrite.
         $this->putJson($url, ['value' => 'Pagar já', 'expected_version' => null], $headers)
             ->assertStatus(409)
+            ->assertJsonPath('type', url('/docs/errors#version-conflict'))
             ->assertJsonPath('current.translations.pt-BR.value', 'Pagar agora');
 
         $this->putJson($url, ['value' => '{broken', 'expected_version' => 1], $headers)->assertStatus(422)->assertJsonValidationErrors('value');

@@ -16,6 +16,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { show as docs } from '@/routes/docs';
 import { index as projects } from '@/routes/projects';
 import type { NavItem } from '@/types';
 
@@ -51,7 +52,7 @@ export function AppSidebar() {
         },
         {
             title: 'Docs',
-            href: `${REPOSITORY}/tree/main/docs`,
+            href: docs(),
             icon: BookOpen,
         },
     ];

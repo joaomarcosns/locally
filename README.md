@@ -158,8 +158,13 @@ Then pull a language as a JSON file:
 curl -H "Authorization: Bearer $LOCALLY_TOKEN" "http://localhost:8000/api/v1/projects/checkout-app/locales/pt-BR/translations?format=json"
 ```
 
-Every endpoint, with its scopes and errors, is in the [API contract](docs/api/README.md) and the generated
-reference at `/docs/api`.
+The app serves the developer docs at `/docs`: step-by-step guides for
+[Laravel](docs/guides/laravel.md), [React, Next.js and Node](docs/guides/javascript.md),
+[Flutter](docs/guides/flutter.md), [Android](docs/guides/android.md), [iOS](docs/guides/ios.md) and
+[CI/CD](docs/guides/ci.md), every [error](docs/guides/errors.md) with what to do about it, and the
+[API reference](docs/api/README.md). Every API error links to its section.
+
+<img src="docs/images/docs.png" alt="The developer docs page with the guides in the sidebar and the errors reference" width="720">
 
 ## Development
 
@@ -186,6 +191,7 @@ change.
 | [Backend](docs/architecture/backend.md)                | Laravel layers, MongoDB, authentication, configuration |
 | [Frontend](docs/architecture/frontend.md)              | Pages, the editor, typed routes, interface language    |
 | [Public API](docs/api/README.md)                       | The contract for apps, CLIs, CI pipelines and agents   |
+| [Integration guides](docs/guides/getting-started.md)   | Laravel, React/Node, Flutter, Android, iOS, CI; errors |
 | [Decisions](docs/decisions/)                           | Why the big choices were made                          |
 
 ## Roadmap
