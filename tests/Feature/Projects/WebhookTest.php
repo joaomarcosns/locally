@@ -49,7 +49,8 @@ class WebhookTest extends TestCase
     {
         $member = User::factory()->create();
         $this->owner->currentTeam->addMember($member, TeamRole::Member);
-        $body = ['url' => 'https://example.com/hook', 'events' => ['translation', 'key']];
+        // An IP literal: the public-address check needs no DNS lookup, so the test runs offline.
+        $body = ['url' => 'https://93.184.215.14/hook', 'events' => ['translation', 'key']];
 
         $this->actingAs($member)->post(route('webhooks.store', $this->params()), $body)->assertForbidden();
         $this->actingAs($this->owner)->post(route('webhooks.store', $this->params()), $body)
@@ -59,7 +60,7 @@ class WebhookTest extends TestCase
         $webhook = Webhook::sole();
         $this->assertStringNotContainsString('whsec_', (string) DB::connection('mongodb')->getCollection('webhooks')->findOne()['secret']);
         $this->assertSame(['translation', 'key'], $webhook->events);
-        $this->assertSame(['before' => null, 'after' => 'https://example.com/hook'], AuditEvent::where('action', 'webhook.created')->sole()->changes['url']);
+        $this->assertSame(['before' => null, 'after' => 'https://93.184.215.14/hook'], AuditEvent::where('action', 'webhook.created')->sole()->changes['url']);
 
         $this->actingAs($this->owner)->delete(route('webhooks.destroy', [...$this->params(), 'webhook' => $webhook->id]))->assertSessionHasNoErrors();
         $this->assertSame(0, Webhook::count());
