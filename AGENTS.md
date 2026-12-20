@@ -53,7 +53,8 @@ Run `composer ci:check` before declaring a change done.
 11. **English** for code, comments, commit messages, and documentation.
 12. **Translate interface text.** Write UI strings in English through `t()` (`useTranslations`) or `__()`, and add
     the Portuguese line to `lang/pt_BR.json` (or `lang/pt_BR/*.php`). See
-    [interface language](docs/architecture/frontend.md#interface-language).
+    [interface language](docs/architecture/frontend.md#interface-language). `InterfaceTranslationsTest` fails when a
+    line is missing.
 
 ## Where things are
 

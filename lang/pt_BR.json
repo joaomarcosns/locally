@@ -7,6 +7,7 @@
     ":count translations wait for review in :team": ":count traduções aguardam revisão em :team",
     ":created created, :updated updated, :skipped kept, :rejected rejected": ":created criadas, :updated atualizadas, :skipped mantidas, :rejected recusadas",
     ":from–:to of :total keys": ":from–:to de :total chaves",
+    ":inviterName has invited you to join the :teamName team.": ":inviterName convidou você para entrar no time :teamName.",
     ":keys keys in :requests requests": ":keys chaves em :requests requisições",
     ":name invited you to join this team.": ":name convidou você para participar deste time.",
     ":percent% approved": ":percent% aprovado",
@@ -277,6 +278,7 @@
     "Locally keeps your app's strings in one place. Translate them per locale, review them, and ship them to your apps through one API.": "O Locally guarda os textos do seu app em um só lugar. Traduza por idioma, revise e entregue aos seus apps por uma API.",
     "Locally sends a signed POST to each address when something changes in this project.": "O Locally envia um POST assinado para cada endereço quando algo muda neste projeto.",
     "Log in": "Entrar",
+    "Log in and visit your dashboard to accept or decline this invitation.": "Entre e abra o seu painel para aceitar ou recusar este convite.",
     "Log in to join the :team team.": "Entre para participar do time :team.",
     "Log in to pick up where your translations left off.": "Entre para continuar de onde suas traduções pararam.",
     "Log out": "Sair",
@@ -611,6 +613,7 @@
     "You left the team \":name\"": "Você saiu do time \":name\"",
     "You will be prompted for a secure, random pin during login, which you can retrieve from the TOTP-supported application on your phone.": "Será solicitado um PIN seguro e aleatório ao entrar, que você pode obter no aplicativo compatível com TOTP do seu celular.",
     "You will no longer get the daily review e-mail.": "Você não vai mais receber o e-mail diário de revisão.",
+    "You've been invited to join :teamName": "Você foi convidado para entrar em :teamName",
     "Your app looks up text by namespace and key, like checkout:button.pay.": "Seu app busca o texto pelo namespace e pela chave, como checkout:button.pay.",
     "Your email address is unverified.": "Seu endereço de e-mail não foi verificado.",
     "Yours to host": "Hospede onde quiser"
