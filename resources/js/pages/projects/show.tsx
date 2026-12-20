@@ -51,7 +51,13 @@ type Props = {
     canSuggest: boolean;
 };
 
-const STATES = ['missing', 'draft', 'approved', 'outdated'] as const;
+const STATES = [
+    'missing',
+    'draft',
+    'reviewed',
+    'approved',
+    'outdated',
+] as const;
 
 const CHECK_LABELS: Record<TranslationKeyRow['checks'][number], string> = {
     too_long: 'Longer than :count characters.',

@@ -43,7 +43,7 @@ await mkdir(OUT_DIR, { recursive: true });
 
 for (const locale of project.locales) {
     const query = new URLSearchParams({ format: 'json' });
-    if (drafts) query.set('states', 'draft,approved,outdated');
+    if (drafts) query.set('states', 'draft,reviewed,approved,outdated');
 
     const response = await call(
         `/locales/${locale}/translations?${query}`,

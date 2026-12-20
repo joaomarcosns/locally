@@ -30,9 +30,9 @@ class ProjectProgressTest extends TestCase
         $expected = [
             'total' => 3,
             'locales' => [
-                'en' => ['approved' => 3, 'draft' => 0, 'outdated' => 0, 'missing' => 0],
-                'pt-BR' => ['approved' => 1, 'draft' => 1, 'outdated' => 0, 'missing' => 1],
-                'es' => ['approved' => 0, 'draft' => 0, 'outdated' => 0, 'missing' => 3],
+                'en' => ['approved' => 3, 'reviewed' => 0, 'draft' => 0, 'outdated' => 0, 'missing' => 0],
+                'pt-BR' => ['approved' => 1, 'reviewed' => 0, 'draft' => 1, 'outdated' => 0, 'missing' => 1],
+                'es' => ['approved' => 0, 'reviewed' => 0, 'draft' => 0, 'outdated' => 0, 'missing' => 3],
             ],
         ];
 

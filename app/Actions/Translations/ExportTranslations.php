@@ -9,7 +9,7 @@ class ExportTranslations
 {
     /**
      * One locale's texts by "namespace:key", sorted. By default only approved and outdated texts are exported
-     * (outdated still beats nothing), plus drafts when the project does not require review. With $fallback, a
+     * (outdated still beats nothing), plus drafts and reviewed texts when the project does not require review. With $fallback, a
      * key without an exported text in $locale gets the base-language text.
      *
      * @param  list<string>|null  $states
@@ -17,7 +17,7 @@ class ExportTranslations
      */
     public function handle(Project $project, string $locale, ?array $states = null, ?string $namespace = null, bool $fallback = true): array
     {
-        $states ??= $project->requiresReview() ? ['approved', 'outdated'] : ['approved', 'outdated', 'draft'];
+        $states ??= $project->requiresReview() ? ['approved', 'outdated'] : ['approved', 'outdated', 'reviewed', 'draft'];
         $entries = [];
 
         $keys = TranslationKey::where('project_id', $project->id)

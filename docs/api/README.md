@@ -1,7 +1,7 @@
 # Locally API
 
-**Implemented**, except where a section says **Planned**: [changing a translation's state](#change-a-translations-state),
-and changing a key's `description`, `tags`, or `max_length` after it is created. This document is the
+**Implemented**, except where a section says **Planned**: changing a key's `description`, `tags`, or
+`max_length` after it is created. This document is the
 contract the implementation must meet.
 
 ## Reference
@@ -103,12 +103,12 @@ GET /projects/{project}/locales/{locale}/translations
 
 Scope: `translations:read`. This is the endpoint apps and build steps call.
 
-| Query parameter | Default                                                                     | Meaning                                                                                                                       |
-| --------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `format`        | `json`                                                                      | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
-| `states`        | `approved,outdated` (plus `draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
-| `namespace`     | all                                                                         | Restrict to one namespace.                                                                                                    |
-| `fallback`      | `true`                                                                      | Fill missing values from the project's fallback locale.                                                                       |
+| Query parameter | Default                                                                              | Meaning                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `json`                                                                               | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
+| `states`        | `approved,outdated` (plus `reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
+| `namespace`     | all                                                                                  | Restrict to one namespace.                                                                                                    |
+| `fallback`      | `true`                                                                               | Fill missing values from the project's fallback locale.                                                                       |
 
 Response with `format=json`:
 
@@ -124,7 +124,7 @@ Response with `format=json`:
 ```
 
 `outdated` values (the source changed after approval) are exported by default: an older translation beats
-none while someone reviews it. So the default `states` are `approved,outdated`, plus `draft` when the project
+none while someone reviews it. So the default `states` are `approved,outdated`, plus `reviewed,draft` when the project
 does not require review. The fallback is the base text, which is always approved.
 
 The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
@@ -243,9 +243,10 @@ Scope: `translations:write`.
 { "state": "reviewed", "expected_version": 8 }
 ```
 
-**Planned**, and only for `reviewed`: API tokens may never approve, so a CI pipeline cannot bypass review;
-approving stays with people in the web app. Today review has one step (`draft` → `approved`), so there is
-no state a token may set yet, and this endpoint does not exist. It arrives with a `reviewed` state.
+Only `reviewed`, and only from `draft`: API tokens may never approve, so a CI pipeline cannot bypass review;
+approving stays with people in the web app. Any other `state` returns `422`. `expected_version` is the
+translation's current `version`; a changed translation, or one that is no longer a draft, returns `409` with the
+current key. Use it for automated checks (a QA script, an AI review) that should mark what they looked at.
 
 ### Import
 
@@ -356,7 +357,7 @@ Agents use the same API and tokens as any other client. Additional rules:
 - **Keep placeholders intact.** Every `{name}`, `{count, plural, ...}`, `%s`, `%1$d`, and HTML tag in the base
   value must appear in your translation, unchanged.
 - **Your writes are drafts.** Updating a value sets it to `draft`, and the audit log records your token as the
-  actor. Do not change states to `reviewed` or `approved` unless a person told you to.
+  actor. Mark a draft `reviewed` only when a person asked you to review it; tokens cannot approve.
 - **On `409`, stop and re-read.** Someone else edited the string. Do not overwrite a person's change to make
   your write succeed.
 - **Prefer `add_missing` imports** over `overwrite` when filling many strings at once.

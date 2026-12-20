@@ -5,6 +5,7 @@ import type { TranslationState } from '@/types';
 const DOT: Record<TranslationState | 'missing', string> = {
     missing: 'border border-missing bg-transparent',
     draft: 'bg-review',
+    reviewed: 'bg-brand',
     approved: 'bg-approved',
     outdated: 'bg-missing',
 };
@@ -12,6 +13,7 @@ const DOT: Record<TranslationState | 'missing', string> = {
 const LABEL: Record<TranslationState | 'missing', string> = {
     missing: 'Missing',
     draft: 'Draft',
+    reviewed: 'Reviewed',
     approved: 'Approved',
     outdated: 'Outdated',
 };

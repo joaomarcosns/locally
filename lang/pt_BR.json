@@ -1,7 +1,7 @@
 {
     "(optional)": "(opcional)",
     "2FA recovery codes": "Códigos de recuperação de 2FA",
-    ":approved approved, :draft drafts, :outdated outdated, :missing missing": ":approved aprovadas, :draft rascunhos, :outdated desatualizadas, :missing faltando",
+    ":approved approved, :reviewed reviewed, :draft drafts, :outdated outdated, :missing missing": ":approved aprovadas, :reviewed revisadas, :draft rascunhos, :outdated desatualizadas, :missing faltando",
     ":browser on :os": ":browser no :os",
     ":count keys": ":count chaves",
     ":created created, :updated updated, :skipped kept, :rejected rejected": ":created criadas, :updated atualizadas, :skipped mantidas, :rejected recusadas",
@@ -378,6 +378,7 @@
     "Review before it ships": "Revisão antes de publicar",
     "Review is optional in this project: apps already get drafts.": "A revisão é opcional neste projeto: os apps já recebem os rascunhos.",
     "Review · :project": "Revisão · :project",
+    "Reviewed": "Revisado",
     "Revoke": "Revogar",
     "Revoke :name? Anything using it stops working at once.": "Revogar :name? O que usa este token para de funcionar na hora.",
     "revoked an API token": "revogou um token de API",

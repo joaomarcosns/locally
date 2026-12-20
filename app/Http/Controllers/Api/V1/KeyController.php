@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Translations\CreateKey;
 use App\Actions\Translations\DeleteKey;
+use App\Actions\Translations\MarkReviewed;
 use App\Actions\Translations\RestoreKey;
 use App\Actions\Translations\SaveTranslation;
 use App\Exceptions\VersionConflict;
@@ -36,7 +37,7 @@ class KeyController extends ApiController
             'tag' => ['nullable'],
             'tag.*' => ['string'],
             'missing' => ['nullable', 'string'],
-            'state' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]+:(draft|approved|outdated)$/'],
+            'state' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]+:(draft|reviewed|approved|outdated)$/'],
             'updated_since' => ['nullable', 'date'],
             'q' => ['nullable', 'string', 'max:200'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:500'],
@@ -192,6 +193,42 @@ class KeyController extends ApiController
             throw ValidationException::withMessages([
                 str_contains($exception->getMessage(), 'locale') ? 'locale' : 'value' => $exception->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * Change a translation's state.
+     *
+     * Scope: `translations:write`. Only `reviewed`, and only from `draft`: tokens never approve, so a pipeline
+     * cannot bypass review. `expected_version` is the translation's current `version`. Returns the key, or
+     * `409` with the current key when the translation changed or is not a draft.
+     */
+    public function updateState(Request $request, string $project, string $key, string $locale, MarkReviewed $markReviewed): JsonResponse|KeyResource
+    {
+        $project = $this->project($request);
+        $translationKey = $this->key($project, $key);
+        $data = $request->validate([
+            'state' => ['required', 'in:reviewed'],
+            'expected_version' => ['required', 'integer', 'min:1'],
+        ], ['state.in' => 'API tokens can only set "reviewed". Approving is done by people in Locally.']);
+
+        try {
+            return new KeyResource($markReviewed->handle($project, $translationKey, $locale, $data['expected_version'], $this->actor($request)));
+        } catch (VersionConflict $conflict) {
+            /** @var TranslationKey $current */
+            $current = $conflict->current;
+            $translation = $current->translation($locale);
+
+            return ProblemDetails::response(
+                409,
+                "Translation {$current->label()} in {$locale} is ".($translation ? "{$translation['state']} at version {$translation['version']}" : 'missing')
+                    ."; only a draft at expected_version {$data['expected_version']} can be marked reviewed.",
+                type: 'version-conflict',
+                title: 'The key changed since you read it',
+                extra: ['current' => (new KeyResource($current))->resolve()],
+            );
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['locale' => $exception->getMessage()]);
         }
     }
 

@@ -34,7 +34,7 @@ done
 ```
 
 ```bash
-STATES=draft,approved,outdated ./scripts/pull-translations.sh
+STATES=draft,reviewed,approved,outdated ./scripts/pull-translations.sh
 ```
 
 The first time, add the `.lproj` folders to the Xcode project and add each language under **Project → Info →

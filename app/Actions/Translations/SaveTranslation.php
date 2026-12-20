@@ -65,13 +65,13 @@ class SaveTranslation
                 'updated_at' => $now,
             ];
 
-            // Approved translations no longer match the new source text. Each is also version-checked, so a
+            // Reviewed and approved translations no longer match the new source text. Each is also version-checked, so a
             // reviewer approving it at the same moment gets a conflict instead of a silently outdated approval.
             $outdated = [];
 
             if ($isBase && $before !== null && $before['value'] !== $value) {
                 foreach ($key->translations as $other => $translation) {
-                    if ($other !== $locale && $translation['state'] === 'approved') {
+                    if ($other !== $locale && in_array($translation['state'], ['reviewed', 'approved'], true)) {
                         $query->where("translations.$other.version", $translation['version']);
                         $set["translations.$other.state"] = 'outdated';
                         $set["translations.$other.version"] = $translation['version'] + 1;

@@ -10,7 +10,7 @@ export type Project = {
     updated_at: string | null;
 };
 
-export type TranslationState = 'draft' | 'approved' | 'outdated';
+export type TranslationState = 'draft' | 'reviewed' | 'approved' | 'outdated';
 
 export type Translation = {
     value: string;
@@ -75,7 +75,13 @@ export type ProjectProgress = {
     total: number;
     locales: Record<
         string,
-        { approved: number; draft: number; outdated: number; missing: number }
+        {
+            approved: number;
+            reviewed: number;
+            draft: number;
+            outdated: number;
+            missing: number;
+        }
     >;
 };
 
