@@ -30,6 +30,7 @@ class CreateKey
         ?string $baseValue,
         Actor $actor,
         array $targetValues = [],
+        ?int $maxLength = null,
     ): TranslationKey {
         $targetValues = array_filter($targetValues, fn ($value) => $value !== '');
 
@@ -39,7 +40,7 @@ class CreateKey
             }
         }
 
-        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues) {
+        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues, $maxLength) {
             // Query, then create: firstOrCreate would open a nested transaction. The unique index backs this check.
             if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->exists()) {
                 throw new InvalidArgumentException('The project already has this key.');
@@ -72,6 +73,7 @@ class CreateKey
                 'namespace' => $namespace,
                 'key' => $key,
                 'description' => $description,
+                'max_length' => $maxLength,
                 'translations' => (object) $translations,
                 'version' => 1,
             ]);
@@ -82,6 +84,7 @@ class CreateKey
                 subject: ['type' => 'translation_key', 'id' => $translationKey->id, 'label' => $translationKey->label()],
                 changes: AuditRecorder::diff([], array_filter([
                     'description' => $description,
+                    'max_length' => $maxLength,
                     'base_value' => $baseValue,
                 ], fn ($value) => $value !== null && $value !== '')),
                 teamId: $project->team_id,

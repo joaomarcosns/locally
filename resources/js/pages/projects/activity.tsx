@@ -44,6 +44,7 @@ const ACTION_LABELS: Record<string, string> = {
     'translation.updated': 'changed a translation',
     'translation.state_changed': 'changed a translation’s state',
     'key.created': 'added a key',
+    'key.updated': 'changed a key',
     'key.deleted': 'deleted a key',
     'import.completed': 'imported a file',
     'project.created': 'created the project',

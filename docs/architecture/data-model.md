@@ -128,7 +128,9 @@ the name and is unique per team (`checkout-app`, `checkout-app-2`).
 The central collection. One document is one key in one project, with all its locales.
 
 **Implemented** for keys, descriptions, and translations (`App\Models\TranslationKey`, Actions in
-`app/Actions/Translations`). `tags`, `max_length`, and renaming are still planned. **Decided:** deleting a key
+`app/Actions/Translations`), and `max_length` (set when the key is created, or by owners and admins in the
+editor's key panel through `UpdateKey`, which bumps the key `version` and records `key.updated`). `tags` and
+renaming are still planned. **Decided:** deleting a key
 removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description and
 every translation, so it can be recreated, and the unique index stays simple.
 

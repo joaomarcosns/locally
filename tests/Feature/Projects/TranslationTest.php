@@ -245,6 +245,31 @@ class TranslationTest extends TestCase
         $this->assertSame('Pay {amount} now', $event->changes['translations']['before']['en']['value']);
     }
 
+    public function test_owners_set_a_max_length_and_the_editor_warns_about_it()
+    {
+        $member = User::factory()->create();
+        $this->owner->currentTeam->addMember($member, TeamRole::Member);
+        $key = $this->addKey('button.pay', 'Pay.');
+        $this->save($key, 'pt-BR', 'Pagar agora', null);
+        $url = route('keys.update', [...$this->params(), 'key' => $key->id]);
+        $body = ['description' => 'Payment button.', 'max_length' => 8, 'version' => 1];
+
+        $this->actingAs($member)->patch($url, $body)->assertForbidden();
+        $this->actingAs($this->owner)->patch($url, $body)->assertSessionHasNoErrors();
+        $this->actingAs($this->owner)->patch($url, $body)->assertSessionHasErrors('version');
+
+        $key = $key->fresh();
+        $this->assertSame([8, 'Payment button.', 2], [$key->max_length, $key->description, $key->version]);
+        $event = AuditEvent::where('action', 'key.updated')->sole();
+        $this->assertSame(['before' => null, 'after' => 8], $event->changes['max_length']);
+        $this->assertSame(2, $event->subject_version);
+
+        $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'locale' => 'pt-BR']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('keys.data.0.max_length', 8)
+                ->where('keys.data.0.checks', ['too_long', 'punctuation']));
+    }
+
     public function test_keys_of_other_projects_are_not_reachable()
     {
         $key = $this->addKey();

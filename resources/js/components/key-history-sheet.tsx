@@ -1,9 +1,12 @@
-import { router, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { Bot, History, RotateCcw, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Sheet,
     SheetContent,
@@ -13,7 +16,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
-import { history } from '@/routes/keys';
+import { history, update as updateKey } from '@/routes/keys';
 import { update } from '@/routes/translations';
 import type { ActivityEvent, Translation, TranslationKeyRow } from '@/types';
 
@@ -21,6 +24,7 @@ const ACTION_LABELS: Record<string, string> = {
     'translation.updated': 'changed a translation',
     'translation.state_changed': 'changed a translation’s state',
     'key.created': 'added a key',
+    'key.updated': 'changed a key',
 };
 
 function text(value: unknown): string {
@@ -37,6 +41,7 @@ type Props = {
     baseLocale: string;
     targetLocale: string;
     row: TranslationKeyRow | null;
+    canEdit: boolean;
     onClose: () => void;
 };
 
@@ -50,6 +55,7 @@ export default function KeyHistorySheet({
     baseLocale,
     targetLocale,
     row,
+    canEdit,
     onClose,
 }: Props) {
     const t = useTranslations();
@@ -63,7 +69,7 @@ export default function KeyHistorySheet({
     };
 
     // Reload after every save of this key, so a restore shows up in the list.
-    const versions = `${row?.base?.version}-${row?.target?.version}`;
+    const versions = `${row?.version}-${row?.base?.version}-${row?.target?.version}`;
 
     useEffect(() => {
         if (!row) {
@@ -141,8 +147,88 @@ export default function KeyHistorySheet({
                             <SheetDescription>
                                 {row.description ??
                                     t('No description for translators.')}
+                                {row.max_length !== null &&
+                                    ` · ${t('Max :count characters', { count: String(row.max_length) })}`}
                             </SheetDescription>
                         </SheetHeader>
+
+                        {canEdit && (
+                            <Form
+                                key={row.version}
+                                {...updateKey.form([
+                                    teamSlug,
+                                    projectSlug,
+                                    row.id,
+                                ])}
+                                options={{
+                                    preserveScroll: true,
+                                    preserveState: true,
+                                }}
+                                className="grid gap-3 border-b p-4"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <input
+                                            type="hidden"
+                                            name="version"
+                                            value={row.version}
+                                        />
+                                        <div className="grid gap-1.5">
+                                            <Label htmlFor="key-description">
+                                                {t(
+                                                    'Description for translators',
+                                                )}
+                                            </Label>
+                                            <textarea
+                                                id="key-description"
+                                                name="description"
+                                                rows={2}
+                                                maxLength={1000}
+                                                defaultValue={
+                                                    row.description ?? ''
+                                                }
+                                                className="w-full rounded-md border bg-card px-3 py-2 text-sm"
+                                            />
+                                            <InputError
+                                                message={errors.description}
+                                            />
+                                        </div>
+                                        <div className="flex items-end gap-3">
+                                            <div className="grid gap-1.5">
+                                                <Label htmlFor="key-max-length">
+                                                    {t('Max length')}
+                                                </Label>
+                                                <Input
+                                                    id="key-max-length"
+                                                    name="max_length"
+                                                    type="number"
+                                                    min={1}
+                                                    max={10000}
+                                                    defaultValue={
+                                                        row.max_length ?? ''
+                                                    }
+                                                    placeholder={t('No limit')}
+                                                    className="w-32"
+                                                />
+                                            </div>
+                                            <Button
+                                                variant="outline"
+                                                disabled={processing}
+                                            >
+                                                {processing && <Spinner />}
+                                                {t('Save key')}
+                                            </Button>
+                                        </div>
+                                        <InputError
+                                            message={
+                                                errors.max_length ??
+                                                errors.version
+                                            }
+                                        />
+                                    </>
+                                )}
+                            </Form>
+                        )}
 
                         <dl className="grid gap-3 border-b p-4 text-sm">
                             {[baseLocale, targetLocale].map((locale) => (

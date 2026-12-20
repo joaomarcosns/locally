@@ -1,7 +1,8 @@
 # Locally API
 
 **Implemented**, except where a section says **Planned**: [changing a translation's state](#change-a-translations-state),
-[deleting and restoring keys](#delete-and-restore-a-key), and key `tags` and `max_length`. This document is the
+[deleting and restoring keys](#delete-and-restore-a-key), key `tags`, and changing a key's `max_length` after it is
+created. This document is the
 contract the implementation must meet.
 
 ## Reference
@@ -154,7 +155,8 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "id": "checkout:button.pay",
             "namespace": "checkout",
             "key": "button.pay",
-            "description": "Primary button on the payment step. Max 20 characters.",
+            "description": "Primary button on the payment step.",
+            "max_length": 20,
             "version": 3,
             "translations": {
                 "en": {
@@ -198,6 +200,7 @@ Scope: `translations:write`.
     "namespace": "checkout",
     "key": "button.retry",
     "description": "Shown after a failed payment.",
+    "max_length": 20,
     "translations": { "en": "Try again" }
 }
 ```

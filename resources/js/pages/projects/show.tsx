@@ -52,6 +52,12 @@ type Props = {
 
 const STATES = ['missing', 'draft', 'approved', 'outdated'] as const;
 
+const CHECK_LABELS: Record<TranslationKeyRow['checks'][number], string> = {
+    too_long: 'Longer than :count characters.',
+    whitespace: 'Spaces at the start or end differ from the base text.',
+    punctuation: 'Ending punctuation differs from the base text.',
+};
+
 export default function ProjectEditor({
     project,
     targetLocale: locale,
@@ -371,7 +377,28 @@ export default function ProjectEditor({
                                                         placeholder={t(
                                                             'Add translation',
                                                         )}
+                                                        maxLength={
+                                                            row.max_length
+                                                        }
                                                     />
+                                                    {row.checks.length > 0 && (
+                                                        <p className="mt-1 px-2 text-xs text-review">
+                                                            {row.checks
+                                                                .map((check) =>
+                                                                    t(
+                                                                        CHECK_LABELS[
+                                                                            check
+                                                                        ],
+                                                                        {
+                                                                            count: String(
+                                                                                row.max_length,
+                                                                            ),
+                                                                        },
+                                                                    ),
+                                                                )
+                                                                .join(' ')}
+                                                        </p>
+                                                    )}
                                                     {(row.missing_variables
                                                         .length > 0 ||
                                                         row.unknown_variables
@@ -503,6 +530,7 @@ export default function ProjectEditor({
                 baseLocale={project.base_locale}
                 targetLocale={locale}
                 row={openRow}
+                canEdit={canDeleteKeys}
                 onClose={() => setOpenKeyId(null)}
             />
         </>

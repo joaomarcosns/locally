@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\TranslationKey;
 use App\Support\IcuMessage;
+use App\Support\TranslationChecks;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -34,12 +35,15 @@ class TranslationKeyResource extends JsonResource
             'namespace' => $this->namespace,
             'key' => $this->key,
             'description' => $this->description,
+            'version' => $this->version,
+            'max_length' => $this->max_length,
             'base' => $base ? $this->shape($base) : null,
             'target' => $target ? $this->shape($target) : null,
             'variables' => $baseArguments,
             // A translation may use a variable differently on purpose, so these are warnings, not errors.
             'missing_variables' => $target ? array_values(array_diff($baseArguments, $targetArguments)) : [],
             'unknown_variables' => $base ? array_values(array_diff($targetArguments, $baseArguments)) : [],
+            'checks' => TranslationChecks::for($base['value'] ?? null, $target['value'] ?? null, $this->max_length),
         ];
     }
 

@@ -24,6 +24,7 @@ class ActivityController extends Controller
         'translation.updated',
         'translation.state_changed',
         'key.created',
+        'key.updated',
         'key.deleted',
         'import.completed',
         'project.created',
