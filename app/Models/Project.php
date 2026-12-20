@@ -19,12 +19,13 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property list<string> $locales
  * @property array{require_review: bool} $settings
  * @property array<string, list<string>>|null $locale_access languages each limited member may edit, by user id
+ * @property string|null $delivery_key public read-only key for the delivery link; null when it is off
  * @property int $version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
  */
-#[Fillable(['team_id', 'name', 'slug', 'base_locale', 'locales', 'settings', 'locale_access', 'version'])]
+#[Fillable(['team_id', 'name', 'slug', 'base_locale', 'locales', 'settings', 'locale_access', 'delivery_key', 'version'])]
 class Project extends Model
 {
     protected function casts(): array

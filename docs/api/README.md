@@ -292,6 +292,21 @@ one, under the same id so its history continues. Texts in languages the project 
 `restore` returns `201` with the key, `404` if the key was never deleted, or `409` (`key-exists`) if a key with
 that name exists again. Owners and admins can also restore a key from the project's activity page.
 
+### Delivery link
+
+```http
+GET /api/v1/delivery/{delivery_key}/{locale}
+```
+
+No token. For apps that fetch translations at runtime (over the air) instead of shipping them in the build.
+Owners and admins turn the link on in project settings → Delivery link, and can replace or turn off the key
+there at any time. It returns the nested JSON of the export, with approved and outdated texts only (both were
+approved by a reviewer) and the base text where a language has none. Responses are cached for 60 seconds, send
+`ETag` and `Access-Control-Allow-Origin: *`, and answer `If-None-Match` with `304`. An unknown key or language
+returns `404`. Limited to 300 requests a minute per IP.
+
+The key is public by design: anyone with it can read the project's approved texts, and nothing else.
+
 ### Audit events
 
 ```

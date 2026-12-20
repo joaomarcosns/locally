@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuditEventController;
+use App\Http\Controllers\Api\V1\DeliveryController;
 use App\Http\Controllers\Api\V1\ExportController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\KeyController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\Api\V1\StatusController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('status', StatusController::class)->name('api.v1.status');
+Route::get('delivery/{key}/{locale}', DeliveryController::class)->middleware('throttle:delivery')->name('api.v1.delivery');
 
 // Each group authenticates the token for one scope, then rate-limits that token.
 Route::prefix('projects/{project}')->name('api.v1.')->group(function () {
