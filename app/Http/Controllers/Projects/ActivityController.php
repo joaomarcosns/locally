@@ -35,6 +35,8 @@ class ActivityController extends Controller
         'project.locale_access_changed',
         'project.delivery_changed',
         'translation.ai_batch_completed',
+        'glossary.term_added',
+        'glossary.term_removed',
         'api_token.created',
         'api_token.revoked',
         'webhook.created',

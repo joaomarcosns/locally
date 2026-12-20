@@ -3,6 +3,7 @@ import { Bot, History, RotateCcw, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
+import KeyContext from '@/components/key-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -289,6 +290,16 @@ export default function KeyHistorySheet({
                                 </div>
                             ))}
                         </dl>
+
+                        {targetLocale !== baseLocale && (
+                            <KeyContext
+                                teamSlug={teamSlug}
+                                projectSlug={projectSlug}
+                                row={row}
+                                locale={targetLocale}
+                                canEdit={canEditLocale(targetLocale)}
+                            />
+                        )}
 
                         <section className="p-4">
                             <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">

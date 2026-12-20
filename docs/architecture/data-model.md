@@ -30,6 +30,8 @@ erDiagram
     teams ||--o{ team_ai_providers : configures
     projects ||--o{ translation_keys : contains
     projects ||--o{ api_tokens : "is accessed by"
+    projects ||--o{ webhooks : notifies
+    projects ||--o{ glossary_terms : defines
     users ||--o{ passkeys : registers
     translation_keys ||--o{ audit_events : "is subject of"
     projects ||--o{ audit_events : scopes
@@ -47,6 +49,8 @@ erDiagram
 | `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
 | `api_tokens`                      | Implemented | Hashed project-scoped tokens with scopes.                                                                                                      |
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
+| `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
+| `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
@@ -129,6 +133,21 @@ belong to the project and are not limited by it.
 unlike API tokens, because it is meant to ship inside apps and only reads approved texts. Owners and admins turn
 it on, replace it, or turn it off in project settings (`SetDelivery`, version-checked, audited as
 `project.delivery_changed` without the key).
+
+### Glossary and translation memory
+
+**Implemented.** `glossary_terms` holds `{project_id, term, translations: {locale: text}, note}`; a language
+without a translation means "keep the term as is". Owners and admins add and remove terms on the project's
+Glossary page (`AddGlossaryTerm`, `RemoveGlossaryTerm`, audited as `glossary.term_added` and
+`glossary.term_removed`); there is no edit, so remove and add a term again to change it. A term applies to a key
+when its base text contains the term, case-insensitively (a substring match, so `cart` also matches `carts`).
+The key panel lists the terms that apply (`GET …/keys/{key}/context?locale=`), and every AI request, single or
+batch, includes them as instructions.
+
+Translation memory is the same endpoint's `memory`: up to five approved translations, in that language, of keys
+with exactly the same base text, in any of the team's projects with the same base language. A translator with
+access to the language can use one with a click, which saves it as a draft. **Open question:** fuzzy matches; the
+exact match scans the team's keys without an index, which is fine for tens of thousands of keys.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
 the data is a separate, audited action.
@@ -325,6 +344,9 @@ Described in full in [audit log](audit.md#event-shape).
 | `translation_keys` | `{ project_id: 1, tags: 1 }`                                               | Tag filters in the editor.                                                                                                                                                                             |
 | `translation_keys` | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only).                                                                                                  |
 | `api_tokens`       | `{ token_hash: 1 }` unique                                                 | Authenticate a request in one lookup.                                                                                                                                                                  |
+| `projects`         | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
+| `webhooks`         | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
+| `glossary_terms`   | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
 | `audit_events`     | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 
 Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every

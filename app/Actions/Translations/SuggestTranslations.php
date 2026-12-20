@@ -4,6 +4,7 @@ namespace App\Actions\Translations;
 
 use App\Ai\AiClient;
 use App\Enums\AiProvider;
+use App\Models\GlossaryTerm;
 use App\Models\Project;
 use App\Models\TeamAiProvider;
 use App\Models\TranslationKey;
@@ -68,6 +69,7 @@ class SuggestTranslations
         }
 
         $prompt = implode("\n", array_filter([
+            $this->glossary($project, $baseValue, $locales),
             "Key: $label",
             $description ? "Context for translators: $description" : null,
             "Source language: {$project->base_locale}",
@@ -88,6 +90,22 @@ class SuggestTranslations
         }
 
         return $suggestions;
+    }
+
+    /**
+     * The glossary terms found in the source, as instructions, or an empty string.
+     *
+     * @param  list<string>  $locales
+     */
+    private function glossary(Project $project, string $source, array $locales): string
+    {
+        $lines = GlossaryTerm::foundIn($project->id, $source)->map(function (GlossaryTerm $term) use ($locales) {
+            $agreed = array_map(fn (string $locale) => "$locale: ".($term->translations[$locale] ?? 'keep "'.$term->term.'" as is'), $locales);
+
+            return "- \"{$term->term}\" → ".implode('; ', $agreed).($term->note ? " ({$term->note})" : '');
+        });
+
+        return $lines->isEmpty() ? '' : "Use these agreed glossary translations:\n".$lines->implode("\n")."\n\n";
     }
 
     /**
@@ -118,7 +136,9 @@ class SuggestTranslations
             ]));
         }
 
-        $prompt = "Source language: {$project->base_locale}\nTarget language: $locale\n"
+        $sources = implode("\n", array_map(fn (TranslationKey $key) => $key->translation($project->base_locale)['value'] ?? '', $keys));
+        $prompt = $this->glossary($project, $sources, [$locale])
+            ."Source language: {$project->base_locale}\nTarget language: $locale\n"
             ."Translate each item below. Answer with a JSON object that has one key per item id (k1, k2, …).\n\n"
             .implode("\n\n", $items);
         $decoded = json_decode($this->client->json($provider, self::SYSTEM, $prompt, $fields) ?? '', true);
