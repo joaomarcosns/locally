@@ -24,11 +24,14 @@ export type TranslationKeyRow = {
     namespace: string;
     key: string;
     description: string | null;
+    version: number;
+    max_length: number | null;
     base: Translation | null;
     target: Translation | null;
     variables: string[];
     missing_variables: string[];
     unknown_variables: string[];
+    checks: ('too_long' | 'whitespace' | 'punctuation')[];
 };
 
 export type ImportStatus = 'queued' | 'running' | 'completed' | 'failed';

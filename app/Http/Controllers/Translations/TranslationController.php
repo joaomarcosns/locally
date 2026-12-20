@@ -7,6 +7,7 @@ use App\Actions\Translations\CreateKey;
 use App\Actions\Translations\DeleteKey;
 use App\Actions\Translations\SaveTranslation;
 use App\Actions\Translations\SuggestTranslations;
+use App\Actions\Translations\UpdateKey;
 use App\Audit\Actor;
 use App\Exceptions\VersionConflict;
 use App\Http\Controllers\Controller;
@@ -73,6 +74,7 @@ class TranslationController extends Controller
             'targetLocale' => $locale,
             'filters' => ['state' => $state, 'search' => $search],
             'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
+            // Changing or deleting a key (not its translations) is for people who can change the project.
             'canDeleteKeys' => $request->user()->can('update', $project),
             'canSuggest' => SuggestTranslations::providerFor($project->team_id) !== null,
         ]);
@@ -166,6 +168,29 @@ class TranslationController extends Controller
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['value' => $exception->getMessage()]);
         }
+
+        return back();
+    }
+
+    public function updateKey(Request $request, string $currentTeam, string $project, string $key, UpdateKey $updateKey): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+        $translationKey = $this->key($project, $key);
+
+        $data = $request->validate([
+            'description' => ['nullable', 'string', 'max:1000'],
+            'max_length' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $updateKey->handle($project, $translationKey, $data['description'] ?? null, $data['max_length'] ?? null, $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this key while you were editing. Review their change and try again.')]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key updated.', ['key' => $translationKey->label()])]);
 
         return back();
     }

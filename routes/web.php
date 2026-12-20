@@ -34,6 +34,7 @@ Route::prefix('{current_team}')
         Route::post('projects/{project}/keys/suggest', [TranslationController::class, 'suggest'])->middleware('throttle:20,1')->name('keys.suggest');
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
         Route::get('projects/{project}/keys/{key}/history', KeyHistoryController::class)->name('keys.history');
+        Route::patch('projects/{project}/keys/{key}', [TranslationController::class, 'updateKey'])->name('keys.update');
         Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
         Route::get('projects/{project}/review', [ReviewController::class, 'index'])->name('projects.review');
         Route::get('projects/{project}/activity', [ActivityController::class, 'index'])->name('projects.activity');

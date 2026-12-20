@@ -150,8 +150,9 @@ class ProjectApiTest extends TestCase
     {
         $headers = $this->auth(['translations:write', 'translations:read']);
 
-        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry', 'translations' => ['en' => 'Try again', 'pt-BR' => 'Tentar de novo']], $headers)
+        $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry', 'max_length' => 20, 'translations' => ['en' => 'Try again', 'pt-BR' => 'Tentar de novo']], $headers)
             ->assertCreated()
+            ->assertJsonPath('data.max_length', 20)
             ->assertJsonPath('data.translations.pt-BR.state', 'draft');
         $this->postJson($this->url('/keys'), ['namespace' => 'checkout', 'key' => 'button.retry'], $headers)
             ->assertStatus(409)

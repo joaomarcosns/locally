@@ -102,9 +102,12 @@ link here: each Problem Details `type` is `/docs/errors#<section>`.
 version conflicts that show the other person's text, variable warnings, search, state filters, and offset
 pagination (50 keys a page), and a side panel per key (click the key name) with its description, current texts,
 and history from the audit log (newest 100 events, `GET …/keys/{key}/history`). "Restore this text" saves an
-older value again through the normal save, so it is version-checked and audited as a new change. Still
-**Planned:** cursor pagination with a virtualised table, Tab between locales, tag and namespace filters, and
-`max_length` warnings. Variable
+older value again through the normal save, so it is version-checked and audited as a new change. Owners and admins change
+the key's description and `max_length` in the same panel. Each target text shows warnings from
+`App\Support\TranslationChecks` (longer than `max_length`, leading or trailing spaces, or ending punctuation
+that differ from the base text), and the cell counts characters against `max_length` while typing. Still
+**Planned:** cursor pagination with a virtualised table, Tab between locales, and tag and namespace filters.
+Variable
 warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:
 
 ```

@@ -98,6 +98,7 @@ class KeyController extends ApiController
             'namespace' => ['nullable', 'string', 'max:64', 'regex:'.TranslationKey::NAMESPACE_PATTERN],
             'key' => ['required', 'string', 'max:200', 'regex:'.TranslationKey::KEY_PATTERN],
             'description' => ['nullable', 'string', 'max:1000'],
+            'max_length' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'translations' => ['nullable', 'array'],
             'translations.*' => ['nullable', 'string', 'max:10000', new IcuMessageRule],
         ]);
@@ -123,6 +124,7 @@ class KeyController extends ApiController
                 $translations[$project->base_locale] ?? null,
                 $this->actor($request),
                 array_diff_key($translations, [$project->base_locale => true]),
+                $data['max_length'] ?? null,
             );
         } catch (InvalidArgumentException) {
             // Someone created it between the check and the write.
