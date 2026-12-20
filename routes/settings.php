@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\NotificationController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Teams\TeamAiProviderController;
@@ -15,6 +16,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('settings/notifications', [NotificationController::class, 'update'])->name('notifications.update');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -57,3 +59,7 @@ Route::get('.well-known/passkey-endpoints', function () {
         'manage' => route('security.edit'),
     ]);
 })->name('well-known.passkeys');
+
+Route::get('unsubscribe/review-digest/{user}', [NotificationController::class, 'unsubscribe'])
+    ->middleware(['signed', 'throttle:20,1'])
+    ->name('review-digest.unsubscribe');

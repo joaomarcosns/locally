@@ -1,5 +1,6 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
+import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -8,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
-import { destroy, store } from '@/routes/glossary';
+import { destroy, store, update } from '@/routes/glossary';
 import { glossary, index, show } from '@/routes/projects';
 import type { Project } from '@/types';
 
@@ -17,6 +18,7 @@ type Term = {
     term: string;
     translations: Record<string, string>;
     note: string | null;
+    version: number;
 };
 
 type Props = {
@@ -25,10 +27,74 @@ type Props = {
     canUpdate: boolean;
 };
 
+/** The term, one field per target language, and the note: shared by "New term" and each term's edit form. */
+function TermFields({
+    project,
+    targets,
+    term,
+    error,
+}: {
+    project: Project;
+    targets: string[];
+    term?: Term;
+    error?: string;
+}) {
+    const t = useTranslations();
+    const interfaceLocale = usePage().props.locale;
+    const prefix = term?.id ?? 'new';
+
+    return (
+        <>
+            <div className="grid gap-2">
+                <Label htmlFor={`${prefix}-term`}>
+                    {t('Term')} ({project.base_locale})
+                </Label>
+                <Input
+                    id={`${prefix}-term`}
+                    name="term"
+                    required
+                    maxLength={200}
+                    defaultValue={term?.term}
+                />
+                <InputError message={error} />
+            </div>
+            {targets.map((tag) => (
+                <div key={tag} className="grid gap-2">
+                    <Label htmlFor={`${prefix}-${tag}`}>
+                        {localeName(tag, interfaceLocale)}{' '}
+                        <span className="font-mono text-xs text-muted-foreground">
+                            {tag}
+                        </span>
+                    </Label>
+                    <Input
+                        id={`${prefix}-${tag}`}
+                        name={`translations[${tag}]`}
+                        maxLength={200}
+                        lang={tag}
+                        defaultValue={term?.translations[tag]}
+                    />
+                </div>
+            ))}
+            <div className="grid gap-2">
+                <Label htmlFor={`${prefix}-note`}>{t('Note')}</Label>
+                <Input
+                    id={`${prefix}-note`}
+                    name="note"
+                    maxLength={500}
+                    defaultValue={term?.note ?? ''}
+                    placeholder={t(
+                        'Optional, e.g. "the product name, never translated"',
+                    )}
+                />
+            </div>
+        </>
+    );
+}
+
 export default function ProjectGlossary({ project, terms, canUpdate }: Props) {
     const t = useTranslations();
-    const { currentTeam, locale: interfaceLocale } = usePage().props;
-    const teamSlug = currentTeam!.slug;
+    const teamSlug = usePage().props.currentTeam!.slug;
+    const [editing, setEditing] = useState<string | null>(null);
     const targets = project.locales.filter(
         (tag) => tag !== project.base_locale,
     );
@@ -64,54 +130,11 @@ export default function ProjectGlossary({ project, terms, canUpdate }: Props) {
                             >
                                 {({ errors, processing }) => (
                                     <>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="term">
-                                                {t('Term')} (
-                                                {project.base_locale})
-                                            </Label>
-                                            <Input
-                                                id="term"
-                                                name="term"
-                                                required
-                                                maxLength={200}
-                                            />
-                                            <InputError message={errors.term} />
-                                        </div>
-                                        {targets.map((tag) => (
-                                            <div
-                                                key={tag}
-                                                className="grid gap-2"
-                                            >
-                                                <Label htmlFor={`term-${tag}`}>
-                                                    {localeName(
-                                                        tag,
-                                                        interfaceLocale,
-                                                    )}{' '}
-                                                    <span className="font-mono text-xs text-muted-foreground">
-                                                        {tag}
-                                                    </span>
-                                                </Label>
-                                                <Input
-                                                    id={`term-${tag}`}
-                                                    name={`translations[${tag}]`}
-                                                    maxLength={200}
-                                                    lang={tag}
-                                                />
-                                            </div>
-                                        ))}
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="note">
-                                                {t('Note')}
-                                            </Label>
-                                            <Input
-                                                id="note"
-                                                name="note"
-                                                maxLength={500}
-                                                placeholder={t(
-                                                    'Optional, e.g. "the product name, never translated"',
-                                                )}
-                                            />
-                                        </div>
+                                        <TermFields
+                                            project={project}
+                                            targets={targets}
+                                            error={errors.term}
+                                        />
                                         <div>
                                             <Button disabled={processing}>
                                                 {processing ? (
@@ -136,56 +159,130 @@ export default function ProjectGlossary({ project, terms, canUpdate }: Props) {
                             </p>
                         ) : (
                             <ul className="divide-y rounded-xl border bg-card">
-                                {terms.map((term) => (
-                                    <li
-                                        key={term.id}
-                                        className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm"
-                                    >
-                                        <div className="space-y-1">
-                                            <p className="font-medium">
-                                                {term.term}
-                                            </p>
-                                            <p className="text-muted-foreground">
-                                                {targets
-                                                    .map(
-                                                        (tag) =>
-                                                            `${tag}: ${term.translations[tag] ?? t('keep as is')}`,
-                                                    )
-                                                    .join(' · ')}
-                                            </p>
-                                            {term.note && (
-                                                <p className="text-xs text-muted-foreground">
-                                                    {term.note}
-                                                </p>
-                                            )}
-                                        </div>
-                                        {canUpdate && (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    confirm(
-                                                        t('Remove :term?', {
-                                                            term: term.term,
-                                                        }),
-                                                    ) &&
-                                                    router.delete(
-                                                        destroy([
-                                                            teamSlug,
-                                                            project.slug,
-                                                            term.id,
-                                                        ]),
-                                                        {
-                                                            preserveScroll: true,
-                                                        },
-                                                    )
+                                {terms.map((term) =>
+                                    editing === term.id ? (
+                                        <li key={term.id} className="p-4">
+                                            <Form
+                                                {...update.form([
+                                                    teamSlug,
+                                                    project.slug,
+                                                    term.id,
+                                                ])}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                                onSuccess={() =>
+                                                    setEditing(null)
                                                 }
+                                                className="grid gap-4"
                                             >
-                                                {t('Remove')}
-                                            </Button>
-                                        )}
-                                    </li>
-                                ))}
+                                                {({ errors, processing }) => (
+                                                    <>
+                                                        <input
+                                                            type="hidden"
+                                                            name="version"
+                                                            value={term.version}
+                                                        />
+                                                        <TermFields
+                                                            project={project}
+                                                            targets={targets}
+                                                            term={term}
+                                                            error={errors.term}
+                                                        />
+                                                        <div className="flex gap-2">
+                                                            <Button
+                                                                size="sm"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                            >
+                                                                {processing && (
+                                                                    <Spinner />
+                                                                )}
+                                                                {t('Save')}
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() =>
+                                                                    setEditing(
+                                                                        null,
+                                                                    )
+                                                                }
+                                                            >
+                                                                {t('Cancel')}
+                                                            </Button>
+                                                        </div>
+                                                    </>
+                                                )}
+                                            </Form>
+                                        </li>
+                                    ) : (
+                                        <li
+                                            key={term.id}
+                                            className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-sm"
+                                        >
+                                            <div className="space-y-1">
+                                                <p className="font-medium">
+                                                    {term.term}
+                                                </p>
+                                                <p className="text-muted-foreground">
+                                                    {targets
+                                                        .map(
+                                                            (tag) =>
+                                                                `${tag}: ${term.translations[tag] ?? t('keep as is')}`,
+                                                        )
+                                                        .join(' · ')}
+                                                </p>
+                                                {term.note && (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {term.note}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            {canUpdate && (
+                                                <div className="flex gap-2">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setEditing(term.id)
+                                                        }
+                                                    >
+                                                        {t('Edit')}
+                                                    </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            confirm(
+                                                                t(
+                                                                    'Remove :term?',
+                                                                    {
+                                                                        term: term.term,
+                                                                    },
+                                                                ),
+                                                            ) &&
+                                                            router.delete(
+                                                                destroy([
+                                                                    teamSlug,
+                                                                    project.slug,
+                                                                    term.id,
+                                                                ]),
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {t('Remove')}
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </li>
+                                    ),
+                                )}
                             </ul>
                         )}
                     </section>

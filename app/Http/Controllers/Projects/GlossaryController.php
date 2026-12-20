@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Projects;
 
 use App\Actions\Glossary\AddGlossaryTerm;
 use App\Actions\Glossary\RemoveGlossaryTerm;
+use App\Actions\Glossary\UpdateGlossaryTerm;
 use App\Audit\Actor;
+use App\Exceptions\VersionConflict;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProjectResource;
 use App\Models\GlossaryTerm;
@@ -28,7 +30,7 @@ class GlossaryController extends Controller
         return Inertia::render('projects/glossary', [
             'project' => (new ProjectResource($project))->resolve(),
             'terms' => GlossaryTerm::where('project_id', $project->id)->orderBy('term')->get()
-                ->map(fn (GlossaryTerm $term) => ['id' => $term->id, 'term' => $term->term, 'translations' => (object) $term->translations, 'note' => $term->note])
+                ->map(fn (GlossaryTerm $term) => ['id' => $term->id, 'term' => $term->term, 'translations' => (object) $term->translations, 'note' => $term->note, 'version' => $term->version])
                 ->values(),
             'canUpdate' => $request->user()->can('update', $project),
         ]);
@@ -48,6 +50,31 @@ class GlossaryController extends Controller
 
         try {
             $addTerm->handle($project, $data['term'], $data['translations'] ?? [], $data['note'] ?? null, Actor::user($request->user()));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['term' => __($exception->getMessage())]);
+        }
+
+        return back();
+    }
+
+    public function update(Request $request, string $currentTeam, string $project, string $term, UpdateGlossaryTerm $updateTerm): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+        $glossaryTerm = GlossaryTerm::where('project_id', $project->id)->where('_id', $term)->firstOrFail();
+
+        $data = $request->validate([
+            'term' => ['required', 'string', 'max:200'],
+            'translations' => ['array'],
+            'translations.*' => ['nullable', 'string', 'max:200'],
+            'note' => ['nullable', 'string', 'max:500'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $updateTerm->handle($project, $glossaryTerm, $data['term'], $data['translations'] ?? [], $data['note'] ?? null, $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['term' => __('Someone else changed this term. Reload to see their change.')]);
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['term' => __($exception->getMessage())]);
         }

@@ -14,7 +14,23 @@ import { index, show, webhooks as webhooksPage } from '@/routes/projects';
 import { destroy, store } from '@/routes/webhooks';
 import type { Project } from '@/types';
 
-type WebhookRow = { id: string; url: string; events: string[] };
+type Delivery = {
+    id: string;
+    action: string;
+    attempt: number;
+    succeeded: boolean;
+    response_status: number | null;
+    error: string | null;
+    duration_ms: number;
+    attempted_at: string;
+};
+
+type WebhookRow = {
+    id: string;
+    url: string;
+    events: string[];
+    deliveries: Delivery[];
+};
 
 type Props = {
     project: Project;
@@ -31,7 +47,8 @@ const EVENT_HINTS: Record<string, string> = {
 
 export default function ProjectWebhooks({ project, webhooks, events }: Props) {
     const t = useTranslations();
-    const teamSlug = usePage().props.currentTeam!.slug;
+    const { currentTeam, locale } = usePage().props;
+    const teamSlug = currentTeam!.slug;
     const [newSecret, setNewSecret] = useState<string | null>(null);
     const [copied, copy] = useClipboard();
 
@@ -190,6 +207,70 @@ export default function ProjectWebhooks({ project, webhooks, events }: Props) {
                                                     .map((name) => `${name}.*`)
                                                     .join(' · ')}
                                             </p>
+                                            <details className="text-xs">
+                                                <summary className="cursor-pointer text-muted-foreground">
+                                                    {t('Recent deliveries')} (
+                                                    {webhook.deliveries.length})
+                                                </summary>
+                                                {webhook.deliveries.length ===
+                                                0 ? (
+                                                    <p className="mt-2 text-muted-foreground">
+                                                        {t('Nothing sent yet.')}
+                                                    </p>
+                                                ) : (
+                                                    <ul className="mt-2 space-y-1 font-mono">
+                                                        {webhook.deliveries.map(
+                                                            (delivery) => (
+                                                                <li
+                                                                    key={
+                                                                        delivery.id
+                                                                    }
+                                                                    className="flex flex-wrap gap-x-3"
+                                                                >
+                                                                    <span
+                                                                        className={
+                                                                            delivery.succeeded
+                                                                                ? 'text-approved'
+                                                                                : 'text-destructive'
+                                                                        }
+                                                                    >
+                                                                        {delivery.succeeded
+                                                                            ? (delivery.response_status ??
+                                                                              'OK')
+                                                                            : (delivery.error ??
+                                                                              t(
+                                                                                  'Failed',
+                                                                              ))}
+                                                                    </span>
+                                                                    <span>
+                                                                        {
+                                                                            delivery.action
+                                                                        }
+                                                                    </span>
+                                                                    <span className="text-muted-foreground">
+                                                                        {t(
+                                                                            'try :n',
+                                                                            {
+                                                                                n: delivery.attempt,
+                                                                            },
+                                                                        )}{' '}
+                                                                        ·{' '}
+                                                                        {
+                                                                            delivery.duration_ms
+                                                                        }{' '}
+                                                                        ms ·{' '}
+                                                                        {new Date(
+                                                                            delivery.attempted_at,
+                                                                        ).toLocaleString(
+                                                                            locale,
+                                                                        )}
+                                                                    </span>
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ul>
+                                                )}
+                                            </details>
                                         </div>
                                         <Button
                                             variant="outline"

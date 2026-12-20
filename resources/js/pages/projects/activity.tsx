@@ -58,6 +58,7 @@ const ACTION_LABELS: Record<string, string> = {
     'project.delivery_changed': 'changed the delivery link of',
     'translation.ai_batch_completed': 'translated missing texts with AI in',
     'glossary.term_added': 'added the glossary term',
+    'glossary.term_updated': 'changed the glossary term',
     'glossary.term_removed': 'removed the glossary term',
     'api_token.created': 'created an API token',
     'api_token.revoked': 'revoked an API token',

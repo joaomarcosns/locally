@@ -27,6 +27,7 @@ use MongoDB\Laravel\Auth\User as Authenticatable;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property string|null $current_team_id
+ * @property bool|null $review_digest false when the person turned the daily review e-mail off
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team|null $currentTeam
@@ -41,6 +42,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasTeams, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
+    /** Missing means yes: the e-mail is on until the person turns it off. */
+    public function wantsReviewDigest(): bool
+    {
+        return $this->review_digest !== false;
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -49,6 +56,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     protected function casts(): array
     {
         return [
+            'review_digest' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',

@@ -15,9 +15,10 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property string $term in the base language
  * @property array<string, string> $translations agreed text by locale; absent means "keep the term as is"
  * @property string|null $note
+ * @property int $version
  * @property Carbon|null $created_at
  */
-#[Fillable(['project_id', 'term', 'translations', 'note'])]
+#[Fillable(['project_id', 'term', 'translations', 'note', 'version'])]
 class GlossaryTerm extends Model
 {
     /**

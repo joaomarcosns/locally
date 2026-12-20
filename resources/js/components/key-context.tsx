@@ -14,7 +14,7 @@ type Context = {
         translation: string | null;
         note: string | null;
     }[];
-    memory: { value: string; project: string; key: string }[];
+    memory: { value: string; project: string; key: string; score: number }[];
 };
 
 /**
@@ -118,7 +118,8 @@ export default function KeyContext({
                                         {match.value}
                                     </p>
                                     <p className="font-mono text-xs text-muted-foreground">
-                                        {match.project} · {match.key}
+                                        {match.score}% · {match.project} ·{' '}
+                                        {match.key}
                                     </p>
                                 </div>
                                 {canEdit &&
