@@ -164,3 +164,84 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* Developer docs (/docs): Markdown rendered by App\Support\DeveloperDocs. */
+@layer components {
+    .docs-content {
+        @apply text-[15px] leading-[26px] text-foreground/90;
+
+        & h1 {
+            @apply mb-4 font-display text-[34px] leading-[40px] font-semibold tracking-[-0.02em] text-foreground;
+        }
+        & h2 {
+            @apply mt-12 mb-3 scroll-mt-20 border-t border-border/70 pt-8 font-display text-[22px] leading-[30px] font-semibold tracking-[-0.01em] text-foreground;
+        }
+        & h3 {
+            @apply mt-8 mb-2 scroll-mt-20 text-[17px] font-semibold text-foreground;
+        }
+        & h2 .heading-anchor,
+        & h3 .heading-anchor {
+            @apply ml-2 text-muted-foreground/0 no-underline;
+        }
+        & h2:hover .heading-anchor,
+        & h3:hover .heading-anchor {
+            @apply text-muted-foreground/60;
+        }
+        & p,
+        & ul,
+        & ol,
+        & table,
+        & pre,
+        & blockquote {
+            @apply my-4;
+        }
+        & ul {
+            @apply list-disc pl-6;
+        }
+        & ol {
+            @apply list-decimal pl-6;
+        }
+        & li {
+            @apply my-1;
+        }
+        & a {
+            @apply text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand;
+        }
+        & strong {
+            @apply font-semibold text-foreground;
+        }
+        & :not(pre) > code {
+            @apply rounded border border-border/70 bg-muted px-1 py-0.5 font-mono text-[0.85em];
+        }
+        & pre {
+            @apply relative overflow-x-auto rounded-lg border border-border/70 bg-muted/60 p-4 font-mono text-[13px] leading-[21px];
+        }
+        & pre .copy-code {
+            @apply absolute top-2 right-2 rounded-md border bg-background px-2 py-0.5 font-sans text-[11.5px] text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus:opacity-100;
+        }
+        & pre:hover .copy-code {
+            @apply opacity-100;
+        }
+        & table {
+            @apply block w-full overflow-x-auto text-[13.5px] leading-[21px];
+        }
+        & th {
+            @apply border-b border-border px-3 py-2 text-left font-medium whitespace-nowrap text-foreground;
+        }
+        & td {
+            @apply border-b border-border/60 px-3 py-2 align-top;
+        }
+        & blockquote {
+            @apply rounded-lg border-l-4 border-border bg-muted/50 px-4 py-1 text-foreground/80;
+        }
+        & .callout-note,
+        & .callout-tip {
+            @apply border-brand bg-brand/5;
+        }
+        & .callout-warning,
+        & .callout-caution,
+        & .callout-important {
+            @apply border-amber-500 bg-amber-500/10;
+        }
+    }
+}

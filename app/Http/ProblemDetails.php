@@ -28,14 +28,29 @@ final class ProblemDetails
         429 => 'Too many requests',
     ];
 
+    /** Section slugs of docs/guides/errors.md, served at /docs/errors. */
+    private const TYPES = [
+        400 => 'bad-request',
+        401 => 'unauthenticated',
+        403 => 'forbidden',
+        404 => 'not-found',
+        405 => 'method-not-allowed',
+        413 => 'payload-too-large',
+        422 => 'validation-failed',
+        429 => 'too-many-requests',
+    ];
+
     /**
+     * @param  string|null  $type  a section of the errors page, such as version-conflict; defaults to the status's section
      * @param  array<string, mixed>  $extra
      * @param  array<string, string>  $headers
      */
-    public static function response(int $status, ?string $detail = null, string $type = 'about:blank', array $extra = [], array $headers = [], ?string $title = null): JsonResponse
+    public static function response(int $status, ?string $detail = null, ?string $type = null, array $extra = [], array $headers = [], ?string $title = null): JsonResponse
     {
+        $type ??= self::TYPES[$status] ?? ($status >= 500 ? 'server-error' : null);
+
         return new JsonResponse(array_filter([
-            'type' => $type,
+            'type' => $type === null ? 'about:blank' : route('docs.show', ['page' => 'errors']).'#'.$type,
             'title' => $title ?? self::TITLES[$status] ?? Response::$statusTexts[$status] ?? 'Error',
             'status' => $status,
             'detail' => $detail,

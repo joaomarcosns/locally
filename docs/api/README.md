@@ -302,11 +302,12 @@ parse them.
 
 ## Errors
 
-Errors use the Problem Details format (RFC 9457) with `Content-Type: application/problem+json`:
+Errors use the Problem Details format (RFC 9457) with `Content-Type: application/problem+json`. `type` links to
+the section of the [errors page](../guides/errors.md) that explains the error and what to do about it:
 
 ```json
 {
-    "type": "https://<your-locally-host>/docs/errors/version-conflict",
+    "type": "https://<your-locally-host>/docs/errors#version-conflict",
     "title": "The key changed since you read it",
     "status": 409,
     "detail": "Translation checkout:button.pay in pt-BR is at version 8; you sent expected_version 7.",

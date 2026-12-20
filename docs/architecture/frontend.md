@@ -84,6 +84,15 @@ Consequences worth knowing:
 
 All project pages sit inside the existing `{current_team}` route group, so `EnsureTeamMembership` protects them.
 
+### Developer docs
+
+**Implemented.** `docs/show` at `/docs/{page}` serves the integration guides to anyone, signed in or not, with
+no app sidebar. `App\Support\DeveloperDocs` lists the pages and renders their Markdown from `docs/guides/` and
+`docs/api/README.md` on each request: headings get anchors, GitHub alerts (`> [!NOTE]`) become callouts, links
+between the listed files stay on `/docs`, and links to any other repository file open GitHub. Raw HTML in the
+Markdown is escaped. To add a page, write the Markdown file and add it to `DeveloperDocs::PAGES`. API errors
+link here: each Problem Details `type` is `/docs/errors#<section>`.
+
 ## The translation editor
 
 **Implemented** in part: one target language at a time, inline editing with Enter, Shift+Enter, and Esc,

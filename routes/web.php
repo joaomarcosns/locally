@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DocsController;
 use App\Http\Controllers\Projects\ActivityController;
 use App\Http\Controllers\Projects\ApiTokenController;
 use App\Http\Controllers\Projects\ProjectController;
@@ -9,9 +10,15 @@ use App\Http\Controllers\Translations\ImportController;
 use App\Http\Controllers\Translations\ReviewController;
 use App\Http\Controllers\Translations\TranslationController;
 use App\Http\Middleware\EnsureTeamMembership;
+use App\Support\DeveloperDocs;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+// /docs/api and /docs/api.json stay with Scramble: only the known slugs match here.
+Route::get('docs/{page?}', [DocsController::class, 'show'])
+    ->whereIn('page', array_keys(DeveloperDocs::PAGES))
+    ->name('docs.show');
 
 Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class])
