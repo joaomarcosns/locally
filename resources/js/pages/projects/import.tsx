@@ -2,6 +2,7 @@ import { Form, Head, usePage, usePoll } from '@inertiajs/react';
 import { Download, FileUp } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Heading from '@/components/heading';
+import ImportPreview from '@/components/import-preview';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -281,6 +282,11 @@ export default function ProjectImport({
                                             </Select>
                                             <InputError message={errors.mode} />
                                         </div>
+
+                                        <ImportPreview
+                                            teamSlug={teamSlug}
+                                            projectSlug={project.slug}
+                                        />
 
                                         <Button disabled={processing}>
                                             {processing ? (

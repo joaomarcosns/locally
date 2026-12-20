@@ -54,6 +54,7 @@ const ACTION_LABELS: Record<string, string> = {
     'project.updated': 'changed the project settings',
     'project.locale_added': 'added a language',
     'project.locale_removed': 'removed a language',
+    'project.locale_access_changed': 'changed the languages of',
     'api_token.created': 'created an API token',
     'api_token.revoked': 'revoked an API token',
 };

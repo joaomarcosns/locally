@@ -11,15 +11,28 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
-import { index, settings, tokens, update } from '@/routes/projects';
+import {
+    index,
+    localeAccess,
+    settings,
+    tokens,
+    update,
+} from '@/routes/projects';
 import type { Project } from '@/types';
+
+type Member = { id: string; name: string; locales: string[] | null };
 
 type Props = {
     project: Project;
     canUpdate: boolean;
+    members: Member[];
 };
 
-export default function ProjectSettings({ project, canUpdate }: Props) {
+export default function ProjectSettings({
+    project,
+    canUpdate,
+    members,
+}: Props) {
     const t = useTranslations();
     const { currentTeam, locale } = usePage().props;
     const teamSlug = currentTeam!.slug;
@@ -183,6 +196,102 @@ export default function ProjectSettings({ project, canUpdate }: Props) {
                         </>
                     )}
                 </Form>
+
+                {canUpdate && members.length > 0 && (
+                    <section className="mt-12 max-w-2xl space-y-6 border-t border-border/70 pt-12">
+                        <Heading
+                            variant="small"
+                            title={t('Language access')}
+                            description={t(
+                                'Limit a member to some languages. Owners and admins always edit every language.',
+                            )}
+                        />
+                        <ul className="divide-y rounded-xl border bg-card">
+                            {members.map((member) => (
+                                <li key={member.id} className="p-4">
+                                    <Form
+                                        {...localeAccess.form([
+                                            teamSlug,
+                                            project.slug,
+                                            member.id,
+                                        ])}
+                                        key={`${member.id}-${project.version}`}
+                                        options={{ preserveScroll: true }}
+                                        className="grid gap-3"
+                                    >
+                                        {({ errors, processing }) => (
+                                            <>
+                                                <input
+                                                    type="hidden"
+                                                    name="version"
+                                                    value={project.version}
+                                                />
+                                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                                    <p className="font-medium">
+                                                        {member.name}
+                                                    </p>
+                                                    <label className="flex items-center gap-2 text-sm">
+                                                        <Checkbox
+                                                            name="all"
+                                                            value="1"
+                                                            defaultChecked={
+                                                                member.locales ===
+                                                                null
+                                                            }
+                                                        />
+                                                        {t('All languages')}
+                                                    </label>
+                                                </div>
+                                                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                                                    {project.locales.map(
+                                                        (tag) => (
+                                                            <label
+                                                                key={tag}
+                                                                className="flex items-center gap-2 text-sm"
+                                                            >
+                                                                <Checkbox
+                                                                    name="locales[]"
+                                                                    value={tag}
+                                                                    defaultChecked={
+                                                                        member.locales?.includes(
+                                                                            tag,
+                                                                        ) ??
+                                                                        false
+                                                                    }
+                                                                />
+                                                                <span className="font-mono text-xs">
+                                                                    {tag}
+                                                                </span>
+                                                            </label>
+                                                        ),
+                                                    )}
+                                                </div>
+                                                <InputError
+                                                    message={
+                                                        errors.locales ??
+                                                        errors.version
+                                                    }
+                                                />
+                                                <div>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={processing}
+                                                    >
+                                                        {processing && (
+                                                            <Spinner />
+                                                        )}
+                                                        {t('Save access')}
+                                                    </Button>
+                                                </div>
+                                            </>
+                                        )}
+                                    </Form>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 {canUpdate && (
                     <section className="mt-12 max-w-2xl space-y-6 border-t border-border/70 pt-12">

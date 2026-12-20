@@ -149,4 +149,31 @@ class ImportTest extends TestCase
             $this->assertSame($entries, TranslationFile::parse($file, $format), $format);
         }
     }
+
+    public function test_the_preview_shows_what_the_file_would_change_and_saves_nothing()
+    {
+        $this->import(json_encode(['checkout' => ['pay' => 'Pay', 'back' => 'Back']]));
+        $file = json_encode(['checkout' => ['pay' => 'Pay now', 'back' => 'Back', 'title' => 'Checkout', 'bad' => '{broken']]);
+        $preview = fn (string $mode, ?User $as = null) => $this->actingAs($as ?? $this->owner)->postJson(route('imports.preview', $this->params()), [
+            'file' => UploadedFile::fake()->createWithContent('en.json', $file),
+            'locale' => 'en',
+            'format' => 'json',
+            'mode' => $mode,
+        ]);
+
+        $preview('add_missing')->assertOk()->assertJsonPath('counts', ['created' => 1, 'updated' => 0, 'skipped' => 2, 'rejected' => 1]);
+        $preview('overwrite')
+            ->assertOk()
+            ->assertJsonPath('counts', ['created' => 1, 'updated' => 1, 'skipped' => 1, 'rejected' => 1])
+            ->assertJsonPath('rows.0', ['key' => 'checkout:pay', 'change' => 'updated', 'before' => 'Pay', 'after' => 'Pay now'])
+            ->assertJsonPath('rows.1.change', 'created')
+            ->assertJsonPath('rows.2.change', 'rejected');
+
+        $this->assertSame(2, TranslationKey::count());
+        $this->assertSame(1, Import::count());
+
+        $member = User::factory()->create();
+        $this->owner->currentTeam->addMember($member, TeamRole::Member);
+        $preview('overwrite', $member)->assertForbidden();
+    }
 }

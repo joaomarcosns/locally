@@ -49,6 +49,7 @@ type Props = {
     keys: Paginated<TranslationKeyRow>;
     canDeleteKeys: boolean;
     canSuggest: boolean;
+    editableLocales: string[] | null;
 };
 
 const STATES = [
@@ -72,6 +73,7 @@ export default function ProjectEditor({
     keys,
     canDeleteKeys,
     canSuggest,
+    editableLocales,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -81,6 +83,8 @@ export default function ProjectEditor({
         (tag) => tag !== project.base_locale,
     );
     const [search, setSearch] = useState(filters.search);
+    const canEdit = (tag: string) =>
+        editableLocales === null || editableLocales.includes(tag);
     const [openKeyId, setOpenKeyId] = useState<string | null>(null);
     // The open row comes from the latest props, so a save or restore shows in the panel at once.
     const openRow = keys.data.find((row) => row.id === openKeyId) ?? null;
@@ -406,6 +410,11 @@ export default function ProjectEditor({
                                                             project.base_locale
                                                         }
                                                         translation={row.base}
+                                                        readOnly={
+                                                            !canEdit(
+                                                                project.base_locale,
+                                                            )
+                                                        }
                                                         placeholder={t(
                                                             'Add the source text',
                                                         )}
@@ -421,6 +430,9 @@ export default function ProjectEditor({
                                                         keyId={row.id}
                                                         locale={locale}
                                                         translation={row.target}
+                                                        readOnly={
+                                                            !canEdit(locale)
+                                                        }
                                                         placeholder={t(
                                                             'Add translation',
                                                         )}
@@ -578,6 +590,7 @@ export default function ProjectEditor({
                 targetLocale={locale}
                 row={openRow}
                 canEdit={canDeleteKeys}
+                canEditLocale={canEdit}
                 onClose={() => setOpenKeyId(null)}
             />
         </>

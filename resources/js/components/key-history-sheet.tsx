@@ -44,6 +44,7 @@ type Props = {
     targetLocale: string;
     row: TranslationKeyRow | null;
     canEdit: boolean;
+    canEditLocale: (locale: string) => boolean;
     onClose: () => void;
 };
 
@@ -58,6 +59,7 @@ export default function KeyHistorySheet({
     targetLocale,
     row,
     canEdit,
+    canEditLocale,
     onClose,
 }: Props) {
     const t = useTranslations();
@@ -318,6 +320,7 @@ export default function KeyHistorySheet({
                                             typeof after === 'string' &&
                                             locale !== null &&
                                             locale in current &&
+                                            canEditLocale(locale) &&
                                             current[locale]?.value !== after;
                                         const Icon =
                                             event.actor.type === 'user'

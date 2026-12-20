@@ -18,12 +18,13 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property string $base_locale
  * @property list<string> $locales
  * @property array{require_review: bool} $settings
+ * @property array<string, list<string>>|null $locale_access languages each limited member may edit, by user id
  * @property int $version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
  */
-#[Fillable(['team_id', 'name', 'slug', 'base_locale', 'locales', 'settings', 'version'])]
+#[Fillable(['team_id', 'name', 'slug', 'base_locale', 'locales', 'settings', 'locale_access', 'version'])]
 class Project extends Model
 {
     protected function casts(): array
@@ -37,6 +38,16 @@ class Project extends Model
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    /**
+     * The languages a member may edit here, or null when they may edit all of them.
+     *
+     * @return list<string>|null
+     */
+    public function localesFor(string $userId): ?array
+    {
+        return $this->locale_access[$userId] ?? null;
     }
 
     public function requiresReview(): bool

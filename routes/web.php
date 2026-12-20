@@ -28,6 +28,7 @@ Route::prefix('{current_team}')
         Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
         Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
         Route::get('projects/{project}/settings', [ProjectController::class, 'settings'])->name('projects.settings');
+        Route::put('projects/{project}/locale-access/{member}', [ProjectController::class, 'localeAccess'])->name('projects.locale-access');
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::get('projects/{project}', [TranslationController::class, 'show'])->name('projects.show');
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
@@ -44,6 +45,7 @@ Route::prefix('{current_team}')
         Route::delete('projects/{project}/tokens/{token}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');
         Route::get('projects/{project}/import', [ImportController::class, 'index'])->name('projects.import');
         Route::post('projects/{project}/imports', [ImportController::class, 'store'])->name('imports.store');
+        Route::post('projects/{project}/imports/preview', [ImportController::class, 'preview'])->name('imports.preview');
         Route::get('projects/{project}/export/{locale}', [ImportController::class, 'export'])->name('projects.export');
         Route::post('projects/{project}/keys/{key}/translations/{locale}/approve', [ReviewController::class, 'approve'])->name('translations.approve');
     });
