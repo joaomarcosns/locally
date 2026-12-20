@@ -1,0 +1,21 @@
+{
+    "name": "locally-cli",
+    "version": "0.1.0",
+    "description": "Pull and push translations between your repository and a Locally project.",
+    "license": "MIT",
+    "bin": {
+        "locally": "bin/locally.js"
+    },
+    "files": [
+        "bin",
+        "src",
+        "README.md"
+    ],
+    "type": "module",
+    "scripts": {
+        "test": "node --test"
+    },
+    "engines": {
+        "node": ">=18"
+    }
+}
