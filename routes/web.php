@@ -7,6 +7,7 @@ use App\Http\Controllers\Projects\ApiTokenController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\Translations\ImportController;
+use App\Http\Controllers\Translations\KeyHistoryController;
 use App\Http\Controllers\Translations\ReviewController;
 use App\Http\Controllers\Translations\TranslationController;
 use App\Http\Middleware\EnsureTeamMembership;
@@ -32,6 +33,7 @@ Route::prefix('{current_team}')
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
         Route::post('projects/{project}/keys/suggest', [TranslationController::class, 'suggest'])->middleware('throttle:20,1')->name('keys.suggest');
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
+        Route::get('projects/{project}/keys/{key}/history', KeyHistoryController::class)->name('keys.history');
         Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
         Route::get('projects/{project}/review', [ReviewController::class, 'index'])->name('projects.review');
         Route::get('projects/{project}/activity', [ActivityController::class, 'index'])->name('projects.activity');
