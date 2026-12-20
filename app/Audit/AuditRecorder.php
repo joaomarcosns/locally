@@ -2,7 +2,9 @@
 
 namespace App\Audit;
 
+use App\Jobs\DeliverWebhook;
 use App\Models\AuditEvent;
+use App\Models\Webhook;
 use Illuminate\Support\Facades\App;
 
 /**
@@ -25,7 +27,7 @@ class AuditRecorder
         ?string $projectId = null,
         ?int $subjectVersion = null,
     ): AuditEvent {
-        return AuditEvent::create([
+        $event = AuditEvent::create([
             'occurred_at' => now(),
             'action' => $action,
             'actor' => $actor->toArray(),
@@ -37,6 +39,35 @@ class AuditRecorder
             'context' => $this->context(),
             'schema_version' => self::SCHEMA_VERSION,
         ]);
+
+        if ($projectId !== null) {
+            $this->notifyWebhooks($event);
+        }
+
+        return $event;
+    }
+
+    /**
+     * Queue a delivery to each of the project's webhooks that wants this event, once the transaction commits
+     * (a rolled-back change is never announced). The payload leaves out request context (IP, user agent).
+     */
+    private function notifyWebhooks(AuditEvent $event): void
+    {
+        $payload = [
+            'id' => $event->id,
+            'action' => $event->action,
+            'occurred_at' => $event->occurred_at->toIso8601ZuluString(),
+            'project_id' => $event->project_id,
+            'actor' => ['type' => $event->actor['type'], 'display' => $event->actor['display']],
+            'subject' => $event->subject,
+            'changes' => (object) $event->changes,
+        ];
+
+        foreach (Webhook::where('project_id', $event->project_id)->get() as $webhook) {
+            if ($webhook->wants($event->action)) {
+                DeliverWebhook::dispatch($webhook->id, $payload)->afterCommit();
+            }
+        }
     }
 
     /**

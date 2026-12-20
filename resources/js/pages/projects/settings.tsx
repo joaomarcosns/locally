@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, Webhook as WebhookIcon } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -17,6 +17,7 @@ import {
     settings,
     tokens,
     update,
+    webhooks,
 } from '@/routes/projects';
 import type { Project } from '@/types';
 
@@ -302,12 +303,20 @@ export default function ProjectSettings({
                                 'Create tokens for build pipelines, CLIs, apps, and agents that use the API.',
                             )}
                         />
-                        <Button variant="outline" asChild>
-                            <Link href={tokens([teamSlug, project.slug])}>
-                                <KeyRound />
-                                {t('API tokens')}
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" asChild>
+                                <Link href={tokens([teamSlug, project.slug])}>
+                                    <KeyRound />
+                                    {t('API tokens')}
+                                </Link>
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <Link href={webhooks([teamSlug, project.slug])}>
+                                    <WebhookIcon />
+                                    {t('Webhooks')}
+                                </Link>
+                            </Button>
+                        </div>
                     </section>
                 )}
             </div>

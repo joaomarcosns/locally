@@ -184,6 +184,8 @@ Authorization runs in two steps:
 | Job                                  | Why queued                                                                          |
 | ------------------------------------ | ----------------------------------------------------------------------------------- |
 | `ImportTranslations`                 | A file with thousands of keys. **Implemented**; one transaction per key.            |
+| `DeliverWebhook`                     | An HTTP call to someone else's server. **Implemented**; 5 tries with backoff.       |
+| Review digest mail                   | **Implemented** (`ReviewDigest`, queued), sent by `locally:review-digest` at 08:00. |
 | Team invitation mail                 | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`). |
 | Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them.        |
 
@@ -193,6 +195,39 @@ to keep the file.
 
 Jobs call Actions and pass `Actor::system()` or the user who started them. Failed jobs land in
 `failed_jobs` and can be retried with `php artisan queue:retry`.
+
+## Webhooks
+
+**Implemented.** Owners and admins add webhooks in project settings → Webhooks: an address and the event
+groups it wants (`translation`, `key`, `import`, `project`, matched on the action before the dot). Each
+`AuditRecorder::record` for a project queues `DeliverWebhook` for every matching webhook, after the transaction
+commits, so a rolled-back change is never announced. The body is the audit event without its request context:
+
+```json
+{
+    "id": "6b27…",
+    "action": "translation.updated",
+    "occurred_at": "2026-12-20T08:00:00Z",
+    "project_id": "665f…",
+    "actor": { "type": "user", "display": "Ana" },
+    "subject": {
+        "type": "translation_key",
+        "id": "665f…",
+        "label": "checkout:button.pay",
+        "locale": "pt-BR"
+    },
+    "changes": { "value": { "before": "Pagar", "after": "Pagar agora" } }
+}
+```
+
+Headers: `Locally-Event` (the action) and `Locally-Signature: t=<unix time>,v1=<hex>`, where `<hex>` is the
+HMAC-SHA256 of `<t>.<raw body>` with the webhook's secret (`whsec_…`, shown once, stored encrypted). Receivers
+should check the signature and reject old `t` values. Outside local development, addresses must be `https://`
+and resolve to public IPs when saved. **Open question:** a delivery log in the UI; today failures show only in
+`failed_jobs`.
+
+The daily review digest goes to each team's owners and admins, listing the projects with translations waiting
+for review (`draft`, `reviewed`, `outdated`). Teams with nothing waiting get no e-mail. There is no opt-out yet.
 
 ## Errors
 

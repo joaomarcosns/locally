@@ -57,6 +57,8 @@ const ACTION_LABELS: Record<string, string> = {
     'project.locale_access_changed': 'changed the languages of',
     'api_token.created': 'created an API token',
     'api_token.revoked': 'revoked an API token',
+    'webhook.created': 'added a webhook',
+    'webhook.deleted': 'deleted a webhook',
 };
 
 function text(value: unknown): string {

@@ -1,0 +1,256 @@
+import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Check, Copy, Plus, Webhook } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import Heading from '@/components/heading';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
+import { useClipboard } from '@/hooks/use-clipboard';
+import { useTranslations } from '@/hooks/use-translations';
+import { index, show, webhooks as webhooksPage } from '@/routes/projects';
+import { destroy, store } from '@/routes/webhooks';
+import type { Project } from '@/types';
+
+type WebhookRow = { id: string; url: string; events: string[] };
+
+type Props = {
+    project: Project;
+    webhooks: WebhookRow[];
+    events: string[];
+};
+
+const EVENT_HINTS: Record<string, string> = {
+    translation: 'A text is saved, reviewed, or approved.',
+    key: 'A key is added, changed, deleted, or restored.',
+    import: 'An import finishes.',
+    project: 'Project settings or languages change.',
+};
+
+export default function ProjectWebhooks({ project, webhooks, events }: Props) {
+    const t = useTranslations();
+    const teamSlug = usePage().props.currentTeam!.slug;
+    const [newSecret, setNewSecret] = useState<string | null>(null);
+    const [copied, copy] = useClipboard();
+
+    // The signing secret arrives once, as flashed data.
+    useEffect(
+        () =>
+            router.on('flash', (event) => {
+                const secret = (event as CustomEvent).detail?.flash?.newSecret;
+
+                if (typeof secret === 'string') {
+                    setNewSecret(secret);
+                }
+            }),
+        [],
+    );
+
+    return (
+        <>
+            <Head title={t('Webhooks')} />
+
+            <div className="mx-auto w-full max-w-[1080px] px-5 py-8 lg:px-10 lg:py-12">
+                <header className="space-y-1.5">
+                    <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-brand uppercase">
+                        {project.slug}
+                    </p>
+                    <h1 className="font-display text-[30px] leading-[36px] font-semibold tracking-[-0.025em] lg:text-[34px] lg:leading-[40px]">
+                        {t('Webhooks')}
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        {t(
+                            'Locally sends a signed POST to each address when something changes in this project.',
+                        )}
+                    </p>
+                </header>
+
+                <div className="mt-10 max-w-2xl space-y-12">
+                    {newSecret && (
+                        <div
+                            role="status"
+                            className="space-y-3 rounded-xl border border-brand/40 bg-brand/5 p-4"
+                        >
+                            <p className="text-sm font-medium">
+                                {t(
+                                    'Copy this signing secret now. It will not be shown again.',
+                                )}
+                            </p>
+                            <div className="flex gap-2">
+                                <Input
+                                    readOnly
+                                    value={newSecret}
+                                    className="font-mono text-xs"
+                                    onFocus={(event) => event.target.select()}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => copy(newSecret)}
+                                >
+                                    {copied === newSecret ? (
+                                        <Check />
+                                    ) : (
+                                        <Copy />
+                                    )}
+                                    {copied === newSecret
+                                        ? t('Copied')
+                                        : t('Copy')}
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+
+                    <section className="space-y-6">
+                        <Heading variant="small" title={t('New webhook')} />
+                        <Form
+                            {...store.form([teamSlug, project.slug])}
+                            resetOnSuccess
+                            options={{ preserveScroll: true }}
+                            className="space-y-5"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="url">
+                                            {t('Address')}
+                                        </Label>
+                                        <Input
+                                            id="url"
+                                            name="url"
+                                            type="url"
+                                            required
+                                            placeholder="https://example.com/hooks/locally"
+                                        />
+                                        <InputError message={errors.url} />
+                                    </div>
+                                    <fieldset className="grid gap-3">
+                                        <legend className="mb-3 text-sm font-medium">
+                                            {t('Events')}
+                                        </legend>
+                                        {events.map((name) => (
+                                            <label
+                                                key={name}
+                                                className="flex items-start gap-3 text-sm"
+                                            >
+                                                <Checkbox
+                                                    name="events[]"
+                                                    value={name}
+                                                    defaultChecked={
+                                                        name === 'translation'
+                                                    }
+                                                    className="mt-0.5"
+                                                />
+                                                <span>
+                                                    <span className="font-mono text-xs">
+                                                        {name}.*
+                                                    </span>
+                                                    <span className="block text-muted-foreground">
+                                                        {t(
+                                                            EVENT_HINTS[name] ??
+                                                                '',
+                                                        )}
+                                                    </span>
+                                                </span>
+                                            </label>
+                                        ))}
+                                        <InputError message={errors.events} />
+                                    </fieldset>
+                                    <Button disabled={processing}>
+                                        {processing ? <Spinner /> : <Plus />}
+                                        {t('Add webhook')}
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    </section>
+
+                    <section className="space-y-4 border-t border-border/70 pt-12">
+                        <Heading variant="small" title={t('Webhooks')} />
+                        {webhooks.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">
+                                {t('No webhooks yet.')}
+                            </p>
+                        ) : (
+                            <ul className="divide-y rounded-xl border bg-card">
+                                {webhooks.map((webhook) => (
+                                    <li
+                                        key={webhook.id}
+                                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                                    >
+                                        <div className="min-w-0 space-y-1">
+                                            <p className="flex items-center gap-2 font-medium break-all">
+                                                <Webhook className="size-4 shrink-0 text-muted-foreground" />
+                                                {webhook.url}
+                                            </p>
+                                            <p className="font-mono text-xs text-muted-foreground">
+                                                {webhook.events
+                                                    .map((name) => `${name}.*`)
+                                                    .join(' · ')}
+                                            </p>
+                                        </div>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                if (
+                                                    confirm(
+                                                        t(
+                                                            'Delete the webhook for :url?',
+                                                            {
+                                                                url: webhook.url,
+                                                            },
+                                                        ),
+                                                    )
+                                                ) {
+                                                    router.delete(
+                                                        destroy([
+                                                            teamSlug,
+                                                            project.slug,
+                                                            webhook.id,
+                                                        ]),
+                                                        {
+                                                            preserveScroll: true,
+                                                        },
+                                                    );
+                                                }
+                                            }}
+                                        >
+                                            {t('Delete')}
+                                        </Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                </div>
+            </div>
+        </>
+    );
+}
+
+ProjectWebhooks.layout = (props: {
+    currentTeam?: { slug: string } | null;
+    project: Project;
+}) => ({
+    breadcrumbs: [
+        {
+            title: 'Projects',
+            href: props.currentTeam ? index(props.currentTeam.slug) : '/',
+        },
+        {
+            title: props.project.name,
+            href: props.currentTeam
+                ? show([props.currentTeam.slug, props.project.slug])
+                : '/',
+        },
+        {
+            title: 'Webhooks',
+            href: props.currentTeam
+                ? webhooksPage([props.currentTeam.slug, props.project.slug])
+                : '/',
+        },
+    ],
+});
