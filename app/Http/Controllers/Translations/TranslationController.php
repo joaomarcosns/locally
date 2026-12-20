@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Translations;
 use Anthropic\Core\Exceptions\AnthropicException;
 use App\Actions\Translations\CreateKey;
 use App\Actions\Translations\DeleteKey;
+use App\Actions\Translations\RestoreKey;
 use App\Actions\Translations\SaveTranslation;
 use App\Actions\Translations\SuggestTranslations;
 use App\Actions\Translations\UpdateKey;
@@ -15,6 +16,7 @@ use App\Http\Requests\Translations\CreateKeyRequest;
 use App\Http\Requests\Translations\SaveTranslationRequest;
 use App\Http\Resources\ProjectResource;
 use App\Http\Resources\TranslationKeyResource;
+use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
@@ -46,6 +48,7 @@ class TranslationController extends Controller
         $locale = in_array($request->query('locale'), $targets, true) ? $request->query('locale') : ($targets[0] ?? $project->base_locale);
         $state = in_array($request->query('state'), self::STATES, true) ? $request->query('state') : null;
         $search = trim((string) $request->query('search'));
+        $tag = is_string($request->query('tag')) && preg_match(TranslationKey::TAG_PATTERN, $request->query('tag')) ? $request->query('tag') : null;
 
         $query = TranslationKey::where('project_id', $project->id);
 
@@ -53,6 +56,10 @@ class TranslationController extends Controller
             $query->whereNull("translations.$locale");
         } elseif ($state !== null) {
             $query->where("translations.$locale.state", $state);
+        }
+
+        if ($tag !== null) {
+            $query->where('tags', $tag);
         }
 
         if ($search !== '') {
@@ -72,7 +79,7 @@ class TranslationController extends Controller
             'project' => (new ProjectResource($project))->resolve(),
             // Not "locale": that shared prop is the interface language.
             'targetLocale' => $locale,
-            'filters' => ['state' => $state, 'search' => $search],
+            'filters' => ['state' => $state, 'search' => $search, 'tag' => $tag],
             'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
             // Changing or deleting a key (not its translations) is for people who can change the project.
             'canDeleteKeys' => $request->user()->can('update', $project),
@@ -181,11 +188,13 @@ class TranslationController extends Controller
         $data = $request->validate([
             'description' => ['nullable', 'string', 'max:1000'],
             'max_length' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'tags' => ['nullable', 'array', 'max:'.TranslationKey::MAX_TAGS],
+            'tags.*' => ['string', 'regex:'.TranslationKey::TAG_PATTERN],
             'version' => ['required', 'integer', 'min:1'],
         ]);
 
         try {
-            $updateKey->handle($project, $translationKey, $data['description'] ?? null, $data['max_length'] ?? null, $data['version'], Actor::user($request->user()));
+            $updateKey->handle($project, $translationKey, $data['description'] ?? null, $data['max_length'] ?? null, $data['tags'] ?? [], $data['version'], Actor::user($request->user()));
         } catch (VersionConflict) {
             throw ValidationException::withMessages(['version' => __('Someone else changed this key while you were editing. Review their change and try again.')]);
         }
@@ -204,6 +213,28 @@ class TranslationController extends Controller
         $deleteKey->handle($project, $translationKey, Actor::user($request->user()));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key deleted.', ['key' => $translationKey->label()])]);
+
+        return back();
+    }
+
+    /**
+     * Recreate a deleted key from its key.deleted event on the activity page.
+     */
+    public function restoreKey(Request $request, string $currentTeam, string $project, string $event, RestoreKey $restoreKey): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+        $deletion = AuditEvent::where('project_id', $project->id)->where('_id', $event)->where('action', 'key.deleted')->firstOrFail();
+
+        try {
+            $key = $restoreKey->handle($project, $deletion, Actor::user($request->user()));
+        } catch (InvalidArgumentException) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('The project already has a key named :key.', ['key' => $deletion->subject['label']])]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key restored.', ['key' => $key->label()])]);
 
         return back();
     }

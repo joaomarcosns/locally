@@ -8,6 +8,7 @@ import {
     Search,
     Settings,
     Trash2,
+    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CreateKeyModal from '@/components/create-key-modal';
@@ -39,7 +40,7 @@ type Paginated<T> = {
     next_page_url: string | null;
 };
 
-type Filters = { state: string | null; search: string };
+type Filters = { state: string | null; search: string; tag: string | null };
 
 type Props = {
     project: Project;
@@ -85,6 +86,7 @@ export default function ProjectEditor({
                     locale,
                     state: filters.state,
                     search: filters.search || null,
+                    tag: filters.tag,
                     ...next,
                 },
             }),
@@ -131,7 +133,8 @@ export default function ProjectEditor({
         </CreateKeyModal>
     );
 
-    const filtering = filters.state !== null || filters.search !== '';
+    const filtering =
+        filters.state !== null || filters.search !== '' || filters.tag !== null;
 
     return (
         <>
@@ -246,6 +249,20 @@ export default function ProjectEditor({
                                     </button>
                                 ))}
                             </div>
+
+                            {filters.tag && (
+                                <button
+                                    type="button"
+                                    onClick={() => visit({ tag: null })}
+                                    aria-label={t('Remove the :tag filter', {
+                                        tag: filters.tag,
+                                    })}
+                                    className="flex h-9 items-center gap-1.5 rounded-md border bg-brand-soft px-3 font-mono text-xs text-brand"
+                                >
+                                    #{filters.tag}
+                                    <X className="size-3.5" />
+                                </button>
+                            )}
                         </div>
 
                         {keys.data.length === 0 ? (
@@ -324,6 +341,30 @@ export default function ProjectEditor({
                                                         </span>
                                                         {row.key}
                                                     </button>
+                                                    {row.tags.length > 0 && (
+                                                        <p className="mt-1 flex flex-wrap gap-1">
+                                                            {row.tags.map(
+                                                                (tag) => (
+                                                                    <button
+                                                                        key={
+                                                                            tag
+                                                                        }
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            visit(
+                                                                                {
+                                                                                    tag,
+                                                                                },
+                                                                            )
+                                                                        }
+                                                                        className="rounded border px-1 font-mono text-[11px] text-muted-foreground hover:border-brand/40 hover:text-brand"
+                                                                    >
+                                                                        #{tag}
+                                                                    </button>
+                                                                ),
+                                                            )}
+                                                        </p>
+                                                    )}
                                                     {row.description && (
                                                         <p className="mt-1 text-xs text-muted-foreground">
                                                             {row.description}

@@ -26,6 +26,11 @@ Route::prefix('projects/{project}')->name('api.v1.')->group(function () {
         Route::get('imports/{import}', [ImportController::class, 'show'])->name('imports.show');
     });
 
+    Route::middleware(['api.token:keys:delete', 'throttle:api-token'])->group(function () {
+        Route::delete('keys/{key}', [KeyController::class, 'destroy'])->name('keys.destroy');
+        Route::post('keys/{key}/restore', [KeyController::class, 'restore'])->name('keys.restore');
+    });
+
     Route::middleware(['api.token:audit:read', 'throttle:api-token'])->group(function () {
         Route::get('audit-events', [AuditEventController::class, 'index'])->name('audit-events.index');
     });

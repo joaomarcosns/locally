@@ -129,10 +129,11 @@ The central collection. One document is one key in one project, with all its loc
 
 **Implemented** for keys, descriptions, and translations (`App\Models\TranslationKey`, Actions in
 `app/Actions/Translations`), and `max_length` (set when the key is created, or by owners and admins in the
-editor's key panel through `UpdateKey`, which bumps the key `version` and records `key.updated`). `tags` and
-renaming are still planned. **Decided:** deleting a key
-removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description and
-every translation, so it can be recreated, and the unique index stays simple.
+editor's key panel through `UpdateKey`, which bumps the key `version` and records `key.updated`). `tags` work the
+same way (lowercase `[a-z0-9_-]`, up to 20 per key). Renaming is still planned. **Decided:** deleting a key
+removes the document instead of setting `deleted_at`; the `key.deleted` audit event keeps its description,
+`max_length`, tags, and every translation, so `RestoreKey` can recreate it under the same `_id` (its history
+continues) and the unique index stays simple. Restored texts start again at version 1.
 
 ```json
 {
@@ -366,6 +367,6 @@ keys, and tokens (tokens must stop working at once) needs a decision before proj
 
 ## Soft deletes
 
-`teams` (already, in the starter kit) and `translation_keys` and `projects` (planned) use `deleted_at`.
-Soft-deleted keys are excluded from the editor and from exports but keep their history. Purging is an
+`teams` (already, in the starter kit) and `projects` (planned) use `deleted_at`. `translation_keys` do not: a
+deleted key is removed and restored from its audit event (see [translation_keys](#translation_keys)). Purging is an
 explicit, audited admin action. **Open question:** retention period before automatic purge.

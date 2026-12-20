@@ -3,18 +3,23 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Translations\CreateKey;
+use App\Actions\Translations\DeleteKey;
+use App\Actions\Translations\RestoreKey;
 use App\Actions\Translations\SaveTranslation;
 use App\Exceptions\VersionConflict;
 use App\Http\ProblemDetails;
 use App\Http\Resources\Api\V1\KeyResource;
+use App\Models\AuditEvent;
 use App\Models\TranslationKey;
 use App\Rules\IcuMessageRule;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use MongoDB\BSON\Regex;
 use MongoDB\BSON\UTCDateTime;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class KeyController extends ApiController
 {
@@ -28,6 +33,8 @@ class KeyController extends ApiController
         $project = $this->project($request);
         $filters = $request->validate([
             'namespace' => ['nullable', 'string', 'max:64'],
+            'tag' => ['nullable'],
+            'tag.*' => ['string'],
             'missing' => ['nullable', 'string'],
             'state' => ['nullable', 'string', 'regex:/^[A-Za-z0-9-]+:(draft|approved|outdated)$/'],
             'updated_since' => ['nullable', 'date'],
@@ -40,6 +47,11 @@ class KeyController extends ApiController
 
         if (isset($filters['namespace'])) {
             $query->where('namespace', $filters['namespace']);
+        }
+
+        // Repeat ?tag[]= for keys that have every tag.
+        foreach ((array) ($filters['tag'] ?? []) as $tag) {
+            $query->where('tags', (string) $tag);
         }
 
         if (isset($filters['missing']) && in_array($filters['missing'], $project->locales, true)) {
@@ -99,6 +111,8 @@ class KeyController extends ApiController
             'key' => ['required', 'string', 'max:200', 'regex:'.TranslationKey::KEY_PATTERN],
             'description' => ['nullable', 'string', 'max:1000'],
             'max_length' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'tags' => ['nullable', 'array', 'max:'.TranslationKey::MAX_TAGS],
+            'tags.*' => ['string', 'regex:'.TranslationKey::TAG_PATTERN],
             'translations' => ['nullable', 'array'],
             'translations.*' => ['nullable', 'string', 'max:10000', new IcuMessageRule],
         ]);
@@ -125,6 +139,7 @@ class KeyController extends ApiController
                 $this->actor($request),
                 array_diff_key($translations, [$project->base_locale => true]),
                 $data['max_length'] ?? null,
+                $data['tags'] ?? [],
             );
         } catch (InvalidArgumentException) {
             // Someone created it between the check and the write.
@@ -178,5 +193,44 @@ class KeyController extends ApiController
                 str_contains($exception->getMessage(), 'locale') ? 'locale' : 'value' => $exception->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * Delete a key.
+     *
+     * Scope: `keys:delete`. Removes the key and its translations from exports and the editor. The `key.deleted`
+     * audit event keeps its content, so `POST …/restore` can bring it back. Returns `204`.
+     */
+    public function destroy(Request $request, string $project, string $key, DeleteKey $deleteKey): Response
+    {
+        $project = $this->project($request);
+        $deleteKey->handle($project, $this->key($project, $key), $this->actor($request));
+
+        return response()->noContent();
+    }
+
+    /**
+     * Restore a deleted key.
+     *
+     * Scope: `keys:delete`. Recreates the key from its latest deletion, with the same id, description, tags,
+     * and texts (texts in languages the project no longer has are left out). Returns `201` with the key,
+     * `404` if the key was never deleted, or `409` if a key with that name exists again.
+     */
+    public function restore(Request $request, string $project, string $key, RestoreKey $restoreKey): JsonResponse
+    {
+        $project = $this->project($request);
+        $deletion = AuditEvent::where('project_id', $project->id)
+            ->where('action', 'key.deleted')
+            ->where('subject.label', $key)
+            ->orderByDesc('occurred_at')
+            ->first() ?? throw new NotFoundHttpException("No deleted key {$key}.");
+
+        try {
+            $restored = $restoreKey->handle($project, $deletion, $this->actor($request));
+        } catch (InvalidArgumentException) {
+            return ProblemDetails::response(409, "Key {$key} exists again. Delete it first to restore the old one.", type: 'key-exists', title: 'The key already exists');
+        }
+
+        return (new KeyResource($restored))->response()->setStatusCode(201);
     }
 }

@@ -37,6 +37,7 @@ class TranslationKeyResource extends JsonResource
             'description' => $this->description,
             'version' => $this->version,
             'max_length' => $this->max_length,
+            'tags' => $this->tags ?? [],
             'base' => $base ? $this->shape($base) : null,
             'target' => $target ? $this->shape($target) : null,
             'variables' => $baseArguments,

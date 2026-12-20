@@ -14,15 +14,18 @@ class UpdateKey
     public function __construct(private AuditRecorder $audit) {}
 
     /**
-     * Change a key's instructions for translators: its description and maximum length.
+     * Change a key's instructions for translators: its description, maximum length, and tags.
+     *
+     * @param  list<string>  $tags
      *
      * @throws VersionConflict when someone changed the key first
      */
-    public function handle(Project $project, TranslationKey $key, ?string $description, ?int $maxLength, int $expectedVersion, Actor $actor): TranslationKey
+    public function handle(Project $project, TranslationKey $key, ?string $description, ?int $maxLength, array $tags, int $expectedVersion, Actor $actor): TranslationKey
     {
-        return DB::transaction(function () use ($project, $key, $description, $maxLength, $expectedVersion, $actor) {
-            $before = ['description' => $key->description, 'max_length' => $key->max_length];
-            $after = ['description' => $description, 'max_length' => $maxLength];
+        return DB::transaction(function () use ($project, $key, $description, $maxLength, $tags, $expectedVersion, $actor) {
+            $tags = array_values(array_unique($tags));
+            $before = ['description' => $key->description, 'max_length' => $key->max_length, 'tags' => $key->tags ?? []];
+            $after = ['description' => $description, 'max_length' => $maxLength, 'tags' => $tags];
 
             // Conditional on the key version, so a concurrent change is reported instead of overwritten.
             $matched = TranslationKey::where('_id', $key->id)

@@ -26,6 +26,7 @@ class ActivityController extends Controller
         'key.created',
         'key.updated',
         'key.deleted',
+        'key.restored',
         'import.completed',
         'project.created',
         'project.updated',
@@ -85,6 +86,7 @@ class ActivityController extends Controller
             ],
             'actions' => self::ACTIONS,
             'actors' => $this->actors($project),
+            'canRestoreKeys' => $request->user()->can('update', $project),
         ]);
     }
 
