@@ -115,7 +115,7 @@ Why MongoDB only is explained in [decision 0001](docs/decisions/0001-mongodb-onl
 
 ### Requirements
 
-- PHP 8.3 or newer with the `mongodb` extension (`pecl install mongodb`)
+- PHP 8.4 or newer with the `mongodb` extension (`pecl install mongodb`)
 - Composer and Node.js 22
 - Docker, for MongoDB, Redis and Mailpit
 
@@ -155,6 +155,11 @@ This starts the app, the queue worker, the logs and Vite together. Then open:
 | http://localhost:8000/docs/api | Generated API reference                   |
 
 To create a test user (`test@example.com`, password `password`), run `php artisan db:seed`.
+
+### Run in production
+
+`docker compose -f compose.prod.yaml up -d --build` runs the app, queue worker, scheduler, MongoDB and Redis on
+one server, with `/health` for monitors and optional Sentry. See [self-hosting](docs/guides/self-hosting.md).
 
 ### AI suggestions (optional)
 
