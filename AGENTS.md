@@ -73,3 +73,5 @@ Run `composer ci:check` before declaring a change done.
 | `lang/`                                        | Interface translations: `pt_BR.json` keyed by English text, `pt_BR/*.php` for messages.    |
 | `docs/`                                        | Architecture, API contract, decisions.                                                     |
 | `packages/cli`                                 | The `locally` CLI (Node, no dependencies); its tests run in `composer ci:check`.           |
+| `packages/js`                                  | `locally-js`, the runtime SDK and React hook; its tests run in `composer ci:check`.        |
+| `packages/flutter`                             | The Dart/Flutter runtime SDK; not run in CI (needs the Dart SDK).                          |

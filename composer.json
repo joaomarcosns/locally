@@ -70,6 +70,7 @@
             "npm run check",
             "npm run types:check",
             "npm --prefix packages/cli test",
+            "npm --prefix packages/js test",
             "@test"
         ],
         "types:check": [

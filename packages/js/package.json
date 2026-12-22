@@ -1,0 +1,35 @@
+{
+    "name": "locally-js",
+    "version": "0.1.0",
+    "description": "Load Locally translations at runtime from the delivery link, with caching and a React hook.",
+    "license": "MIT",
+    "files": [
+        "src",
+        "README.md"
+    ],
+    "type": "module",
+    "exports": {
+        ".": {
+            "types": "./src/index.d.ts",
+            "default": "./src/index.js"
+        },
+        "./react": {
+            "types": "./src/react.d.ts",
+            "default": "./src/react.js"
+        }
+    },
+    "scripts": {
+        "test": "node --test"
+    },
+    "peerDependencies": {
+        "react": ">=18"
+    },
+    "peerDependenciesMeta": {
+        "react": {
+            "optional": true
+        }
+    },
+    "engines": {
+        "node": ">=18"
+    }
+}

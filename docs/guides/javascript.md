@@ -17,6 +17,9 @@ const url = `https://locally.example.com/api/v1/delivery/${DELIVERY_KEY}/${local
 const messages = await fetch(url).then((response) => response.json());
 ```
 
+Or use [`locally-js`](../../packages/js/README.md), which adds the `ETag` cache, offline fallback and a React
+hook (`useLocally`).
+
 Ship the pulled files below as the fallback for the first start and for when the network is down.
 
 ## Pull translations
