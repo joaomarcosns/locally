@@ -5,10 +5,14 @@ return [
     'confirmed' => 'A confirmação de :attribute não confere.',
     'current_password' => 'A senha está incorreta.',
     'email' => 'O campo :attribute deve ser um endereço de e-mail válido.',
+    'file' => 'O campo :attribute deve ser um arquivo.',
+    'image' => 'O campo :attribute deve ser uma imagem.',
     'lowercase' => 'O campo :attribute deve estar em letras minúsculas.',
     'max' => [
+        'file' => 'O campo :attribute não pode ter mais de :max kilobytes.',
         'string' => 'O campo :attribute não pode ter mais de :max caracteres.',
     ],
+    'mimes' => 'O campo :attribute deve ser um arquivo do tipo: :values.',
     'min' => [
         'string' => 'O campo :attribute deve ter pelo menos :min caracteres.',
     ],
@@ -30,5 +34,6 @@ return [
         'password' => 'senha',
         'password_confirmation' => 'confirmação de senha',
         'recovery_code' => 'código de recuperação',
+        'screenshot' => 'screenshot',
     ],
 ];

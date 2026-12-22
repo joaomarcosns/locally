@@ -31,7 +31,8 @@ When you build a **Planned** item, update its marker in the same change.
 5. [Frontend](architecture/frontend.md): React with Inertia, pages, the translation editor, typed routes.
 6. [Public API](api/README.md): how apps, CLIs, CI pipelines, and agents read and write translations.
    The [guides](guides/getting-started.md) show it per stack (Laravel, JavaScript, Flutter, Android, iOS, CI) and
-   explain every [error](guides/errors.md); the app serves them at `/docs`.
+   explain every [error](guides/errors.md); the app serves them at `/docs`. [Self-hosting](guides/self-hosting.md)
+   covers the Docker image, health checks and error reporting.
 7. [Decision records](decisions/): why the big choices were made and what they cost.
 
 The repository root also has [`AGENTS.md`](../AGENTS.md), the short working agreement for anyone,

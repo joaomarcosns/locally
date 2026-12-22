@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Screenshot Disk
+    |--------------------------------------------------------------------------
+    |
+    | Where key screenshots are kept. Files are written private and served only
+    | through an authorized route, so never point this at a public disk or bucket.
+    |
+    */
+
+    'screenshots' => env('SCREENSHOTS_DISK', 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |
