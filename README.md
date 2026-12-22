@@ -62,7 +62,7 @@ translate them per locale, review them, and ship them to your apps through one A
   push keys, update texts with version checks, run imports, and delete or restore keys. Project tokens
   carry only the scopes they need and can be revoked at once.
 - **CLI.** `locally pull` and `locally push` sync your repository's language files with a project, in one
-  line each in CI. See [`packages/cli`](packages/cli/README.md).
+  line each in CI, and `locally scan` fails a pull request whose code uses a key the project lacks. See [`packages/cli`](packages/cli/README.md).
 - **Delivery link (over the air).** A public, read-only URL per language that apps fetch at runtime, so
   approved texts reach users without a new release. No token in the app; the link can be replaced or turned
   off at any time.
@@ -188,7 +188,8 @@ Add `locally.json` to your app's repository, set `LOCALLY_TOKEN` to an API token
 npx locally-cli pull
 ```
 
-`npx locally-cli push` uploads the base-language file and waits for the import. See
+`npx locally-cli push` uploads the base-language file and waits for the import, and `npx locally-cli scan`
+lists keys your code uses that the project lacks (and keys nothing uses). See
 [`packages/cli`](packages/cli/README.md).
 
 ### Use the API (optional)
