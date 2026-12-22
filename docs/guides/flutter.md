@@ -136,6 +136,12 @@ Texts with variables become methods with one parameter per variable. If `flutter
 placeholder's type, add it to the template file under `@<name>`, for example
 `"@shopCartItems": {"placeholders": {"count": {"type": "int"}}}`. The pull script keeps these blocks.
 
+## Load texts at runtime
+
+To update texts without a store release, turn on the delivery link in project settings and use the Dart package
+in [`packages/flutter`](../../packages/flutter/README.md). It caches the last copy with its `ETag` and falls back to
+the texts you ship when offline.
+
 ## Simpler alternative: easy_localization
 
 If your texts have no plurals, [easy_localization](https://pub.dev/packages/easy_localization) reads Locally's

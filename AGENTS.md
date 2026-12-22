@@ -25,6 +25,8 @@ with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). 
 | Fix PHP formatting                                        | `composer lint`                                                                   |
 | Frontend lint and format check                            | `npm run check`                                                                   |
 | Frontend type check                                       | `npm run types:check`                                                             |
+| Frontend unit tests (Vitest, `resources/js/**/*.test.ts`) | `npm test`                                                                        |
+| End-to-end tests in a browser (after `npm run build`)     | `npm run e2e` (first time: `npx playwright install chromium`)                     |
 | Everything CI runs                                        | `composer ci:check`                                                               |
 
 Run `composer ci:check` before declaring a change done.
@@ -73,3 +75,5 @@ Run `composer ci:check` before declaring a change done.
 | `lang/`                                        | Interface translations: `pt_BR.json` keyed by English text, `pt_BR/*.php` for messages.    |
 | `docs/`                                        | Architecture, API contract, decisions.                                                     |
 | `packages/cli`                                 | The `locally` CLI (Node, no dependencies); its tests run in `composer ci:check`.           |
+| `packages/js`                                  | `locally-js`, the runtime SDK and React hook; its tests run in `composer ci:check`.        |
+| `packages/flutter`                             | The Dart/Flutter runtime SDK; not run in CI (needs the Dart SDK).                          |

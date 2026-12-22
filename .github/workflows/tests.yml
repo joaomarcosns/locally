@@ -67,6 +67,10 @@ jobs:
         working-directory: packages/cli
         run: npm pack --dry-run
 
+      - name: Check the JavaScript SDK package contents
+        working-directory: packages/js
+        run: npm pack --dry-run
+
       - name: Upload Laravel logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -107,3 +111,52 @@ jobs:
       # (GitHub's dependency-review action needs the repository's dependency graph, which is turned off.)
       - name: Audit npm packages
         run: npm audit --audit-level=high
+
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.6'
+          tools: composer:v2
+          coverage: none
+          extensions: mongodb
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Start MongoDB
+        run: docker compose up -d --wait mongo
+
+      # Installs dependencies, creates .env and the app key, and builds the frontend.
+      - name: Setup Application
+        run: composer setup
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Uses its own database (locally_e2e), reset before the run; see playwright.config.ts.
+      - name: Run end-to-end tests
+        run: npm run e2e
+
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

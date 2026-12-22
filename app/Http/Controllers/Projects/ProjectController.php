@@ -14,6 +14,7 @@ use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Membership;
 use App\Models\Project;
+use App\Models\Release;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\ProjectProgress;
@@ -76,6 +77,16 @@ class ProjectController extends Controller
             'deliveryUrl' => $request->user()->can('update', $project) && $project->delivery_key !== null
                 ? route('api.v1.delivery', ['key' => $project->delivery_key, 'locale' => '__LOCALE__'])
                 : null,
+            'releases' => $request->user()->can('update', $project)
+                ? Release::where('project_id', $project->id)->orderByDesc('created_at')->get()->map(fn (Release $release) => [
+                    'id' => $release->id,
+                    'name' => $release->name,
+                    'keys' => $release->keys,
+                    'locales' => $release->locales,
+                    'created_by' => $release->created_by,
+                    'created_at' => $release->created_at?->toIso8601ZuluString(),
+                ])->values()
+                : [],
         ]);
     }
 
