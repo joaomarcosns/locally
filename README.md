@@ -66,6 +66,8 @@ translate them per locale, review them, and ship them to your apps through one A
 - **Delivery link (over the air).** A public, read-only URL per language that apps fetch at runtime, so
   approved texts reach users without a new release. No token in the app; the link can be replaced or turned
   off at any time. Freeze named versions (`?release=v2.3`) so an older app keeps the texts it shipped with.
+  SDKs for [JavaScript and React](packages/js/README.md) and [Flutter](packages/flutter/README.md) add caching
+  and offline fallback.
 - **Webhooks.** Signed HTTPS calls to your services when texts, keys, imports or project settings change.
 - **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
   what it was before and after. Events are insert-only, and each project has a filterable activity feed.
