@@ -17,6 +17,31 @@ pipelines that cannot run Node.
 Repository secrets `LOCALLY_READ_TOKEN` and `LOCALLY_WRITE_TOKEN`, and repository variables `LOCALLY_URL` and
 `LOCALLY_PROJECT`, are assumed. Adjust `src/locales/en.json` and the format to your stack.
 
+### Check keys on every pull request
+
+`locally-cli scan` fails when the code uses a key the project does not have, so a missing text is caught before
+the merge. It needs only a read token.
+
+```yaml
+# .github/workflows/locally-scan.yml
+name: Translation keys
+on: pull_request
+permissions:
+    contents: read
+jobs:
+    scan:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+            - run: npx locally-cli scan
+              env:
+                  LOCALLY_URL: ${{ vars.LOCALLY_URL }}
+                  LOCALLY_TOKEN: ${{ secrets.LOCALLY_READ_TOKEN }}
+```
+
 ### Push new keys on merge
 
 ```yaml
