@@ -53,6 +53,8 @@ erDiagram
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `key_screenshots`                 | Implemented | Pictures of where a key's text appears. See [screenshots](#screenshots).                                                                       |
 | `key_comments`                    | Implemented | Questions and answers on a key, with @mentions. See [comments](#comments).                                                                     |
+| `releases`                        | Implemented | One document per frozen version of the delivery link. See [releases](#releases).                                                               |
+| `release_files`                   | Implemented | The JSON of one language in one release. See [releases](#releases).                                                                            |
 | `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
@@ -136,6 +138,17 @@ belong to the project and are not limited by it.
 unlike API tokens, because it is meant to ship inside apps and only reads approved texts. Owners and admins turn
 it on, replace it, or turn it off in project settings (`SetDelivery`, version-checked, audited as
 `project.delivery_changed` without the key).
+
+#### Releases
+
+A release freezes what the delivery link serves at one moment, so an app can ask for `?release=v2.3` and keep
+those texts while the project goes on changing. `releases` holds one document per release (`project_id`,
+`name`, `locales`, `keys`, `created_by` as the user's name, `created_at`) and `release_files` one per language,
+with `body` holding the exact JSON the link returns (approved and outdated texts, base text as fallback), so
+serving a version is one indexed read. Names are 1 to 40 letters, numbers, dots, dashes or underscores, unique per
+project; a project keeps at most 50 (`Release::MAX_PER_PROJECT`). Owners and admins create and delete them in
+project settings (`CreateRelease`, `DeleteRelease`, audited as `release.created` and `release.deleted`). Releases
+are never edited, so they need no version check; a deleted name can be reused.
 
 ### Glossary and translation memory
 
@@ -380,6 +393,8 @@ Described in full in [audit log](audit.md#event-shape).
 | `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
 | `key_screenshots`    | `{ key_id: 1 }`                                                            | A key's screenshots.                                                                                                                                                                                   |
 | `key_comments`       | `{ key_id: 1, created_at: 1 }`                                             | A key's comments in order.                                                                                                                                                                             |
+| `releases`           | `{ project_id: 1, name: 1 }` unique                                        | One name per project; find a version by name.                                                                                                                                                          |
+| `release_files`      | `{ release_id: 1, locale: 1 }` unique                                      | One file per language of a release.                                                                                                                                                                    |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)     | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
 | `audit_events`       | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 

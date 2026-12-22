@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
-import DeliverySection from '@/components/delivery-section';
+import DeliverySection, { type Release } from '@/components/delivery-section';
 import {
     index,
     localeAccess,
@@ -29,6 +29,7 @@ type Props = {
     canUpdate: boolean;
     members: Member[];
     deliveryUrl: string | null;
+    releases: Release[];
 };
 
 export default function ProjectSettings({
@@ -36,6 +37,7 @@ export default function ProjectSettings({
     canUpdate,
     members,
     deliveryUrl,
+    releases,
 }: Props) {
     const t = useTranslations();
     const { currentTeam, locale } = usePage().props;
@@ -206,6 +208,7 @@ export default function ProjectSettings({
                         teamSlug={teamSlug}
                         project={project}
                         url={deliveryUrl}
+                        releases={releases}
                     />
                 )}
 

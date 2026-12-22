@@ -33,6 +33,8 @@ class ActivityController extends Controller
         'key.comment_removed',
         'import.completed',
         'project.created',
+        'release.created',
+        'release.deleted',
         'project.updated',
         'project.locale_added',
         'project.locale_removed',

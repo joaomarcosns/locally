@@ -60,6 +60,8 @@ const ACTION_LABELS: Record<string, string> = {
     'project.locale_removed': 'removed a language',
     'project.locale_access_changed': 'changed the languages of',
     'project.delivery_changed': 'changed the delivery link of',
+    'release.created': 'froze version',
+    'release.deleted': 'deleted version',
     'translation.ai_batch_completed': 'translated missing texts with AI in',
     'glossary.term_added': 'added the glossary term',
     'glossary.term_updated': 'changed the glossary term',

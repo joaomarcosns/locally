@@ -65,7 +65,7 @@ translate them per locale, review them, and ship them to your apps through one A
   line each in CI, and `locally scan` fails a pull request whose code uses a key the project lacks. See [`packages/cli`](packages/cli/README.md).
 - **Delivery link (over the air).** A public, read-only URL per language that apps fetch at runtime, so
   approved texts reach users without a new release. No token in the app; the link can be replaced or turned
-  off at any time.
+  off at any time. Freeze named versions (`?release=v2.3`) so an older app keeps the texts it shipped with.
 - **Webhooks.** Signed HTTPS calls to your services when texts, keys, imports or project settings change.
 - **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
   what it was before and after. Events are insert-only, and each project has a filterable activity feed.

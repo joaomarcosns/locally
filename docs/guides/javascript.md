@@ -19,6 +19,9 @@ const messages = await fetch(url).then((response) => response.json());
 
 Ship the pulled files below as the fallback for the first start and for when the network is down.
 
+To pin a build to texts that will not change under it, freeze a version in project settings (for example
+`v2.3`) and add `?release=v2.3` to the URL.
+
 ## Pull translations
 
 Create `scripts/pull-translations.mjs`:
