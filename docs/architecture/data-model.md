@@ -52,6 +52,7 @@ erDiagram
 | `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `key_screenshots`                 | Implemented | Pictures of where a key's text appears. See [screenshots](#screenshots).                                                                       |
+| `key_comments`                    | Implemented | Questions and answers on a key, with @mentions. See [comments](#comments).                                                                     |
 | `releases`                        | Implemented | One document per frozen version of the delivery link. See [releases](#releases).                                                               |
 | `release_files`                   | Implemented | The JSON of one language in one release. See [releases](#releases).                                                                            |
 | `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
@@ -299,6 +300,16 @@ the project sees a key's screenshots in its side panel; people who can change th
 PNG, JPEG and WebP only (SVG can carry scripts), up to 5 MB each and 10 per key. Deleting a key keeps its
 screenshots, so restoring the key brings them back; the files of a key that is never restored, or of a deleted team, stay on disk.
 
+### Comments
+
+**Implemented.** `key_comments` holds `{project_id, key_id, author_id, body, mentions}`. Anyone on the project
+reads and writes a key's comments in its side panel (`AddKeyComment`, audited as `key.comment_added`); the author
+and people who can change the project remove them (`RemoveKeyComment`, `key.comment_removed`). Typing `@` lists
+the team's members by name only, never their e-mail. A mention counts when the person was picked from that list,
+is on the team, is not the author, and `@Name` is still in the text; each one gets an e-mail with a link to the
+key, sent after the comment is saved. The audit events keep the comment's text, so removing a comment does not
+erase it from the log ([audit log](audit.md) is append-only). **Open question:** a way to turn mention e-mails off.
+
 ### `api_tokens`
 
 ```json
@@ -381,6 +392,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `webhooks`           | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
 | `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
 | `key_screenshots`    | `{ key_id: 1 }`                                                            | A key's screenshots.                                                                                                                                                                                   |
+| `key_comments`       | `{ key_id: 1, created_at: 1 }`                                             | A key's comments in order.                                                                                                                                                                             |
 | `releases`           | `{ project_id: 1, name: 1 }` unique                                        | One name per project; find a version by name.                                                                                                                                                          |
 | `release_files`      | `{ release_id: 1, locale: 1 }` unique                                      | One file per language of a release.                                                                                                                                                                    |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)     | The newest attempts per webhook; old ones expire.                                                                                                                                                      |

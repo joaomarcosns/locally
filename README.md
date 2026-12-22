@@ -52,6 +52,7 @@ translate them per locale, review them, and ship them to your apps through one A
   always saved as drafts, so it goes through review like anything else.
 - **Screenshots.** Attach pictures of where a text appears, so translators see the context in the key's
   side panel.
+- **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail.
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
 - **Import and export.** Bring in the files you already have (JSON, flat JSON, Android XML, Apple
@@ -241,7 +242,7 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
-`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, key history,
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions, key history,
 tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
 import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
 log, and the daily review e-mail with a one-click opt-out.
