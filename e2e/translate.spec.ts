@@ -1,4 +1,13 @@
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
+
+/** Click until the dialog shows: a click that lands before React has hydrated the page does nothing. */
+async function openDialog(trigger: Locator, dialog: Locator) {
+    await expect(async () => {
+        await trigger.click();
+        await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass();
+}
 
 test('a new project goes from key to approved translation', async ({
     page,
@@ -12,8 +21,11 @@ test('a new project goes from key to approved translation', async ({
     // Create a project translated into Portuguese; a unique name, since the database is reset once per run.
     const name = `Checkout ${Date.now()}`;
     await page.getByRole('link', { name: 'Projects', exact: true }).click();
-    await page.getByRole('button', { name: 'New project' }).first().click();
     const project = page.getByRole('dialog');
+    await openDialog(
+        page.getByRole('button', { name: 'New project' }).first(),
+        project,
+    );
     await project.getByLabel('Name').fill(name);
     await project.getByLabel('Add a language').fill('pt-BR');
     await project.getByRole('button', { name: 'Add', exact: true }).click();
@@ -22,8 +34,11 @@ test('a new project goes from key to approved translation', async ({
     const projectUrl = page.url();
 
     // Add a key with its English text.
-    await page.getByRole('button', { name: 'New key' }).first().click();
     const key = page.getByRole('dialog');
+    await openDialog(
+        page.getByRole('button', { name: 'New key' }).first(),
+        key,
+    );
     await key.getByLabel('Namespace').fill('checkout');
     await key.getByLabel('Key', { exact: true }).fill('button.pay');
     await key.locator('#value').fill('Pay {amount}');
