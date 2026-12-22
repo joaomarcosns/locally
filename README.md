@@ -38,7 +38,8 @@ translate them per locale, review them, and ship them to your apps through one A
 - **Quality checks.** Warnings for texts longer than the key's maximum length, and for leading or trailing
   spaces and end punctuation that differ from the base text.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
-  are validated on save, and each key shows the variables it expects.
+  are validated on save, and each key shows the variables it expects. For plurals, the editor lists the forms
+  each language needs (Russian has four, Japanese one) and can insert a template with all of them.
 - **Review workflow.** Base-language saves are approved; other saves become drafts. A review queue per
   language lets reviewers approve or edit them, oldest first. When the base text changes, translations
   become outdated. Review can be required or optional per project. API tokens can mark drafts `reviewed`

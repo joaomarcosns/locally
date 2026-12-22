@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import PluralHelp from '@/components/plural-help';
 import { useTranslations } from '@/hooks/use-translations';
 import { cn } from '@/lib/utils';
 import { update } from '@/routes/translations';
@@ -14,6 +15,8 @@ type Props = {
     placeholder: string;
     maxLength?: number | null;
     readOnly?: boolean;
+    /** The base text, for the plural helper on other languages. */
+    baseText?: string | null;
 };
 
 /**
@@ -29,6 +32,7 @@ export default function TranslationCell({
     placeholder,
     maxLength = null,
     readOnly = false,
+    baseText = null,
 }: Props) {
     const t = useTranslations();
     const [editing, setEditing] = useState(false);
@@ -137,6 +141,20 @@ export default function TranslationCell({
                 }}
                 className="w-full resize-y rounded-md border border-brand/50 bg-card px-2 py-1.5 text-sm ring-3 ring-brand/15 outline-none aria-invalid:border-destructive aria-invalid:ring-destructive/15"
             />
+            {baseText && (
+                <PluralHelp
+                    baseText={baseText}
+                    draft={draft}
+                    locale={locale}
+                    onInsert={(text) => {
+                        const at =
+                            field.current?.selectionStart ?? draft.length;
+                        const end = field.current?.selectionEnd ?? at;
+                        // Replaces the selection, so a selected draft is swapped for the template.
+                        setDraft(draft.slice(0, at) + text + draft.slice(end));
+                    }}
+                />
+            )}
             {error ? (
                 <div className="grid gap-1 text-xs">
                     <p className="text-destructive">{error}</p>

@@ -70,6 +70,7 @@
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
+            "npm test",
             "npm --prefix packages/cli test",
             "@test"
         ],

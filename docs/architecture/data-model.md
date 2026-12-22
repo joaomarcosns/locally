@@ -237,6 +237,11 @@ an unclosed brace or a plural without `other`. A translation whose variables dif
 saved, and the editor shows the difference as a warning, because some languages reword around a variable on
 purpose.
 
+When the base text has a `plural` or `selectordinal`, the editor lists under the translation the forms the target
+language needs (from the browser's CLDR data, `Intl.PluralRules`), with example numbers, marks the ones the draft
+already has, and offers a template with every form, filled with the base text's options (`resources/js/lib/plural.ts`).
+A missing form is a hint, not an error: ICU falls back to `other`.
+
 #### Translation states
 
 ```mermaid

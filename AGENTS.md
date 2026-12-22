@@ -25,6 +25,7 @@ with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). 
 | Fix PHP formatting                                        | `composer lint`                                                                   |
 | Frontend lint and format check                            | `npm run check`                                                                   |
 | Frontend type check                                       | `npm run types:check`                                                             |
+| Frontend unit tests (Vitest, `resources/js/**/*.test.ts`) | `npm test`                                                                        |
 | Everything CI runs                                        | `composer ci:check`                                                               |
 
 Run `composer ci:check` before declaring a change done.
