@@ -11,6 +11,7 @@ use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\Translations\ImportController;
 use App\Http\Controllers\Translations\KeyContextController;
 use App\Http\Controllers\Translations\KeyHistoryController;
+use App\Http\Controllers\Translations\KeyScreenshotController;
 use App\Http\Controllers\Translations\ReviewController;
 use App\Http\Controllers\Translations\TranslationController;
 use App\Http\Middleware\EnsureTeamMembership;
@@ -42,6 +43,10 @@ Route::prefix('{current_team}')
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
         Route::get('projects/{project}/keys/{key}/history', KeyHistoryController::class)->name('keys.history');
         Route::get('projects/{project}/keys/{key}/context', KeyContextController::class)->name('keys.context');
+        Route::get('projects/{project}/keys/{key}/screenshots', [KeyScreenshotController::class, 'index'])->name('keys.screenshots.index');
+        Route::post('projects/{project}/keys/{key}/screenshots', [KeyScreenshotController::class, 'store'])->middleware('throttle:30,1')->name('keys.screenshots.store');
+        Route::get('projects/{project}/keys/{key}/screenshots/{screenshot}', [KeyScreenshotController::class, 'show'])->name('keys.screenshots.show');
+        Route::delete('projects/{project}/keys/{key}/screenshots/{screenshot}', [KeyScreenshotController::class, 'destroy'])->name('keys.screenshots.destroy');
         Route::get('projects/{project}/glossary', [GlossaryController::class, 'index'])->name('projects.glossary');
         Route::post('projects/{project}/glossary', [GlossaryController::class, 'store'])->name('glossary.store');
         Route::put('projects/{project}/glossary/{term}', [GlossaryController::class, 'update'])->name('glossary.update');

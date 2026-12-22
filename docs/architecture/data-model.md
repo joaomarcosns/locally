@@ -51,6 +51,7 @@ erDiagram
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
 | `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
+| `key_screenshots`                 | Implemented | Pictures of where a key's text appears. See [screenshots](#screenshots).                                                                       |
 | `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
@@ -275,6 +276,16 @@ Base-locale text is the source, so saving it sets `approved`; target-locale save
 other locale that was `reviewed` or `approved` to `outdated`, in the same write. When
 `settings.require_review` is `false`, the API exports `draft` values too.
 
+### Screenshots
+
+**Implemented.** `key_screenshots` holds `{project_id, key_id, path, name, mime, size, uploaded_by}`. The file
+is on the default filesystem disk (`FILESYSTEM_DISK`), outside the public folder, and is served only through
+`GET …/keys/{key}/screenshots/{screenshot}` after the same `view` check as the editor, with `nosniff`. Anyone on
+the project sees a key's screenshots in its side panel; people who can change the project add and remove them
+(`AddKeyScreenshot`, `RemoveKeyScreenshot`, audited as `key.screenshot_added` and `key.screenshot_removed`).
+PNG, JPEG and WebP only (SVG can carry scripts), up to 5 MB each and 10 per key. Deleting a key keeps its
+screenshots, so restoring the key brings them back; the files of a key that is never restored, or of a deleted team, stay on disk.
+
 ### `api_tokens`
 
 ```json
@@ -356,6 +367,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `projects`           | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
 | `webhooks`           | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
 | `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
+| `key_screenshots`    | `{ key_id: 1 }`                                                            | A key's screenshots.                                                                                                                                                                                   |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)     | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
 | `audit_events`       | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 
