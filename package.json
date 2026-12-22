@@ -7,7 +7,7 @@
         "build:ssr": "vp build && vp build --ssr",
         "dev": "vp dev",
         "check": "vp check",
-        "test": "vp test run --dir resources/js",
+        "test": "vp test run --config vitest.config.ts",
         "check:fix": "vp check --fix",
         "types:check": "tsc --noEmit"
     },
