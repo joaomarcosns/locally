@@ -16,13 +16,14 @@ Add `locally.json` at the root of your repository:
 }
 ```
 
-| Field       | Meaning                                                                                    |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| `url`       | Your Locally address. `LOCALLY_URL` overrides it.                                          |
-| `project`   | The project slug.                                                                          |
-| `path`      | Where each language file lives; `{locale}` becomes the language tag.                       |
-| `format`    | `json` (default), `json-flat`, `android-xml`, `apple-strings`, `xliff`, `arb`, or `po`.    |
-| `namespace` | Optional. Pull and push only this namespace, for apps whose files hold one namespace each. |
+| Field       | Meaning                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `url`       | Your Locally address. `LOCALLY_URL` overrides it.                                                                         |
+| `project`   | The project slug.                                                                                                         |
+| `path`      | Where each language file lives; `{locale}` becomes the language tag.                                                      |
+| `format`    | `json` (default), `json-flat`, `android-xml`, `apple-strings`, `xliff`, `arb`, or `po`.                                   |
+| `namespace` | Optional. Pull and push only this namespace, for apps whose files hold one namespace each.                                |
+| `scan`      | Optional. `{"src": ["src"], "functions": ["t", "i18n.t"]}` for `scan`: the folders to read and the calls that take a key. |
 
 Create an API token in project settings → API tokens and put it in `LOCALLY_TOKEN`. Use a CI secret; never
 commit it or put it in app code.
@@ -34,10 +35,20 @@ npx locally-cli pull            # every project language, approved texts (drafts
 npx locally-cli pull --drafts   # also drafts and reviewed texts, for local previews
 npx locally-cli push            # upload the base-language file with mode add_missing
 npx locally-cli push --locale pt-BR --mode overwrite
+npx locally-cli scan            # keys the code uses that the project lacks, and the reverse
+npx locally-cli scan --src src --src lib --json
 ```
 
 `pull` needs the `translations:read` scope; `push` needs `translations:write`. `push` waits for the import and
 exits with `1` if it failed or rejected rows, listing each rejected key, so a CI job fails visibly.
+
+`scan` needs `translations:read`. It reads the source files under `scan.src` (default: the current folder;
+`node_modules`, `vendor`, `dist`, `build` and similar are skipped) and finds keys passed as a literal to `t`,
+`$t`, `i18n.t`, `__`, `trans`, `trans_choice`, `@lang`, `tr` or `translate`, and Flutter's `'key'.tr()`. A key
+without `namespace:` belongs to `namespace` from the config, or `common`. It prints the keys used in the code
+but missing in Locally, with file and line, and the project keys it found nowhere in the code. It exits with `1`
+when keys are missing (with `--fail-on-unused`, also when some are unused), so it can guard a pull request.
+Keys built at runtime, such as ``t(`errors.${code}`)``, cannot be seen: treat the unused list as candidates.
 
 ## Develop
 
