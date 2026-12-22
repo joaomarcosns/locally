@@ -6,6 +6,7 @@ use App\Http\Controllers\Projects\ActivityController;
 use App\Http\Controllers\Projects\ApiTokenController;
 use App\Http\Controllers\Projects\GlossaryController;
 use App\Http\Controllers\Projects\ProjectController;
+use App\Http\Controllers\Projects\ReleaseController;
 use App\Http\Controllers\Projects\WebhookController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\Translations\ImportController;
@@ -33,6 +34,8 @@ Route::prefix('{current_team}')
         Route::get('projects/{project}/settings', [ProjectController::class, 'settings'])->name('projects.settings');
         Route::put('projects/{project}/locale-access/{member}', [ProjectController::class, 'localeAccess'])->name('projects.locale-access');
         Route::put('projects/{project}/delivery', [ProjectController::class, 'delivery'])->name('projects.delivery');
+        Route::post('projects/{project}/releases', [ReleaseController::class, 'store'])->middleware('throttle:10,1')->name('releases.store');
+        Route::delete('projects/{project}/releases/{release}', [ReleaseController::class, 'destroy'])->name('releases.destroy');
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::get('projects/{project}', [TranslationController::class, 'show'])->name('projects.show');
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
