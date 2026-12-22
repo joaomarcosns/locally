@@ -1,0 +1,99 @@
+# Production stack on one host: docker compose -f compose.prod.yaml up -d --build
+# Settings come from .env.production (never committed). See docs/guides/self-hosting.md.
+
+x-app: &app
+    build: .
+    image: locally:latest
+    env_file: .env.production
+    environment:
+        MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+        REDIS_HOST: redis
+    restart: unless-stopped
+    depends_on:
+        mongo:
+            condition: service_healthy
+        redis:
+            condition: service_healthy
+    volumes:
+        - storage:/app/storage/app
+
+services:
+    # Creates collections and indexes, caches config and routes, then exits.
+    migrate:
+        <<: *app
+        restart: 'no'
+        command: ['php', 'artisan', 'migrate', '--force']
+
+    web:
+        <<: *app
+        command:
+            [
+                'sh',
+                '-c',
+                'php artisan optimize && exec frankenphp run --config /etc/frankenphp/Caddyfile',
+            ]
+        ports:
+            - '${LOCALLY_PORT:-8080}:8080'
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    worker:
+        <<: *app
+        command:
+            [
+                'sh',
+                '-c',
+                'php artisan optimize && exec php artisan queue:work --tries=3 --max-time=3600',
+            ]
+        healthcheck:
+            disable: true
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    scheduler:
+        <<: *app
+        command:
+            [
+                'sh',
+                '-c',
+                'php artisan optimize && exec php artisan schedule:work',
+            ]
+        healthcheck:
+            disable: true
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+
+    mongo:
+        image: mongo:8
+        # Single-node replica set: transactions need one.
+        command: ['--replSet', 'rs0', '--bind_ip_all']
+        restart: unless-stopped
+        volumes:
+            - mongo-data:/data/db
+        healthcheck:
+            test: >
+                mongosh --quiet --eval "try { rs.status().ok } catch (e) {
+                rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }).ok }"
+            interval: 5s
+            timeout: 10s
+            retries: 20
+            start_period: 10s
+
+    redis:
+        image: redis:8-alpine
+        restart: unless-stopped
+        volumes:
+            - redis-data:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+
+volumes:
+    storage:
+    mongo-data:
+    redis-data:

@@ -9,7 +9,7 @@
     ],
     "license": "MIT",
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "anthropic-ai/sdk": "^1.20",
         "dedoc/scramble": "^0.13.55",
         "inertiajs/inertia-laravel": "^3.0",
@@ -19,7 +19,8 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "mongodb/laravel-mongodb": "^5.13",
-        "predis/predis": "^3.8"
+        "predis/predis": "^3.8",
+        "sentry/sentry-laravel": "^4.32"
     },
     "require-dev": {
         "fakerphp/faker": "^1.24",
@@ -69,6 +70,7 @@
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
+            "npm test",
             "npm --prefix packages/cli test",
             "npm --prefix packages/js test",
             "@test"
