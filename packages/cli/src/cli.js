@@ -1,18 +1,23 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { DEFAULT_FUNCTIONS, scan } from './scan.js';
 
 const HELP = `Usage: locally <command> [options]
 
 Commands:
   pull                 Download every project language into "path".
   push                 Upload one language file and wait for the import.
+  scan                 Compare the keys your code uses with the project's keys.
 
 Options:
   --config <file>      Config file (default: locally.json).
   --drafts             pull: include drafts and reviewed texts, not only approved ones.
   --locale <tag>       push: the language to upload (default: the base language).
   --mode <mode>        push: add_missing (default) or overwrite.
+  --src <dir>          scan: a folder to read (repeatable; default: "scan.src" from the config, or .).
+  --fail-on-unused     scan: also fail when project keys are not found in the code.
+  --json               scan: print the result as JSON.
   -h, --help           Show this help.
 
 Environment:
@@ -40,18 +45,30 @@ export async function run(argv, io = {}) {
                 drafts: { type: 'boolean', default: false },
                 locale: { type: 'string' },
                 mode: { type: 'string', default: 'add_missing' },
+                src: { type: 'string', multiple: true },
+                'fail-on-unused': { type: 'boolean', default: false },
+                json: { type: 'boolean', default: false },
                 help: { type: 'boolean', short: 'h', default: false },
             },
         });
         const command = positionals[0];
 
-        if (values.help || !['pull', 'push'].includes(command)) {
+        if (values.help || !['pull', 'push', 'scan'].includes(command)) {
             log(HELP);
 
             return values.help ? 0 : 1;
         }
 
         const client = await createClient(values.config, io);
+
+        if (command === 'scan') {
+            return await scanCommand(
+                client,
+                values,
+                log,
+                io.cwd ?? process.cwd(),
+            );
+        }
 
         return command === 'pull'
             ? await pull(client, values, log)
@@ -215,4 +232,67 @@ async function push(
     }
 
     return rejected > 0 ? 1 : 0;
+}
+
+async function scanCommand(client, options, log, cwd) {
+    const settings = client.config.scan ?? {};
+    const projectKeys = [];
+    const query = new URLSearchParams({ limit: '500' });
+
+    if (client.config.namespace) {
+        query.set('namespace', client.config.namespace);
+    }
+
+    // Every key of the project, page by page (cursor pagination: docs/api/README.md#pagination).
+    for (let cursor = null; ;) {
+        if (cursor) {
+            query.set('cursor', cursor);
+        }
+
+        const page = await (await client.call(`/keys?${query}`)).json();
+        projectKeys.push(...page.data.map((key) => key.id));
+        cursor = page.next_cursor;
+
+        if (!cursor) {
+            break;
+        }
+    }
+
+    const result = await scan({
+        roots: (options.src ?? settings.src ?? ['.']).map((dir) =>
+            resolve(cwd, dir),
+        ),
+        cwd,
+        functions: settings.functions ?? DEFAULT_FUNCTIONS,
+        defaultNamespace: client.config.namespace ?? 'common',
+        namespace: client.config.namespace,
+        projectKeys,
+    });
+
+    if (options.json) {
+        log(JSON.stringify(result, null, 2));
+    } else {
+        log(
+            `Scanned ${result.files} files against ${projectKeys.length} keys.`,
+        );
+        log(`Used in code but missing in Locally (${result.missing.length}):`);
+
+        for (const { key, places } of result.missing) {
+            log(
+                `  ${key}  ${places.slice(0, 3).join(', ')}${places.length > 3 ? ` (+${places.length - 3})` : ''}`,
+            );
+        }
+
+        // Keys built at runtime cannot be seen, so these are candidates, not proof.
+        log(`In Locally but not found in code (${result.unused.length}):`);
+
+        for (const key of result.unused) {
+            log(`  ${key}`);
+        }
+    }
+
+    return result.missing.length > 0 ||
+        (options['fail-on-unused'] && result.unused.length > 0)
+        ? 1
+        : 0;
 }

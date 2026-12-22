@@ -120,3 +120,62 @@ void test('errors are reported, not thrown', async () => {
         'locally: Set LOCALLY_TOKEN to an API token for the project.',
     );
 });
+
+void test('scan reports keys the code uses that the project lacks, and project keys the code never uses', async () => {
+    const { cwd, calls, lines, io } = await setup((url) =>
+        url.includes('cursor=page2')
+            ? [200, { data: [{ id: 'common:old.title' }], next_cursor: null }]
+            : [
+                  200,
+                  {
+                      data: [
+                          { id: 'checkout:button.pay' },
+                          { id: 'common:button.back' },
+                      ],
+                      next_cursor: 'page2',
+                  },
+              ],
+    );
+    await mkdir(join(cwd, 'src/node_modules/lib'), { recursive: true });
+    await writeFile(
+        join(cwd, 'src/cart.tsx'),
+        [
+            "const pay = t('checkout:button.pay');",
+            'const back = i18n.t("button.back");',
+            "const total = t('checkout:total', { count });",
+            'const dynamic = t(`checkout:${name}`);',
+            "const notAKey = format('checkout:ignored');",
+        ].join('\n'),
+    );
+    await writeFile(join(cwd, 'src/home.dart'), "Text('checkout:hero'.tr())");
+    await writeFile(
+        join(cwd, 'src/node_modules/lib/index.js'),
+        "t('vendor:key')",
+    );
+
+    assert.equal(await run(['scan', '--src', 'src'], io), 1);
+    assert.ok(calls[0].url.endsWith('/keys?limit=500'));
+    assert.ok(calls[1].url.endsWith('/keys?limit=500&cursor=page2'));
+    assert.deepEqual(lines, [
+        'Scanned 2 files against 3 keys.',
+        'Used in code but missing in Locally (2):',
+        '  checkout:hero  src/home.dart:1',
+        '  checkout:total  src/cart.tsx:3',
+        'In Locally but not found in code (1):',
+        '  common:old.title',
+    ]);
+});
+
+void test('scan passes when every used key exists, unless unused keys must fail too', async () => {
+    const { cwd, io } = await setup(() => [
+        200,
+        {
+            data: [{ id: 'common:hello' }, { id: 'common:bye' }],
+            next_cursor: null,
+        },
+    ]);
+    await writeFile(join(cwd, 'app.js'), "t('hello')");
+
+    assert.equal(await run(['scan'], io), 0);
+    assert.equal(await run(['scan', '--fail-on-unused'], io), 1);
+});
