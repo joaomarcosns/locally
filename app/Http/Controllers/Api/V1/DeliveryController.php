@@ -31,9 +31,12 @@ class DeliveryController extends Controller
             abort(404);
         }
 
-        $release = $request->query('release');
+        if ($request->query->has('release')) {
+            $release = $request->query('release');
 
-        if (is_string($release)) {
+            // A mangled ?release[]= must not fall back to live texts: the app asked for a fixed version.
+            abort_unless(is_string($release), 404);
+
             return $this->release($request, $project, $release, $locale);
         }
 
@@ -53,8 +56,8 @@ class DeliveryController extends Controller
         // A language added after the release has no file in it.
         abort_if($file === null, 404);
 
-        // An hour, not forever: a deleted version's name can be used again for other texts.
-        return $this->respond($request, $file->body, 3600);
+        // Five minutes, not forever: a deleted version should stop being served soon, and its name can be reused.
+        return $this->respond($request, $file->body, 300);
     }
 
     private function respond(Request $request, string $body, int $maxAge): Response
@@ -62,7 +65,8 @@ class DeliveryController extends Controller
         $etag = '"'.hash('xxh128', $body).'"';
         $headers = ['ETag' => $etag, 'Cache-Control' => "public, max-age=$maxAge", 'Access-Control-Allow-Origin' => '*'];
 
-        if (in_array($etag, $request->getETags(), true)) {
+        // Proxies that compress the body send the ETag back as weak (W/"…"); the body is the same.
+        if (in_array($etag, array_map(fn (string $tag) => preg_replace('#^W/#', '', $tag), $request->getETags()), true)) {
             return response('', 304, $headers);
         }
 

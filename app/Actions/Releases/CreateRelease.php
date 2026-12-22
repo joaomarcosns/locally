@@ -11,6 +11,7 @@ use App\Models\ReleaseFile;
 use App\Support\TranslationFile;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use MongoDB\Driver\Exception\ServerException;
 
 class CreateRelease
 {
@@ -33,6 +34,7 @@ class CreateRelease
             throw new InvalidArgumentException('This project already has a version with that name.');
         }
 
+        // shortcut: counted outside the transaction, so parallel creates can pass the cap by a few; add a lock if that matters.
         if (Release::where('project_id', $project->id)->count() >= Release::MAX_PER_PROJECT) {
             // Translated by the controller, which fills :count.
             throw new InvalidArgumentException('Delete an old version first: a project keeps at most :count.');
@@ -48,6 +50,21 @@ class CreateRelease
             $files[$locale] = TranslationFile::render($entries, 'json', $locale, [], $project->base_locale);
         }
 
+        try {
+            return $this->store($project, $name, $createdBy, $actor, $files, $keys);
+        } catch (ServerException $exception) {
+            // Two requests with the same name at once: the unique index stops the second.
+            if ($exception->getCode() === 11000) {
+                throw new InvalidArgumentException('This project already has a version with that name.');
+            }
+
+            throw $exception;
+        }
+    }
+
+    /** @param array<string, string> $files */
+    private function store(Project $project, string $name, string $createdBy, Actor $actor, array $files, int $keys): Release
+    {
         return DB::transaction(function () use ($project, $name, $createdBy, $actor, $files, $keys) {
             $release = Release::create([
                 'project_id' => $project->id,

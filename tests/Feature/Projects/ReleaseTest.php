@@ -69,10 +69,13 @@ class ReleaseTest extends TestCase
         $this->get("/api/v1/delivery/{$key}/pt-BR")->assertJsonPath('checkout.pay', 'Pagar agora');
         $frozen = $this->get("/api/v1/delivery/{$key}/pt-BR?release=v1")
             ->assertOk()
-            ->assertHeader('Cache-Control', 'max-age=3600, public')
+            ->assertHeader('Cache-Control', 'max-age=300, public')
             ->assertJsonPath('checkout.pay', 'Pagar');
         $this->get("/api/v1/delivery/{$key}/pt-BR?release=v1", ['If-None-Match' => $frozen->headers->get('ETag')])->assertStatus(304);
+        $this->get("/api/v1/delivery/{$key}/pt-BR?release=v1", ['If-None-Match' => 'W/'.$frozen->headers->get('ETag')])->assertStatus(304);
         $this->get("/api/v1/delivery/{$key}/pt-BR?release=v9")->assertNotFound();
+        $this->get("/api/v1/delivery/{$key}/pt-BR?release[]=v1")->assertNotFound();
+        $this->get("/api/v1/delivery/{$key}/pt-BR?release[\$ne]=x")->assertNotFound();
 
         $this->actingAs($this->owner)->get(route('projects.settings', $this->params()))
             ->assertInertia(fn ($page) => $page->where('releases.0.name', 'v1')->where('releases.0.keys', 1));

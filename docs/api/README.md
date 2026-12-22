@@ -313,9 +313,9 @@ GET /api/v1/delivery/{delivery_key}/{locale}?release={name}
 
 A frozen version. Owners and admins freeze what the link serves under a name (project settings → Delivery link →
 Versions), and an app that asks for that name gets those texts even after they change, so an older app version
-never sees texts written for a newer one. Cached for an hour, with `ETag`. An unknown version, or a language
-added after it was frozen, returns `404`. Replacing the delivery key keeps the versions; they are served under
-the new key.
+never sees texts written for a newer one. Cached for five minutes, with `ETag`. An unknown or malformed version,
+or a language added after it was frozen, returns `404`. Replacing the delivery key, or turning the link off and
+on again, keeps the versions; they are served under the new key. Delete a version to stop serving it.
 
 ### Audit events
 
