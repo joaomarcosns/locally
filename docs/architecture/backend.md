@@ -168,6 +168,13 @@ needed.
 CI (`.github/workflows/tests.yml`) installs the `mongodb` PHP extension and starts MongoDB from `compose.yaml`
 before running `composer ci:check`.
 
+End-to-end tests (`e2e/`, Playwright, Chromium) drive the built app in a browser: log in as the seeded test user,
+create a project, add a key, translate it, and approve it in the review queue. `npm run e2e` resets the
+`locally_e2e` database (`migrate:fresh --seed`), serves the app with PHP's built-in server on port 8123 with
+array cache, sync queue and array mail, and needs `npm run build` first. They run in their own CI job, which uploads
+the Playwright report and traces when it fails. They are not part of `composer ci:check`, so a local check does not
+need a browser.
+
 ## Authentication and authorization
 
 **Implemented.**
