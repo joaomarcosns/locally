@@ -21,7 +21,12 @@ final class TranslationFile
         'android-xml' => 'xml',
         'apple-strings' => 'strings',
         'xliff' => 'xlf',
+        'arb' => 'arb',
+        'po' => 'po',
     ];
+
+    /** Formats that carry the base-language text next to each translation. */
+    public const WITH_SOURCES = ['xliff', 'po'];
 
     /**
      * The entries in a file. With $namespace, every entry goes into it and the file has no namespace level
@@ -40,6 +45,8 @@ final class TranslationFile
             'android-xml' => self::parseAndroid($contents, $namespace),
             'apple-strings' => self::parseApple($contents),
             'xliff' => self::parseXliff($contents),
+            'arb' => self::parseArb($contents),
+            'po' => self::parsePo($contents),
             default => throw new InvalidArgumentException('Unknown format.'),
         };
 
@@ -67,6 +74,8 @@ final class TranslationFile
             'android-xml' => self::renderAndroid($entries),
             'apple-strings' => self::renderApple($entries),
             'xliff' => self::renderXliff($entries, $locale, $sources, $sourceLocale ?? $locale),
+            'arb' => self::renderArb($entries, $locale),
+            'po' => self::renderPo($entries, $locale, $sources),
             default => throw new InvalidArgumentException('Unknown format.'),
         };
     }
@@ -275,5 +284,122 @@ final class TranslationFile
         }
 
         return (string) $document->saveXML();
+    }
+
+    /**
+     * Flutter ARB: getter-style names (shop:cart.empty becomes shopCartEmpty, as in docs/guides/flutter.md), with the
+     * Locally key kept in each entry's metadata so an import maps back to the same key.
+     *
+     * @param  array<string, string>  $entries
+     */
+    private static function renderArb(array $entries, string $locale): string
+    {
+        $arb = ['@@locale' => str_replace('-', '_', $locale)];
+
+        foreach ($entries as $label => $value) {
+            $parts = array_values(array_filter(preg_split('/[:._-]/', $label) ?: [], fn (string $part) => $part !== ''));
+            $name = $parts[0].implode('', array_map(ucfirst(...), array_slice($parts, 1)));
+
+            // shortcut: two keys that differ only by separators (cart.empty, cart_empty) get a numbered name; rename one if it matters.
+            for ($candidate = $name, $n = 2; isset($arb[$candidate]); $n++) {
+                $candidate = $name.$n;
+            }
+
+            $arb[$candidate] = $value;
+            $arb['@'.$candidate] = ['x-locally-key' => $label];
+        }
+
+        return self::json((object) $arb);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function parseArb(string $contents): array
+    {
+        $data = self::decodeJson($contents);
+        $entries = [];
+
+        foreach ($data as $name => $value) {
+            $name = (string) $name;
+
+            if (str_starts_with($name, '@')) {
+                continue;
+            }
+
+            $label = $data['@'.$name]['x-locally-key'] ?? $name;
+            $entries[is_string($label) ? $label : $name] = $value;
+        }
+
+        return $entries;
+    }
+
+    /**
+     * gettext PO: msgctxt is the Locally key, msgid the base-language text, msgstr the translation. Tools like
+     * Poedit and Weblate show the base text to translate from.
+     *
+     * @param  array<string, string>  $entries
+     * @param  array<string, string>  $sources
+     */
+    private static function renderPo(array $entries, string $locale, array $sources): string
+    {
+        $quote = fn (string $text) => '"'.addcslashes($text, "\"\\\n\t\r").'"';
+        $blocks = ["msgid \"\"\nmsgstr \"\"\n\"Language: ".str_replace('-', '_', $locale)."\\n\"\n\"MIME-Version: 1.0\\n\"\n\"Content-Type: text/plain; charset=UTF-8\\n\"\n\"Content-Transfer-Encoding: 8bit\\n\""];
+
+        foreach ($entries as $label => $value) {
+            $blocks[] = 'msgctxt '.$quote($label)."\nmsgid ".$quote($sources[$label] ?? $value)."\nmsgstr ".$quote($value);
+        }
+
+        return implode("\n\n", $blocks)."\n";
+    }
+
+    /**
+     * Entries with an empty msgstr are untranslated and skipped. Without msgctxt, the msgid is the key.
+     *
+     * @return array<string, string>
+     */
+    private static function parsePo(string $contents): array
+    {
+        $entries = [];
+        /** @var array<string, string> $entry */
+        $entry = [];
+        $field = null;
+
+        $flush = function () use (&$entries, &$entry) {
+            $key = $entry['msgctxt'] ?? $entry['msgid'] ?? '';
+
+            // shortcut: msgid_plural / msgstr[n] are skipped; Locally keeps plurals as ICU inside one text.
+            if ($key !== '' && ($entry['msgstr'] ?? '') !== '' && ! isset($entry['msgid_plural'])) {
+                $entries[$key] = $entry['msgstr'];
+            }
+
+            $entry = [];
+        };
+
+        foreach (preg_split('/\R/', $contents) ?: [] as $number => $line) {
+            $line = trim($line);
+
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
+
+            if (preg_match('/^(msgctxt|msgid_plural|msgid|msgstr(?:\[\d+\])?)\s+"((?:[^"\\\\]|\\\\.)*)"$/', $line, $match)) {
+                // A msgctxt, or a msgid not right after one, starts the next entry.
+                if (($match[1] === 'msgctxt' || $match[1] === 'msgid' && $field !== 'msgctxt') && $entry !== []) {
+                    $flush();
+                }
+
+                $field = $match[1];
+                $entry[$field] = stripcslashes($match[2]);
+            } elseif ($field !== null && preg_match('/^"((?:[^"\\\\]|\\\\.)*)"$/', $line, $match)) {
+                $entry[$field] .= stripcslashes($match[1]);
+            } else {
+                throw new InvalidArgumentException('Line '.($number + 1).' is not valid PO.');
+            }
+        }
+
+        $flush();
+
+        return $entries;
     }
 }

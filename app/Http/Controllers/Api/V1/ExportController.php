@@ -17,6 +17,8 @@ class ExportController extends ApiController
         'android-xml' => 'application/xml',
         'apple-strings' => 'text/plain',
         'xliff' => 'application/xliff+xml',
+        'arb' => 'application/json',
+        'po' => 'text/x-gettext-translation',
     ];
 
     /**
@@ -45,7 +47,7 @@ class ExportController extends ApiController
         $fallback = ! in_array($query['fallback'] ?? 'true', ['false', '0'], true);
 
         $entries = $export->handle($project, $locale, $states, $query['namespace'] ?? null, $fallback);
-        $sources = $format === 'xliff' ? $export->handle($project, $project->base_locale, null, $query['namespace'] ?? null) : [];
+        $sources = in_array($format, TranslationFile::WITH_SOURCES, true) ? $export->handle($project, $project->base_locale, null, $query['namespace'] ?? null) : [];
         $body = TranslationFile::render($entries, $format, $locale, $sources, $project->base_locale);
         $etag = '"'.hash('xxh128', $body).'"';
 

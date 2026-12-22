@@ -280,6 +280,8 @@ export default function Welcome() {
                                     'android-xml',
                                     'apple-strings',
                                     'xliff',
+                                    'arb',
+                                    'po',
                                 ].map((format) => (
                                     <li
                                         key={format}

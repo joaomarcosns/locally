@@ -39,6 +39,10 @@ Use the project's base language as the template file.
 
 ## Pull translations
 
+The export can write ARB itself (`format=arb`): getter-style names, `@@locale`, and the Locally key in each entry's
+metadata, so the same file can be pushed back. The script below does the same conversion from `json-flat` and also
+keeps the `@` metadata you add by hand, such as placeholder types; use it if you edit those.
+
 Create `tool/pull_translations.dart`. It uses only the Dart SDK:
 
 ```dart
