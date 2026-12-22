@@ -51,6 +51,7 @@ erDiagram
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
 | `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
+| `key_comments`                    | Implemented | Questions and answers on a key, with @mentions. See [comments](#comments).                                                                     |
 | `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
@@ -270,6 +271,15 @@ Base-locale text is the source, so saving it sets `approved`; target-locale save
 other locale that was `reviewed` or `approved` to `outdated`, in the same write. When
 `settings.require_review` is `false`, the API exports `draft` values too.
 
+### Comments
+
+**Implemented.** `key_comments` holds `{project_id, key_id, author_id, body, mentions}`. Anyone on the project
+reads and writes a key's comments in its side panel (`AddKeyComment`, audited as `key.comment_added`); the author
+and people who can change the project remove them (`RemoveKeyComment`, `key.comment_removed`). Typing `@` lists
+the team's members by name only, never their e-mail. A mention counts when the person was picked from that list,
+is on the team, is not the author, and `@Name` is still in the text; each one gets an e-mail with a link to the
+key, sent after the comment is saved. **Open question:** a way to turn mention e-mails off.
+
 ### `api_tokens`
 
 ```json
@@ -351,6 +361,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `projects`           | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
 | `webhooks`           | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
 | `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
+| `key_comments`       | `{ key_id: 1, created_at: 1 }`                                             | A key's comments in order.                                                                                                                                                                             |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)     | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
 | `audit_events`       | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
 

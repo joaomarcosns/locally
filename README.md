@@ -49,6 +49,7 @@ translate them per locale, review them, and ship them to your apps through one A
   Keys are stored encrypted and never sent back to the browser. "Translate missing" fills every empty text
   of a language in bulk, after showing how many keys and roughly how many tokens it will use. AI output is
   always saved as drafts, so it goes through review like anything else.
+- **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail.
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
 - **Import and export.** Bring in the files you already have (JSON, flat JSON, Android XML, Apple
@@ -233,7 +234,7 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
-`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key history,
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, comments with mentions, key history,
 tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
 import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
 log, and the daily review e-mail with a one-click opt-out.

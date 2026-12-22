@@ -9,6 +9,7 @@ use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\WebhookController;
 use App\Http\Controllers\Teams\TeamInvitationController;
 use App\Http\Controllers\Translations\ImportController;
+use App\Http\Controllers\Translations\KeyCommentController;
 use App\Http\Controllers\Translations\KeyContextController;
 use App\Http\Controllers\Translations\KeyHistoryController;
 use App\Http\Controllers\Translations\ReviewController;
@@ -42,6 +43,9 @@ Route::prefix('{current_team}')
         Route::delete('projects/{project}/keys/{key}', [TranslationController::class, 'destroyKey'])->name('keys.destroy');
         Route::get('projects/{project}/keys/{key}/history', KeyHistoryController::class)->name('keys.history');
         Route::get('projects/{project}/keys/{key}/context', KeyContextController::class)->name('keys.context');
+        Route::get('projects/{project}/keys/{key}/comments', [KeyCommentController::class, 'index'])->name('keys.comments.index');
+        Route::post('projects/{project}/keys/{key}/comments', [KeyCommentController::class, 'store'])->middleware('throttle:30,1')->name('keys.comments.store');
+        Route::delete('projects/{project}/keys/{key}/comments/{comment}', [KeyCommentController::class, 'destroy'])->name('keys.comments.destroy');
         Route::get('projects/{project}/glossary', [GlossaryController::class, 'index'])->name('projects.glossary');
         Route::post('projects/{project}/glossary', [GlossaryController::class, 'store'])->name('glossary.store');
         Route::put('projects/{project}/glossary/{term}', [GlossaryController::class, 'update'])->name('glossary.update');

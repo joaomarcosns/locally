@@ -3,6 +3,7 @@ import { Bot, History, RotateCcw, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
+import KeyComments from '@/components/key-comments';
 import KeyContext from '@/components/key-context';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,8 @@ const ACTION_LABELS: Record<string, string> = {
     'key.updated': 'changed a key',
     'key.deleted': 'deleted a key',
     'key.restored': 'restored a key',
+    'key.comment_added': 'commented on a key',
+    'key.comment_removed': 'removed a comment',
 };
 
 function text(value: unknown): string {
@@ -290,6 +293,13 @@ export default function KeyHistorySheet({
                                 </div>
                             ))}
                         </dl>
+
+                        <KeyComments
+                            key={row.id}
+                            teamSlug={teamSlug}
+                            projectSlug={projectSlug}
+                            keyId={row.id}
+                        />
 
                         {targetLocale !== baseLocale && (
                             <KeyContext
