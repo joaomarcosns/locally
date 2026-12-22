@@ -103,12 +103,12 @@ GET /projects/{project}/locales/{locale}/translations
 
 Scope: `translations:read`. This is the endpoint apps and build steps call.
 
-| Query parameter | Default                                                                              | Meaning                                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `format`        | `json`                                                                               | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`. |
-| `states`        | `approved,outdated` (plus `reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                            |
-| `namespace`     | all                                                                                  | Restrict to one namespace.                                                                                                    |
-| `fallback`      | `true`                                                                               | Fill missing values from the project's fallback locale.                                                                       |
+| Query parameter | Default                                                                              | Meaning                                                                                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`        | `json`                                                                               | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`, `arb` (Flutter, getter names with the key in `@name.x-locally-key`), `po` (gettext, key in `msgctxt`, base text in `msgid`). |
+| `states`        | `approved,outdated` (plus `reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                                                                                                                                                         |
+| `namespace`     | all                                                                                  | Restrict to one namespace.                                                                                                                                                                                                                                 |
+| `fallback`      | `true`                                                                               | Fill missing values from the project's fallback locale.                                                                                                                                                                                                    |
 
 Response with `format=json`:
 

@@ -56,7 +56,7 @@ translate them per locale, review them, and ship them to your apps through one A
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
 - **Import and export.** Bring in the files you already have (JSON, flat JSON, Android XML, Apple
-  `.strings`, XLIFF) without overwriting existing texts unless you ask to, preview what a file would
+  `.strings`, XLIFF, Flutter ARB, gettext PO) without overwriting existing texts unless you ask to, preview what a file would
   create, change and reject before running it, and download any language in the same formats.
 - **Public REST API.** `/api/v1` for apps, CLIs, CI pipelines and agents: pull translations with ETags,
   push keys, update texts with version checks, run imports, and delete or restore keys. Project tokens

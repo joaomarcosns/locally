@@ -21,7 +21,7 @@ Add `locally.json` at the root of your repository:
 | `url`       | Your Locally address. `LOCALLY_URL` overrides it.                                                                         |
 | `project`   | The project slug.                                                                                                         |
 | `path`      | Where each language file lives; `{locale}` becomes the language tag.                                                      |
-| `format`    | `json` (default), `json-flat`, `android-xml`, `apple-strings`, or `xliff`.                                                |
+| `format`    | `json` (default), `json-flat`, `android-xml`, `apple-strings`, `xliff`, `arb`, or `po`.                                   |
 | `namespace` | Optional. Pull and push only this namespace, for apps whose files hold one namespace each.                                |
 | `scan`      | Optional. `{"src": ["src"], "functions": ["t", "i18n.t"]}` for `scan`: the folders to read and the calls that take a key. |
 

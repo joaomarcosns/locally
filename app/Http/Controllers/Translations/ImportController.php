@@ -99,7 +99,7 @@ class ImportController extends Controller
 
         $format = $request->validate(['format' => ['nullable', Rule::in(array_keys(TranslationFile::FORMATS))]])['format'] ?? 'json';
         $entries = $export->handle($project, $locale);
-        $sources = $format === 'xliff' ? $export->handle($project, $project->base_locale) : [];
+        $sources = in_array($format, TranslationFile::WITH_SOURCES, true) ? $export->handle($project, $project->base_locale) : [];
         $contents = TranslationFile::render($entries, $format, $locale, $sources, $project->base_locale);
 
         return response()->streamDownload(

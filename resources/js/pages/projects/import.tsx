@@ -35,6 +35,8 @@ const FORMAT_LABELS: Record<string, string> = {
     'android-xml': 'Android XML',
     'apple-strings': 'Apple .strings',
     xliff: 'XLIFF 1.2',
+    arb: 'Flutter ARB',
+    po: 'gettext PO',
 };
 
 /** The format a file most likely has, from its name. */
@@ -48,6 +50,8 @@ function guessFormat(name: string): string | null {
             strings: 'apple-strings',
             xlf: 'xliff',
             xliff: 'xliff',
+            arb: 'arb',
+            po: 'po',
         }[extension ?? ''] ?? null
     );
 }

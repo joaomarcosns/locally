@@ -82,12 +82,12 @@ With `format=json`, the top level is the namespace and dots in keys become nesti
 
 ### Query parameters
 
-| Parameter   | Default                                                                    | Meaning                                                             |
-| ----------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `format`    | `json`                                                                     | `json`, `json-flat`, `android-xml`, `apple-strings`, or `xliff`.    |
-| `states`    | `approved,outdated`, plus `draft` when the project does not require review | Which review states to include.                                     |
-| `namespace` | all                                                                        | Only one namespace. The file keeps the namespace as its top level.  |
-| `fallback`  | `true`                                                                     | Fill untranslated keys with the base text. `false` leaves them out. |
+| Parameter   | Default                                                                    | Meaning                                                                       |
+| ----------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `format`    | `json`                                                                     | `json`, `json-flat`, `android-xml`, `apple-strings`, `xliff`, `arb`, or `po`. |
+| `states`    | `approved,outdated`, plus `draft` when the project does not require review | Which review states to include.                                               |
+| `namespace` | all                                                                        | Only one namespace. The file keeps the namespace as its top level.            |
+| `fallback`  | `true`                                                                     | Fill untranslated keys with the base text. `false` leaves them out.           |
 
 > [!TIP]
 > While you are translating, add `states=draft,reviewed,approved,outdated` to see texts that nobody has approved yet.
@@ -95,13 +95,15 @@ With `format=json`, the top level is the namespace and dots in keys become nesti
 
 ### Formats
 
-| `format`        | Shape                                         | Read by                                                               |
-| --------------- | --------------------------------------------- | --------------------------------------------------------------------- |
-| `json`          | `{"shop": {"cart": {"empty": "..."}}}`        | i18next, react-intl, vue-i18n, easy_localization, Laravel (converted) |
-| `json-flat`     | `{"shop:cart.empty": "..."}`                  | Your own code, simple key-value lookups                               |
-| `android-xml`   | `<string name="shop.cart.empty">...</string>` | Android `res/values-*/strings.xml`                                    |
-| `apple-strings` | `"shop:cart.empty" = "...";`                  | iOS and macOS `Localizable.strings`                                   |
-| `xliff`         | XLIFF 1.2 with source and target              | Translation tools, Xcode import                                       |
+| `format`        | Shape                                                                              | Read by                                                               |
+| --------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `json`          | `{"shop": {"cart": {"empty": "..."}}}`                                             | i18next, react-intl, vue-i18n, easy_localization, Laravel (converted) |
+| `json-flat`     | `{"shop:cart.empty": "..."}`                                                       | Your own code, simple key-value lookups                               |
+| `android-xml`   | `<string name="shop.cart.empty">...</string>`                                      | Android `res/values-*/strings.xml`                                    |
+| `apple-strings` | `"shop:cart.empty" = "...";`                                                       | iOS and macOS `Localizable.strings`                                   |
+| `xliff`         | XLIFF 1.2 with source and target                                                   | Translation tools, Xcode import                                       |
+| `arb`           | `{"shopCartEmpty": "...", "@shopCartEmpty": {"x-locally-key": "shop:cart.empty"}}` | Flutter `gen_l10n`                                                    |
+| `po`            | `msgctxt "shop:cart.empty"`, `msgid` base text, `msgstr` text                      | gettext tools: Poedit, Weblate, Django, WordPress                     |
 
 Texts that use plurals or variables arrive in ICU MessageFormat, for example
 `{count, plural, one {# item} other {# items}}`. Use an ICU-aware formatter to display them; the guides show
