@@ -55,13 +55,14 @@ test('a new project goes from key to approved translation', async ({
 
     // Approve it in the review queue; the editor then shows it as approved.
     await page.getByRole('link', { name: 'Review' }).click();
+    await expect(page).toHaveURL(/\/review/);
     await expect(page.getByText('Pagar {amount}')).toBeVisible();
     const approved = page.waitForResponse(
         (response) =>
             response.request().method() === 'POST' &&
             response.url().includes('/approve'),
     );
-    await page.getByRole('button', { name: 'Approve' }).click();
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
     // Inertia answers a successful approval with a redirect back to the queue.
     expect((await approved).status()).toBe(302);
     await page.goto(projectUrl);
