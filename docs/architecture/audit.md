@@ -83,6 +83,7 @@ as `"[redacted]"` so the event still shows that they changed.
 | `project.locale_access_changed`                                                                           | project member (`locales` before and after; `null` means every language)               |
 | `key.created`, `key.updated`, `key.renamed`, `key.deleted`, `key.restored`                                | translation key                                                                        |
 | `key.screenshot_added`, `key.screenshot_removed`                                                          | translation key (the file name in `changes`)                                           |
+| `key.comment_added`, `key.comment_removed`                                                                | translation key (the comment text in `changes`)                                        |
 | `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
 | `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |
 | `ai_provider.saved`, `ai_provider.removed`                                                                | AI provider (`changes` keep the key's last four characters, never the key)             |

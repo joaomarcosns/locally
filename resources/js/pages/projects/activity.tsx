@@ -51,6 +51,8 @@ const ACTION_LABELS: Record<string, string> = {
     'key.restored': 'restored a key',
     'key.screenshot_added': 'added a screenshot',
     'key.screenshot_removed': 'removed a screenshot',
+    'key.comment_added': 'commented on a key',
+    'key.comment_removed': 'removed a comment',
     'import.completed': 'imported a file',
     'project.created': 'created the project',
     'project.updated': 'changed the project settings',
