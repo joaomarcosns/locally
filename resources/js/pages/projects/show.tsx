@@ -458,6 +458,9 @@ export default function ProjectEditor({
                                                         maxLength={
                                                             row.max_length
                                                         }
+                                                        baseText={
+                                                            row.base?.value
+                                                        }
                                                     />
                                                     {row.checks.length > 0 && (
                                                         <p className="mt-1 px-2 text-xs text-review">

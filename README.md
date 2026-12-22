@@ -38,7 +38,8 @@ translate them per locale, review them, and ship them to your apps through one A
 - **Quality checks.** Warnings for texts longer than the key's maximum length, and for leading or trailing
   spaces and end punctuation that differ from the base text.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
-  are validated on save, and each key shows the variables it expects.
+  are validated on save, and each key shows the variables it expects. For plurals, the editor lists the forms
+  each language needs (Russian has four, Japanese one) and can insert a template with all of them.
 - **Review workflow.** Base-language saves are approved; other saves become drafts. A review queue per
   language lets reviewers approve or edit them, oldest first. When the base text changes, translations
   become outdated. Review can be required or optional per project. API tokens can mark drafts `reviewed`
@@ -49,6 +50,8 @@ translate them per locale, review them, and ship them to your apps through one A
   Keys are stored encrypted and never sent back to the browser. "Translate missing" fills every empty text
   of a language in bulk, after showing how many keys and roughly how many tokens it will use. AI output is
   always saved as drafts, so it goes through review like anything else.
+- **Screenshots.** Attach pictures of where a text appears, so translators see the context in the key's
+  side panel.
 - **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail.
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
@@ -116,7 +119,7 @@ Why MongoDB only is explained in [decision 0001](docs/decisions/0001-mongodb-onl
 
 ### Requirements
 
-- PHP 8.3 or newer with the `mongodb` extension (`pecl install mongodb`)
+- PHP 8.4 or newer with the `mongodb` extension (`pecl install mongodb`)
 - Composer and Node.js 22
 - Docker, for MongoDB, Redis and Mailpit
 
@@ -156,6 +159,11 @@ This starts the app, the queue worker, the logs and Vite together. Then open:
 | http://localhost:8000/docs/api | Generated API reference                   |
 
 To create a test user (`test@example.com`, password `password`), run `php artisan db:seed`.
+
+### Run in production
+
+`docker compose -f compose.prod.yaml up -d --build` runs the app, queue worker, scheduler, MongoDB and Redis on
+one server, with `/health` for monitors and optional Sentry. See [self-hosting](docs/guides/self-hosting.md).
 
 ### AI suggestions (optional)
 
@@ -234,7 +242,7 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
-`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, comments with mentions, key history,
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions, key history,
 tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
 import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
 log, and the daily review e-mail with a one-click opt-out.
