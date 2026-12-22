@@ -26,6 +26,7 @@ with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). 
 | Frontend lint and format check                            | `npm run check`                                                                   |
 | Frontend type check                                       | `npm run types:check`                                                             |
 | Frontend unit tests (Vitest, `resources/js/**/*.test.ts`) | `npm test`                                                                        |
+| End-to-end tests in a browser (after `npm run build`)     | `npm run e2e` (first time: `npx playwright install chromium`)                     |
 | Everything CI runs                                        | `composer ci:check`                                                               |
 
 Run `composer ci:check` before declaring a change done.
