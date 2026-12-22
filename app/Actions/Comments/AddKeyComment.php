@@ -33,10 +33,11 @@ class AddKeyComment
         }
 
         $mentioned = $project->team->members()->whereIn('id', array_values(array_unique($mentionIds)))->get()
-            ->filter(fn (User $user) => $user->id !== $author->id && str_contains($body, '@'.$user->name))
+            // The whole name: "@Ana Maria" does not mention "Ana".
+            ->filter(fn (User $user) => $user->id !== $author->id && preg_match('/@'.preg_quote($user->name, '/').'(?![\p{L}\p{N}])/u', $body) === 1)
             ->values();
 
-        return DB::transaction(function () use ($project, $key, $author, $body, $mentioned, $actor) {
+        $comment = DB::transaction(function () use ($project, $key, $author, $body, $mentioned, $actor) {
             $comment = KeyComment::create([
                 'project_id' => $project->id,
                 'key_id' => $key->id,
@@ -54,10 +55,16 @@ class AddKeyComment
                 projectId: $project->id,
             );
 
-            // Queued after the commit, so a rolled-back comment sends nothing.
-            DB::afterCommit(fn () => Notification::send($mentioned, new MentionedOnKey($author->name, $project, $key->label(), $body)));
-
             return $comment;
         });
+
+        // Sent once the transaction has returned: a failed or retried commit never e-mails anyone.
+        Notification::send($mentioned, new MentionedOnKey($author->name, $project->name, $key->label(), $body, route('projects.show', [
+            'current_team' => $project->team->slug,
+            'project' => $project->slug,
+            'search' => $key->label(),
+        ])));
+
+        return $comment;
     }
 }

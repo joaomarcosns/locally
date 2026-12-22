@@ -278,7 +278,8 @@ reads and writes a key's comments in its side panel (`AddKeyComment`, audited as
 and people who can change the project remove them (`RemoveKeyComment`, `key.comment_removed`). Typing `@` lists
 the team's members by name only, never their e-mail. A mention counts when the person was picked from that list,
 is on the team, is not the author, and `@Name` is still in the text; each one gets an e-mail with a link to the
-key, sent after the comment is saved. **Open question:** a way to turn mention e-mails off.
+key, sent after the comment is saved. The audit events keep the comment's text, so removing a comment does not
+erase it from the log ([audit log](audit.md) is append-only). **Open question:** a way to turn mention e-mails off.
 
 ### `api_tokens`
 

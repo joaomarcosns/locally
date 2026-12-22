@@ -58,7 +58,7 @@ class KeyCommentTest extends TestCase
         $comment = KeyComment::sole();
         $this->assertSame([$this->owner->id], $comment->mentions);
         Notification::assertSentTo($this->owner, MentionedOnKey::class, fn (MentionedOnKey $notification) => $notification->keyLabel === 'checkout:pay'
-            && str_contains($notification->toMail($this->owner)->actionUrl, 'search=checkout'));
+            && str_contains($notification->url, 'search=checkout'));
         Notification::assertNotSentTo([$outsider, $this->translator], MentionedOnKey::class);
         $this->assertSame(['comment' => ['before' => null, 'after' => $comment->body]], AuditEvent::where('action', 'key.comment_added')->sole()->changes);
 
@@ -76,6 +76,12 @@ class KeyCommentTest extends TestCase
         Notification::assertSentToTimes($this->owner, MentionedOnKey::class, 1);
 
         $this->actingAs($this->translator)->post(route('keys.comments.store', $this->params()), ['body' => '   '])->assertSessionHasErrors('body');
+
+        // "@Ana Developer" is someone else: Ana Dev is not mentioned by a longer name that starts like hers.
+        $this->actingAs($this->translator)->post(route('keys.comments.store', $this->params()), [
+            'body' => 'Ask @Ana Developer', 'mentions' => [$this->owner->id],
+        ])->assertSessionHasNoErrors();
+        Notification::assertSentToTimes($this->owner, MentionedOnKey::class, 1);
         $this->actingAs($outsider)->post(route('keys.comments.store', [...$this->params(), 'current_team' => $outsider->currentTeam->slug]), ['body' => 'Hi'])->assertNotFound();
     }
 
