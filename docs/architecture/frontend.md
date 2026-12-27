@@ -105,8 +105,26 @@ and history from the audit log (newest 100 events, `GET …/keys/{key}/history`)
 older value again through the normal save, so it is version-checked and audited as a new change. Owners and admins change
 the key's description, tags, and `max_length` in the same panel; a tag under a key name filters the list by it,
 and a deleted key can be restored from the activity page. Each target text shows warnings from
-`App\Support\TranslationChecks` (longer than `max_length`, leading or trailing spaces, or ending punctuation
-that differ from the base text), and the cell counts characters against `max_length` while typing. Still
+`App\Support\TranslationChecks`, and the cell counts characters against `max_length` while typing. Each
+warning has its own code in the key's `checks` list, and the editor shows a translated sentence per code; it
+never echoes the tags, numbers or links it compared, so source markup is not rendered. Warnings never block a
+save. The codes, in the order they are returned:
+
+| Code           | Raised when the target text…                                                             |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| `too_long`     | is longer than `max_length` (characters, not bytes).                                     |
+| `whitespace`   | starts or ends with spaces differently from the base text.                               |
+| `punctuation`  | ends with punctuation when the base does not, or the other way round.                    |
+| `double_space` | has two or more spaces between words and the base text does not.                         |
+| `markup`       | has different HTML tags (by name) or Markdown markers (`**`, `__`, `~~`, `` ` ``, `](`). |
+| `numbers`      | has a different set of numbers than the base text.                                       |
+| `urls`         | has a different set of `http(s)://` or `mailto:` links than the base text.               |
+
+Decisions for the structure checks: tags, numbers and links are compared as multisets, so reordering them is
+fine but a missing or repeated one is a warning. Numbers are compared by their digits only, so `1,000.50` and
+`1.000,50` match. ICU syntax is not content: argument names (`{0}`, `{count, …}`), exact plural selectors
+(`=0`) and `offset:` are ignored, and digits inside links and tag names (`<h2>`) are not counted as numbers.
+The structure checks and `double_space` need a base text; `too_long` does not. Still
 **Planned:** cursor pagination with a virtualised table, Tab between locales, and a namespace filter.
 Variable
 warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:

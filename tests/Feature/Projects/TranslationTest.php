@@ -270,6 +270,18 @@ class TranslationTest extends TestCase
                 ->where('keys.data.0.checks', ['too_long', 'punctuation']));
     }
 
+    public function test_structure_warnings_do_not_block_saving_and_reach_the_editor()
+    {
+        $key = $this->addKey('help.link', 'Read <b>the guide</b> at https://a.test in 2 minutes.');
+
+        $this->save($key, 'pt-BR', 'Leia  o guia</b> em https://b.test.', null)->assertSessionHasNoErrors();
+
+        $this->assertSame('Leia  o guia</b> em https://b.test.', $key->fresh()->translation('pt-BR')['value']);
+        $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'locale' => 'pt-BR']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('keys.data.0.checks', ['double_space', 'markup', 'numbers', 'urls']));
+    }
+
     public function test_owners_tag_keys_and_the_editor_filters_by_tag()
     {
         $pay = $this->addKey();

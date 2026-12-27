@@ -35,8 +35,9 @@ translate them per locale, review them, and ship them to your apps through one A
 - **Key panel.** Click a key to see its description, tags and maximum length, its full history with
   "Restore this text", the glossary terms its text uses, and translation memory: approved translations of
   the same or a similar text elsewhere in the team, with a match score, usable with one click.
-- **Quality checks.** Warnings for texts longer than the key's maximum length, and for leading or trailing
-  spaces and end punctuation that differ from the base text.
+- **Quality checks.** Warnings for texts longer than the key's maximum length, for leading or trailing
+  spaces, end punctuation, HTML or Markdown tags, numbers and links that differ from the base text, and for
+  doubled spaces.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
   are validated on save, and each key shows the variables it expects. For plurals, the editor lists the forms
   each language needs (Russian has four, Japanese one) and can insert a template with all of them.

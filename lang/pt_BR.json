@@ -669,5 +669,9 @@
     "renamed the team": "renomeou a equipe",
     "deleted the team": "excluiu a equipe",
     "saved the AI provider": "salvou o provedor de IA",
-    "removed the AI provider": "removeu o provedor de IA"
+    "removed the AI provider": "removeu o provedor de IA",
+    "Has doubled spaces the base text does not have.": "Tem espaços duplos que o texto base não tem.",
+    "HTML or Markdown tags differ from the base text.": "As tags HTML ou Markdown diferem do texto base.",
+    "Numbers differ from the base text.": "Os números diferem do texto base.",
+    "Links differ from the base text.": "Os links diferem do texto base."
 }

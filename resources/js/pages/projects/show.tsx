@@ -67,6 +67,10 @@ const CHECK_LABELS: Record<TranslationKeyRow['checks'][number], string> = {
     too_long: 'Longer than :count characters.',
     whitespace: 'Spaces at the start or end differ from the base text.',
     punctuation: 'Ending punctuation differs from the base text.',
+    double_space: 'Has doubled spaces the base text does not have.',
+    markup: 'HTML or Markdown tags differ from the base text.',
+    numbers: 'Numbers differ from the base text.',
+    urls: 'Links differ from the base text.',
 };
 
 export default function ProjectEditor({

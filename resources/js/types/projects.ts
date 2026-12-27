@@ -32,7 +32,15 @@ export type TranslationKeyRow = {
     variables: string[];
     missing_variables: string[];
     unknown_variables: string[];
-    checks: ('too_long' | 'whitespace' | 'punctuation')[];
+    checks: (
+        | 'too_long'
+        | 'whitespace'
+        | 'punctuation'
+        | 'double_space'
+        | 'markup'
+        | 'numbers'
+        | 'urls'
+    )[];
 };
 
 export type ImportStatus = 'queued' | 'running' | 'completed' | 'failed';
