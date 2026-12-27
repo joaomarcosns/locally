@@ -657,5 +657,17 @@
     "You've been invited to join :teamName": "Você foi convidado para entrar em :teamName",
     "Your app looks up text by namespace and key, like checkout:button.pay.": "Seu app busca o texto pelo namespace e pela chave, como checkout:button.pay.",
     "Your email address is unverified.": "Seu endereço de e-mail não foi verificado.",
-    "Yours to host": "Hospede onde quiser"
+    "Yours to host": "Hospede onde quiser",
+    "Project": "Projeto",
+    "Team activity": "Atividade da equipe",
+    "Every change in this team and its projects, including removed ones. Nothing here can be edited or deleted.": "Todas as mudanças nesta equipe e nos seus projetos, inclusive os removidos. Nada aqui pode ser editado ou excluído.",
+    "invited": "convidou",
+    "accepted the invitation of": "aceitou o convite de",
+    "cancelled the invitation of": "cancelou o convite de",
+    "changed a member’s role in": "alterou a função de um membro em",
+    "removed a member from": "removeu um membro de",
+    "renamed the team": "renomeou a equipe",
+    "deleted the team": "excluiu a equipe",
+    "saved the AI provider": "salvou o provedor de IA",
+    "removed the AI provider": "removeu o provedor de IA"
 }

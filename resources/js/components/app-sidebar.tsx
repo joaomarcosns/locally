@@ -1,5 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, FolderGit2, FolderKanban, LayoutGrid } from 'lucide-react';
+import {
+    Activity,
+    BookOpen,
+    FolderGit2,
+    FolderKanban,
+    LayoutGrid,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
@@ -18,6 +24,7 @@ import {
 import { dashboard } from '@/routes';
 import { show as docs } from '@/routes/docs';
 import { index as projects } from '@/routes/projects';
+import { activity as teamActivity } from '@/routes/team';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -39,6 +46,17 @@ export function AppSidebar() {
                       href: projects(page.props.currentTeam.slug),
                       icon: FolderKanban,
                       isActive: page.url.includes('/projects'),
+                  },
+              ]
+            : []),
+        // The team-wide feed is for owners and admins; the route returns 403 to members.
+        ...(page.props.currentTeam?.role === 'owner' ||
+        page.props.currentTeam?.role === 'admin'
+            ? [
+                  {
+                      title: 'Team activity',
+                      href: teamActivity(page.props.currentTeam.slug),
+                      icon: Activity,
                   },
               ]
             : []),

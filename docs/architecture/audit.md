@@ -208,7 +208,21 @@ event to the hash of the previous one per project, or periodic export to write-o
   itself produces a new event; history is never rewritten.
 - **Project activity** (**Implemented**, `projects/activity`): every team member who can open the project;
   filter by actor, action, locale, and date range. Request context (IP address, user agent) is not shown.
-  **Planned:** the team-wide view for owners and admins.
+  Team events (no `project_id`) never appear here.
+- **Team activity** (**Implemented**, `GET /{team}/activity`, route `team.activity`, the "Team activity" sidebar
+  entry): every event with the team's `team_id`, for owners and admins only. Members get 403 and non-members are
+  denied by the team membership check. It renders the same `projects/activity` page and `ActivityResource`
+  rows (plus `project_id`), with the same filters and a project filter. Decisions made while building it:
+    - Newest first by `occurred_at`, then `_id`, so events in the same millisecond keep a stable order; 50 per
+      page, and the filters stay in the page links.
+    - Without a project filter, projectless team events (invitations, members, team, AI provider) are
+      included and labelled "Team activity". A project filter narrows to that project and so leaves them out.
+    - The project filter takes a project ID and is always applied inside the team's events, so an ID from
+      another team returns nothing rather than being ignored.
+    - Events of projects whose document no longer exists stay listed; such a project keeps the name its
+      `project.created` event recorded, in the filter and on its rows.
+    - The language and actor filters offer the values found in the team's events. Restoring a deleted key stays
+      on the project feed.
 - **API**: `GET /api/v1/projects/{project}/audit-events`, described in [the API docs](../api/README.md#audit-events).
 
 Who can read: team owners and admins see team and project events; members see events for projects they can
