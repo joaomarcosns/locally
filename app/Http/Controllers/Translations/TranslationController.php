@@ -42,6 +42,9 @@ class TranslationController extends Controller
 {
     private const STATES = ['missing', 'draft', 'reviewed', 'approved', 'outdated'];
 
+    /** Keys per editor page; the browser only renders the rows in view. */
+    public const PAGE_SIZE = 100;
+
     public function show(Request $request, string $currentTeam, string $project): Response
     {
         $project = $this->project($currentTeam, $project);
@@ -52,8 +55,14 @@ class TranslationController extends Controller
         $state = in_array($request->query('state'), self::STATES, true) ? $request->query('state') : null;
         $search = trim((string) $request->query('search'));
         $tag = is_string($request->query('tag')) && preg_match(TranslationKey::TAG_PATTERN, $request->query('tag')) ? $request->query('tag') : null;
+        $namespaces = TranslationKey::namespacesIn($project->id);
+        $namespace = in_array($request->query('namespace'), $namespaces, true) ? $request->query('namespace') : null;
 
         $query = TranslationKey::where('project_id', $project->id);
+
+        if ($namespace !== null) {
+            $query->where('namespace', $namespace);
+        }
 
         if ($state === 'missing') {
             $query->whereNull("translations.$locale");
@@ -75,15 +84,40 @@ class TranslationController extends Controller
                 ->orWhere("translations.$locale.value", 'regex', $pattern));
         }
 
-        // shortcut: offset pagination; the editor plan asks for cursor pagination at tens of thousands of keys.
-        $keys = $query->orderBy('namespace')->orderBy('key')->paginate(50)->withQueryString();
+        $total = (clone $query)->count();
+
+        // A cursor is the last row seen (after) or the first (before), so edits elsewhere never shift a page.
+        $after = TranslationKey::decodeCursor($request->query('after'));
+        $before = $after === null ? TranslationKey::decodeCursor($request->query('before')) : null;
+
+        if ($after !== null || $before !== null) {
+            TranslationKey::beyondCursor($query, $after ?? $before, $before !== null);
+        }
+
+        $direction = $before !== null ? 'desc' : 'asc';
+        $rows = $query->orderBy('namespace', $direction)->orderBy('key', $direction)->orderBy('_id', $direction)->limit(self::PAGE_SIZE + 1)->get();
+        $more = $rows->count() > self::PAGE_SIZE;
+        $rows = $rows->take(self::PAGE_SIZE);
+
+        if ($before !== null) {
+            $rows = $rows->reverse()->values();
+        }
+
+        $hasNext = $before !== null || $more;
+        $hasPrevious = $after !== null || ($before !== null && $more);
 
         return Inertia::render('projects/show', [
             'project' => (new ProjectResource($project))->resolve(),
             // Not "locale": that shared prop is the interface language.
             'targetLocale' => $locale,
-            'filters' => ['state' => $state, 'search' => $search, 'tag' => $tag],
-            'keys' => $keys->through(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve()),
+            'filters' => ['state' => $state, 'search' => $search, 'tag' => $tag, 'namespace' => $namespace],
+            'namespaces' => $namespaces,
+            'keys' => [
+                'data' => $rows->map(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve())->all(),
+                'total' => $total,
+                'next_cursor' => $hasNext && $rows->isNotEmpty() ? $rows->last()->cursor() : null,
+                'prev_cursor' => $hasPrevious && $rows->isNotEmpty() ? $rows->first()->cursor() : null,
+            ],
             // Changing or deleting a key (not its translations) is for people who can change the project.
             'canDeleteKeys' => $request->user()->can('update', $project),
             'canSuggest' => SuggestTranslations::providerFor($project->team_id) !== null,

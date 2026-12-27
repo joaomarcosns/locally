@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use MongoDB\BSON\UTCDateTime;
@@ -107,5 +108,64 @@ class TranslationKey extends Model
     public function translation(string $locale): ?array
     {
         return $this->translations[$locale] ?? null;
+    }
+
+    /**
+     * Namespaces used in a project, sorted, for the editor's namespace filter.
+     *
+     * @return list<string>
+     */
+    public static function namespacesIn(string $projectId): array
+    {
+        $namespaces = (array) self::raw(fn ($collection) => $collection->distinct('namespace', ['project_id' => $projectId]));
+        sort($namespaces);
+
+        return $namespaces;
+    }
+
+    /** Opaque editor cursor for this key: its namespace, key and ID, the editor's sort order. */
+    public function cursor(): string
+    {
+        return rtrim(strtr(base64_encode((string) json_encode([$this->namespace, $this->key, (string) $this->id])), '+/', '-_'), '=');
+    }
+
+    /**
+     * The namespace, key and ID in a cursor, or null when it is not one.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    public static function decodeCursor(mixed $cursor): ?array
+    {
+        if (! is_string($cursor) || $cursor === '') {
+            return null;
+        }
+
+        $decoded = json_decode((string) base64_decode(strtr($cursor, '-_', '+/'), true), true);
+
+        if (! is_array($decoded) || ! array_is_list($decoded) || count($decoded) !== 3) {
+            return null;
+        }
+
+        [$namespace, $key, $id] = $decoded;
+
+        return is_string($namespace) && is_string($key) && is_string($id) ? [$namespace, $key, $id] : null;
+    }
+
+    /**
+     * Narrow a query to the keys after (or before) a cursor in editor order: namespace, key, then ID.
+     *
+     * @param  Builder<self>  $query
+     * @param  array{0: string, 1: string, 2: string}  $cursor
+     * @return Builder<self>
+     */
+    public static function beyondCursor(Builder $query, array $cursor, bool $before = false): Builder
+    {
+        [$namespace, $key, $id] = $cursor;
+        $operator = $before ? '<' : '>';
+
+        return $query->where(fn ($where) => $where
+            ->where('namespace', $operator, $namespace)
+            ->orWhere(fn ($same) => $same->where('namespace', $namespace)->where('key', $operator, $key))
+            ->orWhere(fn ($same) => $same->where('namespace', $namespace)->where('key', $key)->where('_id', $operator, $id)));
     }
 }

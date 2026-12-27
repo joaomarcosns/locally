@@ -30,8 +30,9 @@ translate them per locale, review them, and ship them to your apps through one A
 ## Features
 
 - **Translation editor.** One table per target language with search, tag chips and filters by state
-  (missing, draft, reviewed, approved, outdated). Edit inline with <kbd>Enter</kbd> to save and
-  <kbd>Esc</kbd> to cancel. Project cards show each language's progress.
+  (missing, draft, reviewed, approved, outdated) and namespace. Edit inline with <kbd>Enter</kbd> to save,
+  <kbd>Esc</kbd> to cancel and <kbd>Tab</kbd> to go on to the next language. Cursor pages and a virtualised
+  table keep projects with tens of thousands of keys fast. Project cards show each language's progress.
 - **Key panel.** Click a key to see its description, tags and maximum length (one for every platform, or
   separate iOS, Android and web limits), its full history with
   "Restore this text", the glossary terms its text uses, and translation memory: approved translations of

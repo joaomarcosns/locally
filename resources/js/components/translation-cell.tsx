@@ -17,6 +17,10 @@ type Props = {
     readOnly?: boolean;
     /** The base text, for the plural helper on other languages. */
     baseText?: string | null;
+    /** Told when the editor opens or closes, so a virtualised list keeps an open (maybe dirty) cell rendered. */
+    onEditingChange?: (editing: boolean) => void;
+    /** Tab in the open editor: saves a changed draft, then moves on. Without it Tab leaves the cell as usual. */
+    onTabNext?: () => void;
 };
 
 /**
@@ -33,6 +37,8 @@ export default function TranslationCell({
     maxLength = null,
     readOnly = false,
     baseText = null,
+    onEditingChange,
+    onTabNext,
 }: Props) {
     const t = useTranslations();
     const [editing, setEditing] = useState(false);
@@ -42,6 +48,18 @@ export default function TranslationCell({
     const [conflict, setConflict] = useState(false);
     const [saving, setSaving] = useState(false);
     const field = useRef<HTMLTextAreaElement>(null);
+    const reportEditing = useRef(onEditingChange);
+    reportEditing.current = onEditingChange;
+
+    useEffect(() => {
+        if (!editing) {
+            return;
+        }
+
+        reportEditing.current?.(true);
+
+        return () => reportEditing.current?.(false);
+    }, [editing]);
 
     useEffect(() => {
         if (editing) {
@@ -58,9 +76,10 @@ export default function TranslationCell({
         setEditing(true);
     };
 
-    const save = () => {
+    const save = (then?: () => void) => {
         if (draft.trim() === '' || draft === translation?.value) {
             setEditing(false);
+            then?.();
 
             return;
         }
@@ -75,6 +94,7 @@ export default function TranslationCell({
                 onSuccess: () => {
                     setEditing(false);
                     setError(null);
+                    then?.();
                 },
                 onError: (errors) => {
                     setError(errors.version ?? errors.value ?? null);
@@ -135,6 +155,13 @@ export default function TranslationCell({
                     if (event.key === 'Enter' && !event.shiftKey) {
                         event.preventDefault();
                         save();
+                    } else if (
+                        event.key === 'Tab' &&
+                        !event.shiftKey &&
+                        onTabNext
+                    ) {
+                        event.preventDefault();
+                        save(onTabNext);
                     } else if (event.key === 'Escape') {
                         setEditing(false);
                     }

@@ -11,7 +11,8 @@ import {
     Trash2,
     X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import AiTranslateDialog from '@/components/ai-translate-dialog';
 import CreateKeyModal from '@/components/create-key-modal';
 import KeyHistorySheet from '@/components/key-history-sheet';
@@ -20,6 +21,13 @@ import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslations } from '@/hooks/use-translations';
+import {
+    editorQuery,
+    adjacentRowId,
+    nextEditableLocale,
+    viewportSegments,
+} from '@/lib/editor-viewport';
+import type { EditorQuery } from '@/lib/editor-viewport';
 import { LENGTH_PLATFORM_NAMES } from '@/lib/length-platforms';
 import { localeName } from '@/lib/locales';
 import { cn } from '@/lib/utils';
@@ -35,22 +43,36 @@ import {
 } from '@/routes/projects';
 import type { Project, TranslationKeyRow } from '@/types';
 
-type Paginated<T> = {
+type CursorPage<T> = {
     data: T[];
     total: number;
-    from: number | null;
-    to: number | null;
-    prev_page_url: string | null;
-    next_page_url: string | null;
+    next_cursor: string | null;
+    prev_cursor: string | null;
 };
 
-type Filters = { state: string | null; search: string; tag: string | null };
+type Filters = {
+    state: string | null;
+    search: string;
+    tag: string | null;
+    namespace: string | null;
+};
+
+/** A cell to focus once it is rendered: after Tab switches language, or arrow keys move to an off-screen row. */
+type PendingFocus = {
+    rowId: string;
+    column: 'key' | 'base' | 'target';
+    locale: string;
+    edit: boolean;
+};
+
+const ROW_ESTIMATE = 72;
 
 type Props = {
     project: Project;
     targetLocale: string;
     filters: Filters;
-    keys: Paginated<TranslationKeyRow>;
+    namespaces: string[];
+    keys: CursorPage<TranslationKeyRow>;
     canDeleteKeys: boolean;
     canSuggest: boolean;
     editableLocales: string[] | null;
@@ -78,6 +100,7 @@ export default function ProjectEditor({
     project,
     targetLocale: locale,
     filters,
+    namespaces,
     keys,
     canDeleteKeys,
     canSuggest,
@@ -100,20 +123,218 @@ export default function ProjectEditor({
     // The open row comes from the latest props, so a save or restore shows in the panel at once.
     const openRow = keys.data.find((row) => row.id === openKeyId) ?? null;
 
-    const visit = (next: Partial<Filters & { locale: string }>) =>
+    const visit = (next: Partial<EditorQuery>, onSuccess?: () => void) =>
         router.get(
             show.url([teamSlug, project.slug], {
-                query: {
-                    locale,
-                    state: filters.state,
-                    search: filters.search || null,
-                    tag: filters.tag,
-                    ...next,
-                },
+                query: editorQuery({ locale, ...filters }, next),
             }),
             {},
-            { preserveState: true, preserveScroll: true, replace: true },
+            {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                onSuccess,
+            },
         );
+
+    // The virtualised viewport: measured row heights by row id, the scroll position, and rows kept rendered.
+    const scroller = useRef<HTMLDivElement>(null);
+    const heights = useRef(new Map<string, number>());
+    const [measured, setMeasured] = useState(0);
+    const [viewport, setViewport] = useState({ top: 0, height: 800 });
+    const [editingRows, setEditingRows] = useState<Record<string, number>>({});
+    const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
+    const [pendingFocus, setPendingFocus] = useState<PendingFocus | null>(null);
+
+    const observer = useMemo(
+        () =>
+            typeof ResizeObserver === 'undefined'
+                ? null
+                : new ResizeObserver((entries) => {
+                      let changed = false;
+
+                      for (const entry of entries) {
+                          const id = (entry.target as HTMLElement).dataset
+                              .rowId;
+                          const size = Math.round(
+                              entry.borderBoxSize?.[0]?.blockSize ??
+                                  entry.contentRect.height,
+                          );
+
+                          if (
+                              id &&
+                              size > 0 &&
+                              heights.current.get(id) !== size
+                          ) {
+                              heights.current.set(id, size);
+                              changed = true;
+                          }
+                      }
+
+                      if (changed) {
+                          setMeasured((value) => value + 1);
+                      }
+                  }),
+        [],
+    );
+
+    useEffect(() => () => observer?.disconnect(), [observer]);
+
+    const measureRow = useCallback(
+        (element: HTMLTableRowElement | null) => {
+            if (!element || !observer) {
+                return;
+            }
+
+            observer.observe(element);
+
+            return () => observer.unobserve(element);
+        },
+        [observer],
+    );
+
+    useEffect(() => {
+        const element = scroller.current;
+
+        if (!element || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        const resize = new ResizeObserver(() =>
+            setViewport((current) => ({
+                ...current,
+                height: element.clientHeight,
+            })),
+        );
+        resize.observe(element);
+
+        return () => resize.disconnect();
+    }, [keys.data.length > 0]);
+
+    const rowHeights = useMemo(
+        () =>
+            keys.data.map((row) => heights.current.get(row.id) ?? ROW_ESTIMATE),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [keys.data, measured],
+    );
+
+    // An open editor, the focused cell and a cell about to be focused stay rendered when scrolled away.
+    const pinnedIds = [
+        ...Object.keys(editingRows),
+        focusedRowId,
+        pendingFocus?.rowId,
+    ];
+    const pinned = keys.data
+        .map((row, index) => (pinnedIds.includes(row.id) ? index : -1))
+        .filter((index) => index >= 0);
+    const segments = viewportSegments(
+        rowHeights,
+        viewport.top,
+        viewport.height,
+        6,
+        pinned,
+    );
+
+    const setEditing = (rowId: string, editing: boolean) =>
+        setEditingRows((current) => {
+            const count = (current[rowId] ?? 0) + (editing ? 1 : -1);
+            const next = { ...current };
+
+            if (count > 0) {
+                next[rowId] = count;
+            } else {
+                delete next[rowId];
+            }
+
+            return next;
+        });
+
+    // Focus a cell once it is rendered; drop the request when the row is not on this page (filtered out).
+    useEffect(() => {
+        if (!pendingFocus || pendingFocus.locale !== locale) {
+            return;
+        }
+
+        if (!keys.data.some((row) => row.id === pendingFocus.rowId)) {
+            setPendingFocus(null);
+
+            return;
+        }
+
+        const cell = scroller.current?.querySelector<HTMLElement>(
+            `tr[data-row-id="${CSS.escape(pendingFocus.rowId)}"] [data-column="${pendingFocus.column}"]`,
+        );
+        const target =
+            cell?.querySelector<HTMLElement>('textarea, button') ??
+            cell?.closest('tr')?.querySelector<HTMLElement>('button') ??
+            null;
+
+        if (!target) {
+            return;
+        }
+
+        target.focus();
+
+        if (pendingFocus.edit && target instanceof HTMLButtonElement) {
+            target.click();
+        }
+
+        setPendingFocus(null);
+    });
+
+    const currentCursor = () => {
+        const params = new URL(page.url, window.location.origin).searchParams;
+
+        return { after: params.get('after'), before: params.get('before') };
+    };
+
+    // Tab in an open target cell: the same key in the next language this person may edit, on the same page.
+    const nextLocale = nextEditableLocale(targets, locale, canEdit);
+    const tabToNextLocale = nextLocale
+        ? (rowId: string) => {
+              setPendingFocus({
+                  rowId,
+                  column: 'target',
+                  locale: nextLocale,
+                  edit: true,
+              });
+              visit({ locale: nextLocale, ...currentCursor() });
+          }
+        : undefined;
+
+    // Arrow keys on a cell move to the same column in the row above or below, rendering it first if off screen.
+    const moveFocus = (event: KeyboardEvent<HTMLTableSectionElement>) => {
+        const target = event.target as HTMLElement;
+
+        if (
+            (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') ||
+            target.tagName !== 'BUTTON'
+        ) {
+            return;
+        }
+
+        const rowId = target.closest('tr')?.dataset.rowId;
+        const column = target.closest<HTMLElement>('[data-column]')?.dataset
+            .column as PendingFocus['column'] | undefined;
+        const next = adjacentRowId(
+            keys.data.map((row) => row.id),
+            rowId,
+            event.key,
+        );
+
+        if (!column || !next) {
+            return;
+        }
+
+        event.preventDefault();
+        setPendingFocus({ rowId: next, column, locale, edit: false });
+    };
+
+    const goTo = (cursor: { after?: string; before?: string }) =>
+        visit(cursor, () => {
+            scroller.current?.scrollTo({ top: 0 });
+            setViewport((current) => ({ ...current, top: 0 }));
+        });
 
     // Search as the translator types, a moment after they stop.
     useEffect(() => {
@@ -155,7 +376,10 @@ export default function ProjectEditor({
     );
 
     const filtering =
-        filters.state !== null || filters.search !== '' || filters.tag !== null;
+        filters.state !== null ||
+        filters.search !== '' ||
+        filters.tag !== null ||
+        filters.namespace !== null;
 
     return (
         <>
@@ -284,6 +508,33 @@ export default function ProjectEditor({
                                 ))}
                             </div>
 
+                            {(namespaces.length > 1 ||
+                                filters.namespace !== null) && (
+                                <select
+                                    value={filters.namespace ?? ''}
+                                    onChange={(event) =>
+                                        visit({
+                                            namespace:
+                                                event.target.value || null,
+                                        })
+                                    }
+                                    aria-label={t('Filter by namespace')}
+                                    className="h-9 rounded-md border bg-card px-2 font-mono text-xs outline-none"
+                                >
+                                    <option value="">
+                                        {t('All namespaces')}
+                                    </option>
+                                    {namespaces.map((namespace) => (
+                                        <option
+                                            key={namespace}
+                                            value={namespace}
+                                        >
+                                            {namespace}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+
                             {filters.tag && (
                                 <button
                                     type="button"
@@ -324,9 +575,22 @@ export default function ProjectEditor({
                                 {!filtering && newKey}
                             </div>
                         ) : (
-                            <div className="mt-6 overflow-x-auto rounded-xl border bg-card">
-                                <table className="w-full min-w-[860px] table-fixed text-sm">
-                                    <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+                            <div
+                                ref={scroller}
+                                onScroll={(event) => {
+                                    const top = event.currentTarget.scrollTop;
+                                    setViewport((current) => ({
+                                        ...current,
+                                        top,
+                                    }));
+                                }}
+                                className="mt-6 max-h-[calc(100vh-16rem)] min-h-[320px] overflow-auto rounded-xl border bg-card"
+                            >
+                                <table
+                                    aria-rowcount={keys.data.length + 1}
+                                    className="w-full min-w-[860px] table-fixed text-sm"
+                                >
+                                    <thead className="sticky top-0 z-10 border-b bg-muted text-left text-xs text-muted-foreground">
                                         <tr>
                                             <th className="w-[24%] px-4 py-2.5 font-medium">
                                                 {t('Key')}
@@ -353,230 +617,326 @@ export default function ProjectEditor({
                                             <th className="w-[4%]" />
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y">
-                                        {keys.data.map((row) => (
-                                            <tr
-                                                key={row.id}
-                                                className="align-top"
-                                            >
-                                                <td className="px-4 py-3">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setOpenKeyId(row.id)
-                                                        }
-                                                        title={t(
-                                                            'Details and history',
-                                                        )}
-                                                        className="text-left font-mono text-[12.5px] break-all hover:text-brand hover:underline"
+                                    <tbody
+                                        className="divide-y"
+                                        onKeyDown={moveFocus}
+                                        onFocus={(event) =>
+                                            setFocusedRowId(
+                                                (
+                                                    event.target as HTMLElement
+                                                ).closest('tr')?.dataset
+                                                    .rowId ?? null,
+                                            )
+                                        }
+                                        onBlur={(event) => {
+                                            if (
+                                                !event.currentTarget.contains(
+                                                    event.relatedTarget,
+                                                )
+                                            ) {
+                                                setFocusedRowId(null);
+                                            }
+                                        }}
+                                    >
+                                        {segments.map((segment, position) => {
+                                            if ('gap' in segment) {
+                                                return (
+                                                    <tr
+                                                        key={`gap-${position}`}
+                                                        aria-hidden
+                                                        style={{
+                                                            height: segment.gap,
+                                                        }}
+                                                    />
+                                                );
+                                            }
+
+                                            const row =
+                                                keys.data[segment.index];
+
+                                            return (
+                                                <tr
+                                                    key={row.id}
+                                                    ref={measureRow}
+                                                    data-row-id={row.id}
+                                                    aria-rowindex={
+                                                        segment.index + 2
+                                                    }
+                                                    className="align-top"
+                                                >
+                                                    <td
+                                                        data-column="key"
+                                                        className="px-4 py-3"
                                                     >
-                                                        <span className="text-muted-foreground">
-                                                            {row.namespace}:
-                                                        </span>
-                                                        {row.key}
-                                                    </button>
-                                                    {row.tags.length > 0 && (
-                                                        <p className="mt-1 flex flex-wrap gap-1">
-                                                            {row.tags.map(
-                                                                (tag) => (
-                                                                    <button
-                                                                        key={
-                                                                            tag
-                                                                        }
-                                                                        type="button"
-                                                                        onClick={() =>
-                                                                            visit(
-                                                                                {
-                                                                                    tag,
-                                                                                },
-                                                                            )
-                                                                        }
-                                                                        className="rounded border px-1 font-mono text-[11px] text-muted-foreground hover:border-brand/40 hover:text-brand"
-                                                                    >
-                                                                        #{tag}
-                                                                    </button>
-                                                                ),
-                                                            )}
-                                                        </p>
-                                                    )}
-                                                    {row.description && (
-                                                        <p className="mt-1 text-xs text-muted-foreground">
-                                                            {row.description}
-                                                        </p>
-                                                    )}
-                                                    {row.variables.length >
-                                                        0 && (
-                                                        <p className="mt-1.5 flex flex-wrap gap-1">
-                                                            {row.variables.map(
-                                                                (name) => (
-                                                                    <code
-                                                                        key={
-                                                                            name
-                                                                        }
-                                                                        className="rounded bg-brand-soft px-1 font-mono text-[11px] text-brand"
-                                                                    >
-                                                                        {`{${name}}`}
-                                                                    </code>
-                                                                ),
-                                                            )}
-                                                        </p>
-                                                    )}
-                                                </td>
-                                                <td className="px-2 py-1.5">
-                                                    <TranslationCell
-                                                        key={`${row.id}-${project.base_locale}`}
-                                                        teamSlug={teamSlug}
-                                                        projectSlug={
-                                                            project.slug
-                                                        }
-                                                        keyId={row.id}
-                                                        locale={
-                                                            project.base_locale
-                                                        }
-                                                        translation={row.base}
-                                                        readOnly={
-                                                            !canEdit(
-                                                                project.base_locale,
-                                                            )
-                                                        }
-                                                        placeholder={t(
-                                                            'Add the source text',
-                                                        )}
-                                                    />
-                                                </td>
-                                                <td className="px-2 py-1.5">
-                                                    <TranslationCell
-                                                        key={`${row.id}-${locale}`}
-                                                        teamSlug={teamSlug}
-                                                        projectSlug={
-                                                            project.slug
-                                                        }
-                                                        keyId={row.id}
-                                                        locale={locale}
-                                                        translation={row.target}
-                                                        readOnly={
-                                                            !canEdit(locale)
-                                                        }
-                                                        placeholder={t(
-                                                            'Add translation',
-                                                        )}
-                                                        maxLength={
-                                                            row.length_limit
-                                                                ?.limit ?? null
-                                                        }
-                                                        baseText={
-                                                            row.base?.value
-                                                        }
-                                                    />
-                                                    {row.checks.length > 0 && (
-                                                        <p className="mt-1 px-2 text-xs text-review">
-                                                            {row.checks
-                                                                .map((check) =>
-                                                                    t(
-                                                                        CHECK_LABELS[
-                                                                            check
-                                                                        ],
-                                                                        {
-                                                                            count: String(
-                                                                                row
-                                                                                    .length_limit
-                                                                                    ?.limit,
-                                                                            ),
-                                                                            platforms:
-                                                                                row.length_limit?.platforms
-                                                                                    .map(
-                                                                                        (
-                                                                                            platform,
-                                                                                        ) =>
-                                                                                            LENGTH_PLATFORM_NAMES[
-                                                                                                platform
-                                                                                            ],
-                                                                                    )
-                                                                                    .join(
-                                                                                        ', ',
-                                                                                    ) ??
-                                                                                '',
-                                                                        },
-                                                                    ),
-                                                                )
-                                                                .join(' ')}
-                                                        </p>
-                                                    )}
-                                                    {(row.missing_variables
-                                                        .length > 0 ||
-                                                        row.unknown_variables
-                                                            .length > 0) && (
-                                                        <p className="mt-1 px-2 text-xs text-review">
-                                                            {row
-                                                                .missing_variables
-                                                                .length > 0 &&
-                                                                t(
-                                                                    'Missing :variables.',
-                                                                    {
-                                                                        variables:
-                                                                            row.missing_variables
-                                                                                .map(
-                                                                                    (
-                                                                                        name,
-                                                                                    ) =>
-                                                                                        `{${name}}`,
-                                                                                )
-                                                                                .join(
-                                                                                    ', ',
-                                                                                ),
-                                                                    },
-                                                                )}{' '}
-                                                            {row
-                                                                .unknown_variables
-                                                                .length > 0 &&
-                                                                t(
-                                                                    'Not in the base text: :variables.',
-                                                                    {
-                                                                        variables:
-                                                                            row.unknown_variables
-                                                                                .map(
-                                                                                    (
-                                                                                        name,
-                                                                                    ) =>
-                                                                                        `{${name}}`,
-                                                                                )
-                                                                                .join(
-                                                                                    ', ',
-                                                                                ),
-                                                                    },
-                                                                )}
-                                                        </p>
-                                                    )}
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <TranslationStateBadge
-                                                        state={
-                                                            row.target?.state ??
-                                                            'missing'
-                                                        }
-                                                    />
-                                                </td>
-                                                <td className="py-2 pr-2 text-right">
-                                                    {canDeleteKeys && (
                                                         <button
                                                             type="button"
                                                             onClick={() =>
-                                                                remove(row)
+                                                                setOpenKeyId(
+                                                                    row.id,
+                                                                )
                                                             }
-                                                            aria-label={t(
-                                                                'Delete :key',
-                                                                {
-                                                                    key: `${row.namespace}:${row.key}`,
-                                                                },
+                                                            title={t(
+                                                                'Details and history',
                                                             )}
-                                                            className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                                                            className="text-left font-mono text-[12.5px] break-all hover:text-brand hover:underline"
                                                         >
-                                                            <Trash2 className="size-4" />
+                                                            <span className="text-muted-foreground">
+                                                                {row.namespace}:
+                                                            </span>
+                                                            {row.key}
                                                         </button>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        ))}
+                                                        {row.tags.length >
+                                                            0 && (
+                                                            <p className="mt-1 flex flex-wrap gap-1">
+                                                                {row.tags.map(
+                                                                    (tag) => (
+                                                                        <button
+                                                                            key={
+                                                                                tag
+                                                                            }
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                visit(
+                                                                                    {
+                                                                                        tag,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                            className="rounded border px-1 font-mono text-[11px] text-muted-foreground hover:border-brand/40 hover:text-brand"
+                                                                        >
+                                                                            #
+                                                                            {
+                                                                                tag
+                                                                            }
+                                                                        </button>
+                                                                    ),
+                                                                )}
+                                                            </p>
+                                                        )}
+                                                        {row.description && (
+                                                            <p className="mt-1 text-xs text-muted-foreground">
+                                                                {
+                                                                    row.description
+                                                                }
+                                                            </p>
+                                                        )}
+                                                        {row.variables.length >
+                                                            0 && (
+                                                            <p className="mt-1.5 flex flex-wrap gap-1">
+                                                                {row.variables.map(
+                                                                    (name) => (
+                                                                        <code
+                                                                            key={
+                                                                                name
+                                                                            }
+                                                                            className="rounded bg-brand-soft px-1 font-mono text-[11px] text-brand"
+                                                                        >
+                                                                            {`{${name}}`}
+                                                                        </code>
+                                                                    ),
+                                                                )}
+                                                            </p>
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        data-column="base"
+                                                        className="px-2 py-1.5"
+                                                    >
+                                                        <TranslationCell
+                                                            key={`${row.id}-${project.base_locale}`}
+                                                            onEditingChange={(
+                                                                editing,
+                                                            ) =>
+                                                                setEditing(
+                                                                    row.id,
+                                                                    editing,
+                                                                )
+                                                            }
+                                                            teamSlug={teamSlug}
+                                                            projectSlug={
+                                                                project.slug
+                                                            }
+                                                            keyId={row.id}
+                                                            locale={
+                                                                project.base_locale
+                                                            }
+                                                            translation={
+                                                                row.base
+                                                            }
+                                                            readOnly={
+                                                                !canEdit(
+                                                                    project.base_locale,
+                                                                )
+                                                            }
+                                                            placeholder={t(
+                                                                'Add the source text',
+                                                            )}
+                                                        />
+                                                    </td>
+                                                    <td
+                                                        data-column="target"
+                                                        className="px-2 py-1.5"
+                                                    >
+                                                        <TranslationCell
+                                                            key={`${row.id}-${locale}`}
+                                                            onEditingChange={(
+                                                                editing,
+                                                            ) =>
+                                                                setEditing(
+                                                                    row.id,
+                                                                    editing,
+                                                                )
+                                                            }
+                                                            onTabNext={
+                                                                tabToNextLocale &&
+                                                                (() =>
+                                                                    tabToNextLocale(
+                                                                        row.id,
+                                                                    ))
+                                                            }
+                                                            teamSlug={teamSlug}
+                                                            projectSlug={
+                                                                project.slug
+                                                            }
+                                                            keyId={row.id}
+                                                            locale={locale}
+                                                            translation={
+                                                                row.target
+                                                            }
+                                                            readOnly={
+                                                                !canEdit(locale)
+                                                            }
+                                                            placeholder={t(
+                                                                'Add translation',
+                                                            )}
+                                                            maxLength={
+                                                                row.length_limit
+                                                                    ?.limit ??
+                                                                null
+                                                            }
+                                                            baseText={
+                                                                row.base?.value
+                                                            }
+                                                        />
+                                                        {row.checks.length >
+                                                            0 && (
+                                                            <p className="mt-1 px-2 text-xs text-review">
+                                                                {row.checks
+                                                                    .map(
+                                                                        (
+                                                                            check,
+                                                                        ) =>
+                                                                            t(
+                                                                                CHECK_LABELS[
+                                                                                    check
+                                                                                ],
+                                                                                {
+                                                                                    count: String(
+                                                                                        row
+                                                                                            .length_limit
+                                                                                            ?.limit,
+                                                                                    ),
+                                                                                    platforms:
+                                                                                        row.length_limit?.platforms
+                                                                                            .map(
+                                                                                                (
+                                                                                                    platform,
+                                                                                                ) =>
+                                                                                                    LENGTH_PLATFORM_NAMES[
+                                                                                                        platform
+                                                                                                    ],
+                                                                                            )
+                                                                                            .join(
+                                                                                                ', ',
+                                                                                            ) ??
+                                                                                        '',
+                                                                                },
+                                                                            ),
+                                                                    )
+                                                                    .join(' ')}
+                                                            </p>
+                                                        )}
+                                                        {(row.missing_variables
+                                                            .length > 0 ||
+                                                            row
+                                                                .unknown_variables
+                                                                .length >
+                                                                0) && (
+                                                            <p className="mt-1 px-2 text-xs text-review">
+                                                                {row
+                                                                    .missing_variables
+                                                                    .length >
+                                                                    0 &&
+                                                                    t(
+                                                                        'Missing :variables.',
+                                                                        {
+                                                                            variables:
+                                                                                row.missing_variables
+                                                                                    .map(
+                                                                                        (
+                                                                                            name,
+                                                                                        ) =>
+                                                                                            `{${name}}`,
+                                                                                    )
+                                                                                    .join(
+                                                                                        ', ',
+                                                                                    ),
+                                                                        },
+                                                                    )}{' '}
+                                                                {row
+                                                                    .unknown_variables
+                                                                    .length >
+                                                                    0 &&
+                                                                    t(
+                                                                        'Not in the base text: :variables.',
+                                                                        {
+                                                                            variables:
+                                                                                row.unknown_variables
+                                                                                    .map(
+                                                                                        (
+                                                                                            name,
+                                                                                        ) =>
+                                                                                            `{${name}}`,
+                                                                                    )
+                                                                                    .join(
+                                                                                        ', ',
+                                                                                    ),
+                                                                        },
+                                                                    )}
+                                                            </p>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3">
+                                                        <TranslationStateBadge
+                                                            state={
+                                                                row.target
+                                                                    ?.state ??
+                                                                'missing'
+                                                            }
+                                                        />
+                                                    </td>
+                                                    <td className="py-2 pr-2 text-right">
+                                                        {canDeleteKeys && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    remove(row)
+                                                                }
+                                                                aria-label={t(
+                                                                    'Delete :key',
+                                                                    {
+                                                                        key: `${row.namespace}:${row.key}`,
+                                                                    },
+                                                                )}
+                                                                className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                                                            >
+                                                                <Trash2 className="size-4" />
+                                                            </button>
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
                             </div>
@@ -585,39 +945,36 @@ export default function ProjectEditor({
                         {keys.total > 0 && (
                             <div className="mt-4 flex items-center justify-between text-sm text-muted-foreground">
                                 <span>
-                                    {t(':from–:to of :total keys', {
-                                        from: String(keys.from ?? 0),
-                                        to: String(keys.to ?? 0),
+                                    {t(':count of :total keys on this page', {
+                                        count: String(keys.data.length),
                                         total: String(keys.total),
                                     })}
                                 </span>
                                 <div className="flex gap-2">
-                                    {keys.prev_page_url && (
+                                    {keys.prev_cursor && (
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            asChild
+                                            onClick={() =>
+                                                goTo({
+                                                    before: keys.prev_cursor!,
+                                                })
+                                            }
                                         >
-                                            <Link
-                                                href={keys.prev_page_url}
-                                                preserveScroll
-                                            >
-                                                {t('Previous')}
-                                            </Link>
+                                            {t('Previous')}
                                         </Button>
                                     )}
-                                    {keys.next_page_url && (
+                                    {keys.next_cursor && (
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            asChild
+                                            onClick={() =>
+                                                goTo({
+                                                    after: keys.next_cursor!,
+                                                })
+                                            }
                                         >
-                                            <Link
-                                                href={keys.next_page_url}
-                                                preserveScroll
-                                            >
-                                                {t('Next')}
-                                            </Link>
+                                            {t('Next')}
                                         </Button>
                                     )}
                                 </div>

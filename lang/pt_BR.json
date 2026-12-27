@@ -7,7 +7,6 @@
     ":count keys · :name · :date": ":count chaves · :name · :date",
     ":count translations wait for review in :team": ":count traduções aguardam revisão em :team",
     ":created created, :updated updated, :skipped kept, :rejected rejected": ":created criadas, :updated atualizadas, :skipped mantidas, :rejected recusadas",
-    ":from–:to of :total keys": ":from–:to de :total chaves",
     ":inviterName has invited you to join the :teamName team.": ":inviterName convidou você para entrar no time :teamName.",
     ":keys keys in :requests requests": ":keys chaves em :requests requisições",
     ":locale forms for": "Formas em :locale para",
@@ -675,5 +674,8 @@
     "Has doubled spaces the base text does not have.": "Tem espaços duplos que o texto base não tem.",
     "HTML or Markdown tags differ from the base text.": "As tags HTML ou Markdown diferem do texto base.",
     "Numbers differ from the base text.": "Os números diferem do texto base.",
-    "Links differ from the base text.": "Os links diferem do texto base."
+    "Links differ from the base text.": "Os links diferem do texto base.",
+    ":count of :total keys on this page": ":count de :total chaves nesta página",
+    "All namespaces": "Todos os namespaces",
+    "Filter by namespace": "Filtrar por namespace"
 }

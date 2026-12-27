@@ -99,8 +99,8 @@ link here: each Problem Details `type` is `/docs/errors#<section>`.
 ## The translation editor
 
 **Implemented** in part: one target language at a time, inline editing with Enter, Shift+Enter, and Esc,
-version conflicts that show the other person's text, variable warnings, search, state filters, and offset
-pagination (50 keys a page), and a side panel per key (click the key name) with its description, current texts,
+version conflicts that show the other person's text, variable warnings, search, state, tag and namespace
+filters, cursor pagination with a virtualised table (see [Large projects](#large-projects) below), and a side panel per key (click the key name) with its description, current texts,
 and history from the audit log (newest 100 events, `GET …/keys/{key}/history`). "Restore this text" saves an
 older value again through the normal save, so it is version-checked and audited as a new change. Owners and admins change
 the key's description, tags, `max_length`, and per-platform limits (iOS, Android, Web) in the same panel; a tag under a key name filters the list by it,
@@ -124,8 +124,7 @@ Decisions for the structure checks: tags, numbers and links are compared as mult
 fine but a missing or repeated one is a warning. Numbers are compared by their digits only, so `1,000.50` and
 `1.000,50` match. ICU syntax is not content: argument names (`{0}`, `{count, …}`), exact plural selectors
 (`=0`) and `offset:` are ignored, and digits inside links and tag names (`<h2>`) are not counted as numbers.
-The structure checks and `double_space` need a base text; `too_long` does not. Still
-**Planned:** cursor pagination with a virtualised table, Tab between locales, and a namespace filter.
+The structure checks and `double_space` need a base text; `too_long` does not.
 Variable
 warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:
 
@@ -153,7 +152,7 @@ Behaviour:
   Nothing is overwritten silently.
 - **Large projects.** Keys are paginated server-side (cursor based) and the table is virtualised, so a project
   with 20,000 keys stays responsive. Search and filters (state, tag, namespace, missing in locale) run on the
-  server.
+  server. **Implemented**; see [Large projects](#large-projects).
 - **Validation in the cell.** Placeholder mismatches against the base locale (`{count}` missing) and
   length-limit overflows show as warnings before saving.
 - **History.** The side panel lists audit events for the key and offers "restore", which saves the old value
@@ -163,6 +162,34 @@ Behaviour:
 **Open question:** real-time presence (showing who else is editing a key). It needs a WebSocket server
 (Laravel Reverb), which adds a process to self-hosted installs. Version conflicts already prevent data loss
 without it.
+
+### Large projects
+
+**Implemented.** `TranslationController::show` returns `keys` as a cursor page: `data` (up to 100 rows,
+`TranslationController::PAGE_SIZE`), `total` (keys matching the filters), and `next_cursor` / `prev_cursor`.
+The editor sorts by namespace, then key, then `_id` (indexed as `{ project_id, namespace, key, _id }`), and a
+cursor is that triple of one row, base64url-encoded JSON (`TranslationKey::cursor()`). `?after=<cursor>` lists
+the rows after it, `?before=<cursor>` the rows before it, so a key added or deleted elsewhere never shifts a
+page: no gaps and no repeats, even when the same key name exists in several namespaces. An invalid cursor shows
+the first page. Changing a filter, the search or the language from the picker drops the cursor and starts again
+from the first page.
+
+- **Namespace filter.** `?namespace=` narrows the list to one namespace; the picker shows the project's
+  namespaces (`TranslationKey::namespacesIn`) when it has more than one. An unknown namespace is ignored.
+- **Virtualised table.** The rows scroll inside the table's own viewport, which renders only the rows in view
+  plus six on each side; spacer rows keep the full scroll height (`viewportSegments` in
+  `resources/js/lib/editor-viewport.ts`). Row heights are measured as they render. Rows are keyed by key ID, so
+  React keeps each row's state while scrolling. A row with an open editor (perhaps with unsaved text) or the
+  focused cell stays rendered when scrolled away, so drafts and focus survive scrolling.
+- **Keyboard.** <kbd>Tab</kbd> in an open target cell saves a changed draft and opens the same key in the next
+  target language the person may edit, on the same page. In the last such language, Tab leaves the cell as
+  usual. On a cell that is not being edited, <kbd>↑</kbd> and <kbd>↓</kbd> move to the same column in the row
+  above or below (`adjacentRowId`), rendering it first when it is off screen.
+
+Decisions: a page is 100 keys, so a save (which reloads the current page) stays small; the virtualised table
+works within the page. Previous and Next move between pages. Tab moves between languages only while editing; on
+a cell that is not being edited it is the browser's normal Tab order. When Tab lands on a language where a
+state filter hides the key, the key is not focused.
 
 ## Interface language
 
