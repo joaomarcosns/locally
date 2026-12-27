@@ -173,11 +173,11 @@ export default function TranslationCell({
                         <span
                             className={cn(
                                 'tabular-nums',
-                                draft.length > maxLength &&
+                                characters(draft) > maxLength &&
                                     'font-medium text-review',
                             )}
                         >
-                            {draft.length}/{maxLength}
+                            {characters(draft)}/{maxLength}
                         </span>
                     )}
                     {saving
@@ -189,4 +189,9 @@ export default function TranslationCell({
             )}
         </div>
     );
+}
+
+/** Characters as the server counts them (code points, like mb_strlen), so an emoji counts once. */
+function characters(text: string): number {
+    return Array.from(text).length;
 }

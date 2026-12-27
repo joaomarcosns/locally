@@ -105,7 +105,7 @@ class ImportController extends Controller
         return response()->streamDownload(
             fn () => print ($contents),
             "{$project->slug}-{$locale}.".TranslationFile::FORMATS[$format],
-            ['Content-Type' => 'text/plain; charset=utf-8'],
+            ['Content-Type' => 'text/plain; charset=utf-8', ...ExportTranslations::violationHeaders($export->lengthViolations($project, $entries, $format))],
         );
     }
 

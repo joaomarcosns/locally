@@ -29,6 +29,8 @@ class TranslationKeyResource extends JsonResource
         $target = $this->translation($this->targetLocale);
         $baseArguments = $this->variablesOf($base);
         $targetArguments = $this->variablesOf($target);
+        $strictest = TranslationChecks::strictestLimit($this->lengthLimits());
+        $own = (array) ($this->length_limits ?? []);
 
         return [
             'id' => $this->id,
@@ -37,6 +39,9 @@ class TranslationKeyResource extends JsonResource
             'description' => $this->description,
             'version' => $this->version,
             'max_length' => $this->max_length,
+            // The key's own limit per platform (null uses max_length), and the strictest limit the editor warns against.
+            'length_limits' => array_combine(TranslationKey::PLATFORMS, array_map(fn (string $platform) => isset($own[$platform]) ? (int) $own[$platform] : null, TranslationKey::PLATFORMS)),
+            'length_limit' => $strictest,
             'tags' => $this->tags ?? [],
             'base' => $base ? $this->shape($base) : null,
             'target' => $target ? $this->shape($target) : null,
@@ -44,7 +49,7 @@ class TranslationKeyResource extends JsonResource
             // A translation may use a variable differently on purpose, so these are warnings, not errors.
             'missing_variables' => $target ? array_values(array_diff($baseArguments, $targetArguments)) : [],
             'unknown_variables' => $base ? array_values(array_diff($targetArguments, $baseArguments)) : [],
-            'checks' => TranslationChecks::for($base['value'] ?? null, $target['value'] ?? null, $this->max_length),
+            'checks' => TranslationChecks::for($base['value'] ?? null, $target['value'] ?? null, $strictest['limit'] ?? null),
         ];
     }
 

@@ -32,7 +32,7 @@ final class TranslationChecks
 
         $checks = [];
 
-        if ($maxLength !== null && mb_strlen($target) > $maxLength) {
+        if (self::exceeds($target, $maxLength)) {
             $checks[] = 'too_long';
         }
 
@@ -60,6 +60,29 @@ final class TranslationChecks
         }
 
         return $checks;
+    }
+
+    /**
+     * The smallest limit among the platforms, with every platform that shares it (a tie names them all).
+     *
+     * @param  array<string, int>  $limits  limit by platform
+     * @return array{limit: int, platforms: list<string>}|null
+     */
+    public static function strictestLimit(array $limits): ?array
+    {
+        if ($limits === []) {
+            return null;
+        }
+
+        $limit = min($limits);
+
+        return ['limit' => $limit, 'platforms' => array_keys($limits, $limit, true)];
+    }
+
+    /** Whether the text is longer than the limit, counted in characters (code points), not bytes. */
+    public static function exceeds(?string $text, ?int $limit): bool
+    {
+        return $text !== null && $limit !== null && mb_strlen($text) > $limit;
     }
 
     /** Whether the text starts and ends with whitespace. */

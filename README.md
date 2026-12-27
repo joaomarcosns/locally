@@ -32,10 +32,12 @@ translate them per locale, review them, and ship them to your apps through one A
 - **Translation editor.** One table per target language with search, tag chips and filters by state
   (missing, draft, reviewed, approved, outdated). Edit inline with <kbd>Enter</kbd> to save and
   <kbd>Esc</kbd> to cancel. Project cards show each language's progress.
-- **Key panel.** Click a key to see its description, tags and maximum length, its full history with
+- **Key panel.** Click a key to see its description, tags and maximum length (one for every platform, or
+  separate iOS, Android and web limits), its full history with
   "Restore this text", the glossary terms its text uses, and translation memory: approved translations of
   the same or a similar text elsewhere in the team, with a match score, usable with one click.
-- **Quality checks.** Warnings for texts longer than the key's maximum length, for leading or trailing
+- **Quality checks.** Warnings for texts longer than the key's strictest length limit (naming the platforms;
+  Apple, Android and JSON exports report texts over their platform's limit), for leading or trailing
   spaces, end punctuation, HTML or Markdown tags, numbers and links that differ from the base text, and for
   doubled spaces.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`

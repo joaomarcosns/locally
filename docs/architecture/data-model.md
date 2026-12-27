@@ -187,6 +187,23 @@ removes the document instead of setting `deleted_at`; the `key.deleted` audit ev
 `max_length`, tags, and every translation, so `RestoreKey` can recreate it under the same `_id` (its history
 continues) and the unique index stays simple. Restored texts start again at version 1.
 
+**Implemented: length limits per platform.** `length_limits` holds an optional positive limit for `ios`,
+`android`, and `web` (1 to 10000 characters each; absent or `null` when none is set). A platform without its
+own limit uses the legacy `max_length`, so keys from before stay as they were. **Decided:**
+
+- Length is counted in characters (code points, `mb_strlen`), not bytes; the editor counts the same way.
+- The editor warns (`too_long`) against the strictest limit that applies and names every platform that shares
+  it, so a tie (`ios` and `android` both 8) names both. `TranslationKeyResource` sends it as `length_limit`.
+- `UpdateKey` replaces the whole `length_limits` object when given one (all empty clears it) and keeps it when
+  the caller leaves it out, so a metadata patch that does not mention it never drops platform settings. The
+  change is part of `key.updated`, and `key.deleted` keeps it for `RestoreKey`.
+- Exports apply the limit of the format's platform (`TranslationFile::PLATFORMS`): `apple-strings` is `ios`,
+  `android-xml` is `android`, `json` and `json-flat` are `web`. XLIFF, ARB, and PO reach several platforms or
+  translators' tools, so no limit applies to them. A text over the limit is exported unchanged (never
+  truncated) and reported in the `X-Locally-Length-Violations` (count) and `X-Locally-Length-Violation-Keys`
+  (first 50 keys) headers of both the web download and `GET /api/v1/…/translations`. The delivery link and
+  releases do not report them.
+
 ```json
 {
     "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
@@ -196,6 +213,7 @@ continues) and the unique index stays simple. Restored texts start again at vers
     "description": "Primary button on the payment step. Max 20 characters.",
     "tags": ["mobile", "critical"],
     "max_length": 20,
+    "length_limits": { "ios": 16, "android": 18 },
     "translations": {
         "en": {
             "value": "Pay now",
@@ -226,7 +244,8 @@ continues) and the unique index stays simple. Restored texts start again at vers
 }
 ```
 
-The top-level `version` covers the key's own metadata (`description`, `tags`, `max_length`, rename). Each
+The top-level `version` covers the key's own metadata (`description`, `tags`, `max_length`, `length_limits`,
+rename). Each
 translation has its own `version`, so a pt-BR save never conflicts with an es save on the same key.
 
 **Key identity.** `namespace` is required; keys created without one go to `common`. Namespaces match

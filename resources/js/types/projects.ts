@@ -18,6 +18,8 @@ export type Translation = {
     version: number;
 };
 
+export type LengthPlatform = 'ios' | 'android' | 'web';
+
 /** Mirrors App\Http\Resources\TranslationKeyResource. */
 export type TranslationKeyRow = {
     id: string;
@@ -26,6 +28,10 @@ export type TranslationKeyRow = {
     description: string | null;
     version: number;
     max_length: number | null;
+    /** The key's own limit per platform; null falls back to max_length. */
+    length_limits: Record<LengthPlatform, number | null>;
+    /** The strictest limit that applies, with every platform that shares it. */
+    length_limit: { limit: number; platforms: LengthPlatform[] } | null;
     tags: string[];
     base: Translation | null;
     target: Translation | null;

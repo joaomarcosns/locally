@@ -231,13 +231,15 @@ class TranslationController extends Controller
         $data = $request->validate([
             'description' => ['nullable', 'string', 'max:1000'],
             'max_length' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'length_limits' => ['sometimes', 'nullable', 'array:'.implode(',', TranslationKey::PLATFORMS)],
+            'length_limits.*' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'tags' => ['nullable', 'array', 'max:'.TranslationKey::MAX_TAGS],
             'tags.*' => ['string', 'regex:'.TranslationKey::TAG_PATTERN],
             'version' => ['required', 'integer', 'min:1'],
         ]);
 
         try {
-            $updateKey->handle($project, $translationKey, $data['description'] ?? null, $data['max_length'] ?? null, $data['tags'] ?? [], $data['version'], Actor::user($request->user()));
+            $updateKey->handle($project, $translationKey, $data['description'] ?? null, $data['max_length'] ?? null, $data['tags'] ?? [], $data['version'], Actor::user($request->user()), array_key_exists('length_limits', $data) ? ($data['length_limits'] ?? []) : null);
         } catch (VersionConflict) {
             throw ValidationException::withMessages(['version' => __('Someone else changed this key while you were editing. Review their change and try again.')]);
         }

@@ -129,6 +129,11 @@ does not require review. The fallback is the base text, which is always approved
 The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
 no body when nothing changed. Polling clients must do this.
 
+`apple-strings` applies each key's iOS length limit, `android-xml` the Android one, and `json`/`json-flat` the
+web one (a platform without its own limit uses `max_length`). Texts over the limit are exported unchanged and
+reported in `X-Locally-Length-Violations` (count) and `X-Locally-Length-Violation-Keys` (the first 50 keys,
+comma-separated). Other formats report none.
+
 ### List keys
 
 ```
@@ -155,6 +160,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "key": "button.pay",
             "description": "Primary button on the payment step.",
             "max_length": 20,
+            "length_limits": { "ios": 16 },
             "tags": ["mobile", "critical"],
             "version": 3,
             "translations": {
@@ -223,8 +229,10 @@ Scope: `translations:write`.
 }
 ```
 
-Changes the key's `description` (up to 1000 characters), `max_length` (1 to 10000), and `tags` (up to 20,
-lowercase letters, digits, `-` and `_`; duplicates are dropped). A field you leave out keeps its value; `null`
+Changes the key's `description` (up to 1000 characters), `max_length` (1 to 10000), `length_limits`, and `tags`
+(up to 20, lowercase letters, digits, `-` and `_`; duplicates are dropped). `length_limits` is an object with
+optional `ios`, `android`, and `web` limits (1 to 10000); it replaces every platform limit, and a platform
+without one uses `max_length`. A field you leave out keeps its value; `null`
 clears it (`tags: null` is the same as `[]`). `expected_version` is required: it is the key's top-level
 `version`, not a translation's. Texts and their states are never touched.
 

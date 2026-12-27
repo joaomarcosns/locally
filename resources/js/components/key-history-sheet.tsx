@@ -19,6 +19,10 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
+import {
+    LENGTH_PLATFORM_NAMES,
+    LENGTH_PLATFORMS,
+} from '@/lib/length-platforms';
 import { history, update as updateKey } from '@/routes/keys';
 import { update } from '@/routes/translations';
 import type { ActivityEvent, Translation, TranslationKeyRow } from '@/types';
@@ -240,6 +244,64 @@ export default function KeyHistorySheet({
                                                 }
                                             />
                                         </div>
+                                        <fieldset className="grid gap-1.5">
+                                            <legend className="mb-1.5 text-sm font-medium">
+                                                {t('Limits by platform')}
+                                            </legend>
+                                            <div className="flex gap-3">
+                                                {LENGTH_PLATFORMS.map(
+                                                    (platform) => (
+                                                        <div
+                                                            key={platform}
+                                                            className="grid gap-1"
+                                                        >
+                                                            <Label
+                                                                htmlFor={`key-limit-${platform}`}
+                                                                className="text-xs text-muted-foreground"
+                                                            >
+                                                                {
+                                                                    LENGTH_PLATFORM_NAMES[
+                                                                        platform
+                                                                    ]
+                                                                }
+                                                            </Label>
+                                                            <Input
+                                                                id={`key-limit-${platform}`}
+                                                                name={`length_limits[${platform}]`}
+                                                                type="number"
+                                                                min={1}
+                                                                max={10000}
+                                                                defaultValue={
+                                                                    row
+                                                                        .length_limits[
+                                                                        platform
+                                                                    ] ?? ''
+                                                                }
+                                                                placeholder={t(
+                                                                    'Max length',
+                                                                )}
+                                                                className="w-28"
+                                                            />
+                                                        </div>
+                                                    ),
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-muted-foreground">
+                                                {t(
+                                                    'A platform left empty uses the max length.',
+                                                )}
+                                            </p>
+                                            <InputError
+                                                message={
+                                                    Object.entries(errors).find(
+                                                        ([field]) =>
+                                                            field.startsWith(
+                                                                'length_limits',
+                                                            ),
+                                                    )?.[1]
+                                                }
+                                            />
+                                        </fieldset>
                                         <div className="flex items-end gap-3">
                                             <div className="grid gap-1.5">
                                                 <Label htmlFor="key-max-length">

@@ -154,8 +154,9 @@ class KeyController extends ApiController
     /**
      * Update a key's metadata.
      *
-     * Scope: `translations:write`. Changes `description`, `max_length`, and `tags`; a field you leave out keeps
-     * its value, and `null` clears it. `expected_version` is the key's top-level `version` you last read.
+     * Scope: `translations:write`. Changes `description`, `max_length`, `length_limits`, and `tags`; a field you
+     * leave out keeps its value, and `null` clears it. `length_limits` (`ios`, `android`, `web`) replaces every
+     * platform limit; a platform without one uses `max_length`. `expected_version` is the key's top-level `version` you last read.
      * Returns the key, or `409` with the current key when someone changed it first.
      */
     public function update(Request $request, string $project, string $key, UpdateKey $updateKey): JsonResponse|KeyResource
@@ -165,6 +166,8 @@ class KeyController extends ApiController
         $data = $request->validate([
             'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'max_length' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000'],
+            'length_limits' => ['sometimes', 'nullable', 'array:'.implode(',', TranslationKey::PLATFORMS)],
+            'length_limits.*' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'tags' => ['sometimes', 'nullable', 'array', 'max:'.TranslationKey::MAX_TAGS],
             'tags.*' => ['string', 'regex:'.TranslationKey::TAG_PATTERN],
             'expected_version' => ['required', 'integer', 'min:1'],
@@ -179,6 +182,7 @@ class KeyController extends ApiController
                 array_key_exists('tags', $data) ? ($data['tags'] ?? []) : ($translationKey->tags ?? []),
                 $data['expected_version'],
                 $this->actor($request),
+                array_key_exists('length_limits', $data) ? ($data['length_limits'] ?? []) : null,
             ));
         } catch (VersionConflict $conflict) {
             /** @var TranslationKey $current */

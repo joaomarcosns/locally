@@ -26,6 +26,21 @@ class TranslationChecksTest extends TestCase
         $this->assertSame([], TranslationChecks::for('Pay', 'Ação', 4));
     }
 
+    public function test_the_strictest_limit_names_every_platform_that_shares_it()
+    {
+        $this->assertNull(TranslationChecks::strictestLimit([]));
+        $this->assertSame(['limit' => 8, 'platforms' => ['web']], TranslationChecks::strictestLimit(['ios' => 20, 'android' => 12, 'web' => 8]));
+        $this->assertSame(['limit' => 8, 'platforms' => ['ios', 'web']], TranslationChecks::strictestLimit(['ios' => 8, 'android' => 12, 'web' => 8]));
+    }
+
+    public function test_exceeds_counts_code_points_and_ignores_missing_values()
+    {
+        $this->assertFalse(TranslationChecks::exceeds('支払う🎉', 4));
+        $this->assertTrue(TranslationChecks::exceeds('支払う🎉!', 4));
+        $this->assertFalse(TranslationChecks::exceeds(null, 1));
+        $this->assertFalse(TranslationChecks::exceeds('long text', null));
+    }
+
     public function test_null_or_empty_texts_have_no_structure_warnings()
     {
         $this->assertSame([], TranslationChecks::for(null, 'Pagar <b>2</b>  agora https://a.test', null));

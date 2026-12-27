@@ -25,6 +25,7 @@ class DeleteKey
                 changes: [
                     'description' => ['before' => $key->description, 'after' => null],
                     'max_length' => ['before' => $key->max_length, 'after' => null],
+                    'length_limits' => ['before' => TranslationKey::normalizeLengthLimits((array) ($key->length_limits ?? [])), 'after' => null],
                     'tags' => ['before' => $key->tags ?? [], 'after' => null],
                     'translations' => [
                         'before' => array_map(fn (array $translation) => [

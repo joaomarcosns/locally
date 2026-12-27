@@ -57,6 +57,7 @@ class RestoreKey
                 'key' => $name,
                 'description' => $before('description'),
                 'max_length' => $before('max_length'),
+                'length_limits' => TranslationKey::normalizeLengthLimits((array) ($before('length_limits') ?? [])),
                 'tags' => $before('tags') ?? [],
                 'translations' => (object) $translations,
                 'version' => 1,

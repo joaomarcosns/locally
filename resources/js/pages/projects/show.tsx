@@ -20,6 +20,7 @@ import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslations } from '@/hooks/use-translations';
+import { LENGTH_PLATFORM_NAMES } from '@/lib/length-platforms';
 import { localeName } from '@/lib/locales';
 import { cn } from '@/lib/utils';
 import { destroy } from '@/routes/keys';
@@ -64,7 +65,7 @@ const STATES = [
 ] as const;
 
 const CHECK_LABELS: Record<TranslationKeyRow['checks'][number], string> = {
-    too_long: 'Longer than :count characters.',
+    too_long: 'Longer than :count characters on :platforms.',
     whitespace: 'Spaces at the start or end differ from the base text.',
     punctuation: 'Ending punctuation differs from the base text.',
     double_space: 'Has doubled spaces the base text does not have.',
@@ -460,7 +461,8 @@ export default function ProjectEditor({
                                                             'Add translation',
                                                         )}
                                                         maxLength={
-                                                            row.max_length
+                                                            row.length_limit
+                                                                ?.limit ?? null
                                                         }
                                                         baseText={
                                                             row.base?.value
@@ -476,8 +478,24 @@ export default function ProjectEditor({
                                                                         ],
                                                                         {
                                                                             count: String(
-                                                                                row.max_length,
+                                                                                row
+                                                                                    .length_limit
+                                                                                    ?.limit,
                                                                             ),
+                                                                            platforms:
+                                                                                row.length_limit?.platforms
+                                                                                    .map(
+                                                                                        (
+                                                                                            platform,
+                                                                                        ) =>
+                                                                                            LENGTH_PLATFORM_NAMES[
+                                                                                                platform
+                                                                                            ],
+                                                                                    )
+                                                                                    .join(
+                                                                                        ', ',
+                                                                                    ) ??
+                                                                                '',
                                                                         },
                                                                     ),
                                                                 )

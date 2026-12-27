@@ -103,22 +103,22 @@ version conflicts that show the other person's text, variable warnings, search, 
 pagination (50 keys a page), and a side panel per key (click the key name) with its description, current texts,
 and history from the audit log (newest 100 events, `GET …/keys/{key}/history`). "Restore this text" saves an
 older value again through the normal save, so it is version-checked and audited as a new change. Owners and admins change
-the key's description, tags, and `max_length` in the same panel; a tag under a key name filters the list by it,
+the key's description, tags, `max_length`, and per-platform limits (iOS, Android, Web) in the same panel; a tag under a key name filters the list by it,
 and a deleted key can be restored from the activity page. Each target text shows warnings from
-`App\Support\TranslationChecks`, and the cell counts characters against `max_length` while typing. Each
+`App\Support\TranslationChecks`, and the cell counts characters against the strictest length limit while typing. Each
 warning has its own code in the key's `checks` list, and the editor shows a translated sentence per code; it
 never echoes the tags, numbers or links it compared, so source markup is not rendered. Warnings never block a
 save. The codes, in the order they are returned:
 
-| Code           | Raised when the target text…                                                             |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| `too_long`     | is longer than `max_length` (characters, not bytes).                                     |
-| `whitespace`   | starts or ends with spaces differently from the base text.                               |
-| `punctuation`  | ends with punctuation when the base does not, or the other way round.                    |
-| `double_space` | has two or more spaces between words and the base text does not.                         |
-| `markup`       | has different HTML tags (by name) or Markdown markers (`**`, `__`, `~~`, `` ` ``, `](`). |
-| `numbers`      | has a different set of numbers than the base text.                                       |
-| `urls`         | has a different set of `http(s)://` or `mailto:` links than the base text.               |
+| Code           | Raised when the target text…                                                              |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `too_long`     | is longer than the strictest platform limit (characters, not bytes); names the platforms. |
+| `whitespace`   | starts or ends with spaces differently from the base text.                                |
+| `punctuation`  | ends with punctuation when the base does not, or the other way round.                     |
+| `double_space` | has two or more spaces between words and the base text does not.                          |
+| `markup`       | has different HTML tags (by name) or Markdown markers (`**`, `__`, `~~`, `` ` ``, `](`).  |
+| `numbers`      | has a different set of numbers than the base text.                                        |
+| `urls`         | has a different set of `http(s)://` or `mailto:` links than the base text.                |
 
 Decisions for the structure checks: tags, numbers and links are compared as multisets, so reordering them is
 fine but a missing or repeated one is a warning. Numbers are compared by their digits only, so `1,000.50` and
@@ -155,7 +155,7 @@ Behaviour:
   with 20,000 keys stays responsive. Search and filters (state, tag, namespace, missing in locale) run on the
   server.
 - **Validation in the cell.** Placeholder mismatches against the base locale (`{count}` missing) and
-  `max_length` overflows show as warnings before saving.
+  length-limit overflows show as warnings before saving.
 - **History.** The side panel lists audit events for the key and offers "restore", which saves the old value
   as a new change.
 - **Keyboard first.** Enter saves and moves down, Tab moves across locales, Esc cancels.
