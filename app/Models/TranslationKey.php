@@ -6,8 +6,12 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
+use MongoDB\Laravel\Connection;
 use MongoDB\Laravel\Eloquent\Model;
+use stdClass;
 
 /**
  * One key in one project, with its translations embedded per locale.
@@ -22,6 +26,7 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property array<string, int>|null $length_limits limit by platform (ios, android, web)
  * @property list<string>|null $tags
  * @property array<string, array{value: string, state: string, version: int, updated_by: string|null, updated_at?: UTCDateTime}> $translations
+ * @property list<string>|null $search_values texts of the project's languages, for the editor's text index
  * @property int $version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -42,6 +47,9 @@ class TranslationKey extends Model
 
     /** Platforms a key can carry its own length limit for. */
     public const PLATFORMS = ['ios', 'android', 'web'];
+
+    /** Weights of the editor's text index: a key name match ranks above a description match, above a text match. */
+    public const SEARCH_WEIGHTS = ['key' => 10, 'description' => 5, 'search_values' => 1];
 
     protected function casts(): array
     {
@@ -167,5 +175,58 @@ class TranslationKey extends Model
             ->where('namespace', $operator, $namespace)
             ->orWhere(fn ($same) => $same->where('namespace', $namespace)->where('key', $operator, $key))
             ->orWhere(fn ($same) => $same->where('namespace', $namespace)->where('key', $key)->where('_id', $operator, $id)));
+    }
+
+    /**
+     * Recompute search_values, the translation texts the editor's text index covers: values in the project's
+     * current languages only, so a removed language's text is never found. Runs on the stored translations in
+     * one server-side update, inside the caller's transaction when there is one.
+     */
+    public static function reindexSearch(Project $project, ?string $keyId = null): void
+    {
+        $filter = ['project_id' => $project->id] + ($keyId !== null ? ['_id' => new ObjectId($keyId)] : []);
+        /** @var Connection $connection */
+        $connection = DB::connection('mongodb');
+        $session = $connection->getSession();
+        $values = ['$map' => [
+            'input' => ['$filter' => [
+                // A key without translations (absent, or stored as an empty array) has no texts.
+                'input' => ['$objectToArray' => ['$cond' => [['$eq' => [['$type' => '$translations'], 'object']], '$translations', new stdClass]]],
+                'cond' => ['$in' => ['$$this.k', $project->locales]],
+            ]],
+            'in' => '$$this.v.value',
+        ]];
+
+        self::raw(fn ($collection) => $collection->updateMany($filter, [['$set' => ['search_values' => $values]]], $session !== null ? ['session' => $session] : []));
+    }
+
+    /** Opaque cursor for a ranked search row: its score and ID, bound to the filters that produced it. */
+    public static function searchCursor(float $score, string $id, string $filters): string
+    {
+        return rtrim(strtr(base64_encode((string) json_encode([$score, $id, $filters])), '+/', '-_'), '=');
+    }
+
+    /**
+     * The score and ID in a ranked search cursor, or null when it is not one or came from other filters.
+     *
+     * @return array{0: float, 1: string}|null
+     */
+    public static function decodeSearchCursor(mixed $cursor, string $filters): ?array
+    {
+        if (! is_string($cursor) || $cursor === '') {
+            return null;
+        }
+
+        $decoded = json_decode((string) base64_decode(strtr($cursor, '-_', '+/'), true), true);
+
+        if (! is_array($decoded) || ! array_is_list($decoded) || count($decoded) !== 3) {
+            return null;
+        }
+
+        [$score, $id, $boundTo] = $decoded;
+
+        return (is_float($score) || is_int($score)) && is_string($id) && preg_match('/^[0-9a-f]{24}$/', $id) === 1 && $boundTo === $filters
+            ? [(float) $score, $id]
+            : null;
     }
 }

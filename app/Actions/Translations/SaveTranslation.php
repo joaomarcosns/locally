@@ -84,6 +84,7 @@ class SaveTranslation
                 throw new VersionConflict($key->fresh() ?? $key);
             }
 
+            TranslationKey::reindexSearch($project, $key->id);
             $key = $key->fresh() ?? $key;
             $record = fn (string $action, string $forLocale, array $changes, int $subjectVersion) => $this->audit->record(
                 action: $action,

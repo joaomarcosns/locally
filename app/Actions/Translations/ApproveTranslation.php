@@ -69,6 +69,10 @@ class ApproveTranslation
                 throw new VersionConflict($key->fresh() ?? $key);
             }
 
+            if ($changed) {
+                TranslationKey::reindexSearch($project, $key->id);
+            }
+
             $key = $key->fresh() ?? $key;
 
             $this->audit->record(

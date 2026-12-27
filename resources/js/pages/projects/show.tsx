@@ -475,8 +475,12 @@ export default function ProjectEditor({
                                     onChange={(event) =>
                                         setSearch(event.target.value)
                                     }
-                                    placeholder={t('Search keys and text')}
-                                    aria-label={t('Search keys and text')}
+                                    placeholder={t(
+                                        'Search keys, descriptions and text',
+                                    )}
+                                    aria-label={t(
+                                        'Search keys, descriptions and text',
+                                    )}
                                     className="h-9 pl-9"
                                 />
                             </div>
@@ -949,6 +953,8 @@ export default function ProjectEditor({
                                         count: String(keys.data.length),
                                         total: String(keys.total),
                                     })}
+                                    {filters.search !== '' &&
+                                        ` · ${t('Best matches first')}`}
                                 </span>
                                 <div className="flex gap-2">
                                     {keys.prev_cursor && (

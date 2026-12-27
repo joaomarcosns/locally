@@ -22,18 +22,21 @@ use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
-use MongoDB\BSON\Regex;
+use MongoDB\BSON\ObjectId;
+use MongoDB\Laravel\Query\Builder as MongoQuery;
 
 /**
  * The translation editor: list keys with one target language, add keys, save translations.
@@ -75,36 +78,16 @@ class TranslationController extends Controller
         }
 
         if ($search !== '') {
-            // shortcut: unindexed regex scan, fine for thousands of keys; add the planned text index past that.
-            $pattern = new Regex(preg_quote($search), 'i');
-            $query->where(fn ($where) => $where
-                ->where('key', 'regex', $pattern)
-                ->orWhere('namespace', 'regex', $pattern)
-                ->orWhere("translations.{$project->base_locale}.value", 'regex', $pattern)
-                ->orWhere("translations.$locale.value", 'regex', $pattern));
+            // The text index covers key, description and search_values (texts of the project's languages only).
+            // The MongoDB builder takes a filter document here; Larastan's stub only knows SQL strings.
+            $query->whereRaw(['$text' => ['$search' => $search]]); // @phpstan-ignore argument.type
         }
 
         $total = (clone $query)->count();
 
-        // A cursor is the last row seen (after) or the first (before), so edits elsewhere never shift a page.
-        $after = TranslationKey::decodeCursor($request->query('after'));
-        $before = $after === null ? TranslationKey::decodeCursor($request->query('before')) : null;
-
-        if ($after !== null || $before !== null) {
-            TranslationKey::beyondCursor($query, $after ?? $before, $before !== null);
-        }
-
-        $direction = $before !== null ? 'desc' : 'asc';
-        $rows = $query->orderBy('namespace', $direction)->orderBy('key', $direction)->orderBy('_id', $direction)->limit(self::PAGE_SIZE + 1)->get();
-        $more = $rows->count() > self::PAGE_SIZE;
-        $rows = $rows->take(self::PAGE_SIZE);
-
-        if ($before !== null) {
-            $rows = $rows->reverse()->values();
-        }
-
-        $hasNext = $before !== null || $more;
-        $hasPrevious = $after !== null || ($before !== null && $more);
+        [$rows, $nextCursor, $prevCursor] = $search !== ''
+            ? $this->rankedPage($request, $query, [$locale, $state, $search, $tag, $namespace])
+            : $this->orderedPage($request, $query);
 
         return Inertia::render('projects/show', [
             'project' => (new ProjectResource($project))->resolve(),
@@ -115,8 +98,8 @@ class TranslationController extends Controller
             'keys' => [
                 'data' => $rows->map(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve())->all(),
                 'total' => $total,
-                'next_cursor' => $hasNext && $rows->isNotEmpty() ? $rows->last()->cursor() : null,
-                'prev_cursor' => $hasPrevious && $rows->isNotEmpty() ? $rows->first()->cursor() : null,
+                'next_cursor' => $nextCursor,
+                'prev_cursor' => $prevCursor,
             ],
             // Changing or deleting a key (not its translations) is for people who can change the project.
             'canDeleteKeys' => $request->user()->can('update', $project),
@@ -316,6 +299,101 @@ class TranslationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Key :key restored.', ['key' => $key->label()])]);
 
         return back();
+    }
+
+    /**
+     * One editor page in namespace, key, then ID order. A cursor is the last row seen (after) or the first (before),
+     * so edits elsewhere never shift a page.
+     *
+     * @param  Builder<TranslationKey>  $query
+     * @return array{0: Collection<int, TranslationKey>, 1: string|null, 2: string|null}
+     */
+    private function orderedPage(Request $request, Builder $query): array
+    {
+        $after = TranslationKey::decodeCursor($request->query('after'));
+        $before = $after === null ? TranslationKey::decodeCursor($request->query('before')) : null;
+
+        if ($after !== null || $before !== null) {
+            TranslationKey::beyondCursor($query, $after ?? $before, $before !== null);
+        }
+
+        $direction = $before !== null ? 'desc' : 'asc';
+        $rows = $query->orderBy('namespace', $direction)->orderBy('key', $direction)->orderBy('_id', $direction)->limit(self::PAGE_SIZE + 1)->get();
+        $more = $rows->count() > self::PAGE_SIZE;
+        $rows = $rows->take(self::PAGE_SIZE);
+
+        if ($before !== null) {
+            $rows = $rows->reverse()->values();
+        }
+
+        $hasNext = $before !== null || $more;
+        $hasPrevious = $after !== null || ($before !== null && $more);
+
+        return [
+            $rows,
+            $hasNext && $rows->isNotEmpty() ? $rows->last()->cursor() : null,
+            $hasPrevious && $rows->isNotEmpty() ? $rows->first()->cursor() : null,
+        ];
+    }
+
+    /**
+     * One page of search results, best match first: text score descending, then ID ascending, so ties keep one
+     * order across pages. Cursors carry the score and ID and are bound to the filters; one from other filters
+     * starts again at the first page.
+     *
+     * @param  Builder<TranslationKey>  $query  already narrowed by the filters and the $text search
+     * @param  list<string|null>  $filters
+     * @return array{0: Collection<int, TranslationKey>, 1: string|null, 2: string|null}
+     */
+    private function rankedPage(Request $request, Builder $query, array $filters): array
+    {
+        $binding = hash('xxh128', (string) json_encode($filters));
+        $after = TranslationKey::decodeSearchCursor($request->query('after'), $binding);
+        $before = $after === null ? TranslationKey::decodeSearchCursor($request->query('before'), $binding) : null;
+        $cursor = $after ?? $before;
+        $direction = $before !== null ? 1 : -1;
+
+        /** @var MongoQuery $base */
+        $base = $query->getQuery();
+        $pipeline = [
+            ['$match' => $base->toMql()['find'][0]],
+            ['$project' => ['score' => ['$meta' => 'textScore']]],
+        ];
+
+        if ($cursor !== null) {
+            [$score, $id] = $cursor;
+            $pipeline[] = ['$match' => ['$or' => [
+                ['score' => [$before !== null ? '$gt' : '$lt' => $score]],
+                ['score' => $score, '_id' => [$before !== null ? '$lt' : '$gt' => new ObjectId($id)]],
+            ]]];
+        }
+
+        $pipeline[] = ['$sort' => ['score' => $direction, '_id' => -$direction]];
+        $pipeline[] = ['$limit' => self::PAGE_SIZE + 1];
+
+        $hits = collect(TranslationKey::raw(fn ($collection) => $collection->aggregate($pipeline, ['typeMap' => ['root' => 'array']]))->toArray())
+            ->map(fn (array $hit) => ['id' => (string) $hit['id'], 'score' => (float) $hit['score']]);
+        $more = $hits->count() > self::PAGE_SIZE;
+        $hits = $hits->take(self::PAGE_SIZE);
+
+        if ($before !== null) {
+            $hits = $hits->reverse()->values();
+        }
+
+        $models = TranslationKey::whereIn('_id', $hits->pluck('id')->all())->get()->keyBy(fn (TranslationKey $key) => (string) $key->id);
+        // A key deleted between the two reads is left out.
+        $hits = $hits->filter(fn (array $hit) => $models->has($hit['id']))->values();
+        $rows = $hits->map(fn (array $hit) => $models[$hit['id']]);
+
+        $hasNext = $before !== null || $more;
+        $hasPrevious = $after !== null || ($before !== null && $more);
+        $cursorOf = fn (?array $hit) => $hit === null ? null : TranslationKey::searchCursor($hit['score'], $hit['id'], $binding);
+
+        return [
+            $rows,
+            $hasNext ? $cursorOf($hits->last()) : null,
+            $hasPrevious ? $cursorOf($hits->first()) : null,
+        ];
     }
 
     private function project(string $teamSlug, string $slug): Project

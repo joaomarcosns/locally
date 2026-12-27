@@ -64,6 +64,7 @@ class RestoreKey
             ]);
             $key->_id = new ObjectId($deletion->subject['id']);
             $key->save();
+            TranslationKey::reindexSearch($project, $key->id);
 
             $this->audit->record(
                 action: 'key.restored',

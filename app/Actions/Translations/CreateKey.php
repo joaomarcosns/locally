@@ -80,6 +80,7 @@ class CreateKey
                 'translations' => (object) $translations,
                 'version' => 1,
             ]);
+            TranslationKey::reindexSearch($project, $translationKey->id);
 
             $this->audit->record(
                 action: 'key.created',

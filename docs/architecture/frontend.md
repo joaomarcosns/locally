@@ -174,6 +174,9 @@ page: no gaps and no repeats, even when the same key name exists in several name
 the first page. Changing a filter, the search or the language from the picker drops the cursor and starts again
 from the first page.
 
+- **Search.** `?search=` finds keys by key name, description and the texts of the project's languages, best
+  match first, with its own score cursors bound to the filters. See
+  [editor search](data-model.md#editor-search).
 - **Namespace filter.** `?namespace=` narrows the list to one namespace; the picker shows the project's
   namespaces (`TranslationKey::namespacesIn`) when it has more than one. An unknown namespace is ignored.
 - **Virtualised table.** The rows scroll inside the table's own viewport, which renders only the rows in view
