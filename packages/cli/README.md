@@ -23,6 +23,7 @@ Add `locally.json` at the root of your repository:
 | `path`      | Where each language file lives; `{locale}` becomes the language tag.                                                      |
 | `format`    | `json` (default), `json-flat`, `android-xml`, `apple-strings`, `xliff`, `arb`, or `po`.                                   |
 | `namespace` | Optional. Pull and push only this namespace, for apps whose files hold one namespace each.                                |
+| `metadata`  | Optional. A JSON file of key descriptions and tags that `push` sends after the import (see below).                        |
 | `scan`      | Optional. `{"src": ["src"], "functions": ["t", "i18n.t"]}` for `scan`: the folders to read and the calls that take a key. |
 
 Create an API token in project settings → API tokens and put it in `LOCALLY_TOKEN`. Use a CI secret; never
@@ -41,6 +42,25 @@ npx locally-cli scan --src src --src lib --json
 
 `pull` needs the `translations:read` scope; `push` needs `translations:write`. `push` waits for the import and
 exits with `1` if it failed or rejected rows, listing each rejected key, so a CI job fails visibly.
+
+With `metadata` set, `push` then sends descriptions and tags from that file, for example
+`src/locales/metadata.json`:
+
+```json
+{
+    "checkout:button.pay": {
+        "description": "Primary button on the payment step.",
+        "tags": ["mobile"]
+    },
+    "button.back": { "description": "Goes back one step." }
+}
+```
+
+A key without `namespace:` belongs to `namespace` from the config, or `common`. Only the fields an entry names
+are sent, so leaving out `tags` keeps the key's tags, and `max_length` and texts are never changed; `null`
+clears a field. Keys whose metadata already matches are skipped. Each change is version-checked
+(`PATCH …/keys/{key}` with the key's current `version`). `push` exits with `1` and names the key when one is not
+in the project or someone changed it during the push. Without `metadata`, `push` works as before.
 
 `scan` needs `translations:read`. It reads the source files under `scan.src` (default: the current folder;
 `node_modules`, `vendor`, `dist`, `build` and similar are skipped) and finds keys passed as a literal to `t`,

@@ -14,7 +14,8 @@ Options:
   --config <file>      Config file (default: locally.json).
   --drafts             pull: include drafts and reviewed texts, not only approved ones.
   --locale <tag>       push: the language to upload (default: the base language).
-  --mode <mode>        push: add_missing (default) or overwrite.
+  --mode <mode>        push: add_missing (default) or overwrite. Then sends
+                       descriptions and tags from "metadata" in the config, if set.
   --src <dir>          scan: a folder to read (repeatable; default: "scan.src" from the config, or .).
   --fail-on-unused     scan: also fail when project keys are not found in the code.
   --json               scan: print the result as JSON.
@@ -113,6 +114,7 @@ async function createClient(configFile, io) {
         config: { format: 'json', ...config },
         fileFor: (locale) =>
             resolve(cwd, config.path.replaceAll('{locale}', locale)),
+        metadataFile: config.metadata && resolve(cwd, config.metadata),
         async call(path, init = {}) {
             const response = await doFetch(`${base}${path}`, {
                 ...init,
@@ -231,32 +233,95 @@ async function push(
         log(`  rejected ${row.key}: ${row.reason}`);
     }
 
-    return rejected > 0 ? 1 : 0;
+    const failed = client.metadataFile ? await pushMetadata(client, log) : 0;
+
+    return rejected > 0 || failed > 0 ? 1 : 0;
 }
 
-async function scanCommand(client, options, log, cwd) {
-    const settings = client.config.scan ?? {};
-    const projectKeys = [];
+/**
+ * Send descriptions and tags from the "metadata" file. Only the fields an entry names are sent, so tags,
+ * max_length, or texts set in Locally are never cleared by omission; unchanged keys are not touched.
+ */
+async function pushMetadata(client, log) {
+    const entries = JSON.parse(await readFile(client.metadataFile, 'utf8'));
+    const keys = new Map((await allKeys(client)).map((key) => [key.id, key]));
+    let updated = 0;
+    let failed = 0;
+
+    for (const [name, fields] of Object.entries(entries)) {
+        const id = name.includes(':')
+            ? name
+            : `${client.config.namespace ?? 'common'}:${name}`;
+        const key = keys.get(id);
+        const patch = Object.fromEntries(
+            ['description', 'tags']
+                .filter((field) => field in (fields ?? {}))
+                .map((field) => [field, fields[field]]),
+        );
+        const same = (field) =>
+            JSON.stringify(patch[field] ?? (field === 'tags' ? [] : null)) ===
+            JSON.stringify(key[field]);
+
+        if (!key) {
+            log(`  metadata ${id}: not found in the project.`);
+            failed++;
+            continue;
+        }
+
+        if (Object.keys(patch).every(same)) {
+            continue;
+        }
+
+        try {
+            await client.call(`/keys/${encodeURIComponent(id)}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ...patch,
+                    expected_version: key.version,
+                }),
+            });
+            updated++;
+        } catch (error) {
+            log(`  metadata ${id}: ${error.message}`);
+            failed++;
+        }
+    }
+
+    log(
+        `Updated metadata of ${updated} keys${failed ? `, ${failed} failed` : ''}.`,
+    );
+
+    return failed;
+}
+
+/** Every key of the project (or of the configured namespace), page by page: docs/api/README.md#pagination. */
+async function allKeys(client) {
+    const keys = [];
     const query = new URLSearchParams({ limit: '500' });
 
     if (client.config.namespace) {
         query.set('namespace', client.config.namespace);
     }
 
-    // Every key of the project, page by page (cursor pagination: docs/api/README.md#pagination).
     for (let cursor = null; ;) {
         if (cursor) {
             query.set('cursor', cursor);
         }
 
         const page = await (await client.call(`/keys?${query}`)).json();
-        projectKeys.push(...page.data.map((key) => key.id));
+        keys.push(...page.data);
         cursor = page.next_cursor;
 
         if (!cursor) {
-            break;
+            return keys;
         }
     }
+}
+
+async function scanCommand(client, options, log, cwd) {
+    const settings = client.config.scan ?? {};
+    const projectKeys = (await allKeys(client)).map((key) => key.id);
 
     const result = await scan({
         roots: (options.src ?? settings.src ?? ['.']).map((dir) =>

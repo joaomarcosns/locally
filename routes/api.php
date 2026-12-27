@@ -23,6 +23,7 @@ Route::prefix('projects/{project}')->name('api.v1.')->group(function () {
 
     Route::middleware(['api.token:translations:write', 'throttle:api-token'])->group(function () {
         Route::post('keys', [KeyController::class, 'store'])->name('keys.store');
+        Route::patch('keys/{key}', [KeyController::class, 'update'])->name('keys.update');
         Route::put('keys/{key}/translations/{locale}', [KeyController::class, 'updateTranslation'])->name('translations.update');
         Route::post('keys/{key}/translations/{locale}/state', [KeyController::class, 'updateState'])->name('translations.state');
         Route::post('imports', [ImportController::class, 'store'])->name('imports.store');

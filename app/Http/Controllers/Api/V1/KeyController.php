@@ -7,6 +7,7 @@ use App\Actions\Translations\DeleteKey;
 use App\Actions\Translations\MarkReviewed;
 use App\Actions\Translations\RestoreKey;
 use App\Actions\Translations\SaveTranslation;
+use App\Actions\Translations\UpdateKey;
 use App\Exceptions\VersionConflict;
 use App\Http\ProblemDetails;
 use App\Http\Resources\Api\V1\KeyResource;
@@ -148,6 +149,49 @@ class KeyController extends ApiController
         }
 
         return (new KeyResource($key))->response()->setStatusCode(201);
+    }
+
+    /**
+     * Update a key's metadata.
+     *
+     * Scope: `translations:write`. Changes `description`, `max_length`, and `tags`; a field you leave out keeps
+     * its value, and `null` clears it. `expected_version` is the key's top-level `version` you last read.
+     * Returns the key, or `409` with the current key when someone changed it first.
+     */
+    public function update(Request $request, string $project, string $key, UpdateKey $updateKey): JsonResponse|KeyResource
+    {
+        $project = $this->project($request);
+        $translationKey = $this->key($project, $key);
+        $data = $request->validate([
+            'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'max_length' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000'],
+            'tags' => ['sometimes', 'nullable', 'array', 'max:'.TranslationKey::MAX_TAGS],
+            'tags.*' => ['string', 'regex:'.TranslationKey::TAG_PATTERN],
+            'expected_version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            return new KeyResource($updateKey->handle(
+                $project,
+                $translationKey,
+                array_key_exists('description', $data) ? $data['description'] : $translationKey->description,
+                array_key_exists('max_length', $data) ? $data['max_length'] : $translationKey->max_length,
+                array_key_exists('tags', $data) ? ($data['tags'] ?? []) : ($translationKey->tags ?? []),
+                $data['expected_version'],
+                $this->actor($request),
+            ));
+        } catch (VersionConflict $conflict) {
+            /** @var TranslationKey $current */
+            $current = $conflict->current;
+
+            return ProblemDetails::response(
+                409,
+                "Key {$current->label()} is at version {$current->version}; you sent expected_version {$data['expected_version']}.",
+                type: 'version-conflict',
+                title: 'The key changed since you read it',
+                extra: ['current' => (new KeyResource($current))->resolve()],
+            );
+        }
     }
 
     /**

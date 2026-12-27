@@ -1,8 +1,7 @@
 # Locally API
 
-**Implemented**, except where a section says **Planned**: changing a key's `description`, `tags`, or
-`max_length` after it is created. This document is the
-contract the implementation must meet.
+**Implemented**, except where a section says **Planned**. This document is the contract the implementation
+must meet.
 
 ## Reference
 
@@ -207,6 +206,33 @@ Scope: `translations:write`.
 ```
 
 Returns `201` with the key. Returns `409` if the key already exists; use the update endpoint instead.
+
+### Update a key's metadata
+
+```
+PATCH /projects/{project}/keys/{namespace:key}
+```
+
+Scope: `translations:write`.
+
+```json
+{
+    "description": "Shown after a failed payment.",
+    "tags": ["mobile", "critical"],
+    "expected_version": 3
+}
+```
+
+Changes the key's `description` (up to 1000 characters), `max_length` (1 to 10000), and `tags` (up to 20,
+lowercase letters, digits, `-` and `_`; duplicates are dropped). A field you leave out keeps its value; `null`
+clears it (`tags: null` is the same as `[]`). `expected_version` is required: it is the key's top-level
+`version`, not a translation's. Texts and their states are never touched.
+
+- `200` with the updated key; its `version` goes up by one and the change is recorded as `key.updated` in the
+  audit log, with your token as the actor.
+- `409` (`version-conflict`) with the current key under `current` when someone changed the key first. Nothing
+  is written; re-read, decide, and retry.
+- `422` with `errors` per field for invalid values or a missing `expected_version`.
 
 ### Update a translation
 
