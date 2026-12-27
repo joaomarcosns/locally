@@ -142,4 +142,23 @@ class WebhookTest extends TestCase
         $this->actingAs($this->owner)->get(route('projects.webhooks', $this->params()))
             ->assertInertia(fn ($page) => $page->has('webhooks', 2)->where('webhooks.0.deliveries.0.action', 'key.created'));
     }
+
+    public function test_redirects_are_not_followed_and_count_as_failed_deliveries()
+    {
+        Http::fake([
+            'example.com/*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data']),
+            '169.254.169.254/*' => Http::response('secret'),
+        ]);
+        [$webhook] = app(CreateWebhook::class)->handle($this->project, 'https://example.com/hook', ['key'], Actor::user($this->owner));
+
+        try {
+            app(CreateKey::class)->handle($this->project, 'checkout', 'pay', null, 'Pay', Actor::user($this->owner));
+        } catch (RequestException) {
+        }
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), '169.254.169.254'));
+        $delivery = WebhookDelivery::where('webhook_id', $webhook->id)->sole();
+        $this->assertSame([false, 302, 'HTTP 302'], [$delivery->succeeded, $delivery->response_status, $delivery->error]);
+    }
 }

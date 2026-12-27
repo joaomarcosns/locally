@@ -44,7 +44,9 @@ class DeliverWebhook implements ShouldQueue
         $error = null;
 
         try {
-            $status = Http::timeout(10)
+            $response = Http::timeout(10)
+                // The address is checked only when saved, so a redirect could reach the private network.
+                ->withoutRedirecting()
                 ->withHeaders([
                     'Content-Type' => 'application/json',
                     'User-Agent' => 'Locally-Webhook/1',
@@ -52,9 +54,13 @@ class DeliverWebhook implements ShouldQueue
                     'Locally-Signature' => self::signature($webhook->secret, $body, time()),
                 ])
                 ->withBody($body, 'application/json')
-                ->post($webhook->url)
-                ->throw()
-                ->status();
+                ->post($webhook->url);
+            $status = $response->status();
+
+            // throw() only covers 4xx/5xx; an unfollowed redirect is a failed delivery too.
+            if (! $response->successful()) {
+                throw new RequestException($response);
+            }
         } catch (RequestException $exception) {
             $status = $exception->response->status();
             $error = "HTTP $status";
