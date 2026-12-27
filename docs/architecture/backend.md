@@ -239,7 +239,8 @@ commits, so a rolled-back change is never announced. The body is the audit event
 Headers: `Locally-Event` (the action) and `Locally-Signature: t=<unix time>,v1=<hex>`, where `<hex>` is the
 HMAC-SHA256 of `<t>.<raw body>` with the webhook's secret (`whsec_…`, shown once, stored encrypted). Receivers
 should check the signature and reject old `t` values. Outside local development, addresses must be `https://`
-and resolve to public IPs when saved.
+and resolve to public IPs when saved. Redirects are not followed: any response other than `2xx`, a `3xx`
+included, is a failed attempt and is retried.
 
 Every delivery attempt is logged in `webhook_deliveries` (event, attempt number, success, response status or
 connection error, duration), and the Webhooks page lists the newest 20 per webhook. It is an operational log
