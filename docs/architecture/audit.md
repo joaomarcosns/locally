@@ -1,7 +1,8 @@
 # Audit log
 
-**Implemented** for projects (`App\Audit\AuditRecorder`, `App\Models\AuditEvent`). Team flows do not record
-events yet, and the database-permission layer under [Immutability](#immutability) is still **Planned**.
+**Implemented** for projects and for team flows (`App\Audit\AuditRecorder`, `App\Models\AuditEvent`); see
+[Team events](#team-events) for which team events exist. The database-permission layer under
+[Immutability](#immutability) is still **Planned**.
 
 ## Purpose
 
@@ -90,6 +91,30 @@ as `"[redacted]"` so the event still shows that they changed.
 | `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
 | `webhook.created`, `webhook.deleted`                                                                      | webhook (`url` and `events`; never the secret)                                         |
 | `user.deleted`                                                                                            | user (one event per team the user leaves, so each team's log explains the lost member) |
+
+### Team events
+
+**Implemented** for the team settings flows, each in its own Action under `app/Actions/Teams`, which writes the
+change and its event in one transaction. Team events have `team_id` set, `project_id: null`, and
+`subject_version: null`, and are never sent to webhooks, which belong to projects.
+
+| Flow              | Action                 | Event                  | Subject and `changes`                                                                                 |
+| ----------------- | ---------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| Send invitation   | `SendTeamInvitation`   | `invitation.created`   | Invitation, labelled with the e-mail; `email` and `role` from `null`.                                 |
+| Accept invitation | `AcceptTeamInvitation` | `invitation.accepted`  | Invitation; `accepted_at` from `null`. The actor is the user who accepted.                            |
+| Cancel invitation | `CancelTeamInvitation` | `invitation.cancelled` | Invitation; `email` and `role` to `null`.                                                             |
+| Change role       | `ChangeMemberRole`     | `member.role_changed`  | Team; `member` before and after as `{id, name, role}`.                                                |
+| Remove member     | `RemoveMember`         | `member.removed`       | Team; `member` before as `{id, name, role}`, after `null`.                                            |
+| Rename team       | `RenameTeam`           | `team.updated`         | Team; `name` and `slug`. Saving the same name changes nothing and records no event.                   |
+| Delete team       | `DeleteTeam`           | `team.deleted`         | Team; `name` and `slug` to `null`. The team is soft-deleted, its memberships and invitations removed. |
+
+Decisions made while building them:
+
+- The invitation code is the secret that lets someone join, so it never enters an event.
+- The invitation e-mail is sent only after the transaction commits, so a rolled-back invitation is never mailed.
+- Changing the role of, or removing, someone who is not a member returns 404 and records nothing.
+- Still **Planned**: `team.created`, `member.added` (as a separate event; accepting an invitation records only
+  `invitation.accepted`), `invitation.declined`, and leaving a team.
 
 Deliberately **not** audited, because they are bookkeeping rather than content changes: `api_tokens.last_used_at`
 updates, and `current_team_id` switches done by `EnsureTeamMembership`.

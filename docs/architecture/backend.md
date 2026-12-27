@@ -29,17 +29,18 @@ flowchart LR
 | Model        | `app/Models`           | Persistence, casts, relationships, query scopes.                | Write audit events or call other Actions.                                                                                                              |
 | Job          | `app/Jobs`             | Long or retryable work (imports, exports, mail). Calls Actions. | Write models directly.                                                                                                                                 |
 
-The starter kit uses Actions only partly: `app/Actions/Teams/CreateTeam.php` and `app/Actions/Fortify/*`.
-Every other team flow (update, delete, switch, leave, change or remove members, create, cancel, accept, or
-decline invitations) writes models directly in `app/Http/Controllers/Teams/*`. Those writes move into Actions
-during the MongoDB migration milestone, because each must record an audit event and run in a transaction.
+Team flows that change team content run in audited Actions in `app/Actions/Teams` (rename, delete, change or
+remove members, send, cancel, or accept invitations; see [audit: team events](audit.md#team-events)). Creating
+a team (`CreateTeam`) records no event yet, and leaving a team and declining an invitation still write models
+directly in `app/Http/Controllers/Teams/*`; switching teams is bookkeeping and is not audited.
 New features follow the pattern from the start, grouped by domain: `app/Actions/Projects`,
 `app/Actions/Translations`, `app/Actions/ApiTokens`.
 
 ### Milestone order
 
 1. Build `AuditRecorder` and the `audit_events` collection.
-2. ~~Port models to MongoDB~~ (done) and move the team flows above into audited Actions.
+2. ~~Port models to MongoDB~~ (done) and move the team flows above into audited Actions (done except create,
+   leave, and decline).
 3. ~~Make the existing test suite pass on MongoDB~~ (done).
 4. Build projects, keys, the editor, and the API on top.
 
@@ -47,7 +48,7 @@ This order is the builder's call made here: auditing team changes later would me
 flow twice.
 
 **Changed:** steps 1 and 4 came first for projects, at the maintainer's request, so the translation features
-could start. Porting the team flows into audited Actions (step 2) is still to do.
+could start. The team flows were ported into audited Actions afterwards, except create, leave, and decline.
 
 Actions receive an explicit `Actor` value (user, API token, or system) instead of reading `auth()`. The same
 Action then serves the web app, the API, queued jobs, and console commands, and the audit event always knows
