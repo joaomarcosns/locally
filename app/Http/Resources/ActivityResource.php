@@ -22,6 +22,7 @@ class ActivityResource extends JsonResource
             'id' => $this->id,
             'occurred_at' => $this->occurred_at->toIso8601String(),
             'action' => $this->action,
+            'project_id' => $this->project_id,
             'actor' => ['type' => $this->actor['type'], 'display' => $this->actor['display']],
             'subject' => ['type' => $this->subject['type'], 'label' => $this->subject['label'], 'locale' => $this->subject['locale'] ?? null],
             'changes' => (object) $this->changes,

@@ -15,6 +15,7 @@ import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import { restore } from '@/routes/keys';
 import { activity, index, show } from '@/routes/projects';
+import { activity as teamActivity } from '@/routes/team';
 import type { ActivityEvent, Project } from '@/types';
 
 type Filters = {
@@ -23,10 +24,14 @@ type Filters = {
     actor: string | null;
     since: string | null;
     until: string | null;
+    project?: string | null;
 };
 
+/** The team-wide feed passes no project, and instead the team's projects and languages. */
 type Props = {
-    project: Project;
+    project: Project | null;
+    projects?: { id: string; name: string }[];
+    locales?: string[];
     events: {
         data: ActivityEvent[];
         total: number;
@@ -70,6 +75,15 @@ const ACTION_LABELS: Record<string, string> = {
     'api_token.revoked': 'revoked an API token',
     'webhook.created': 'added a webhook',
     'webhook.deleted': 'deleted a webhook',
+    'invitation.created': 'invited',
+    'invitation.accepted': 'accepted the invitation of',
+    'invitation.cancelled': 'cancelled the invitation of',
+    'member.role_changed': 'changed a member’s role in',
+    'member.removed': 'removed a member from',
+    'team.updated': 'renamed the team',
+    'team.deleted': 'deleted the team',
+    'ai_provider.saved': 'saved the AI provider',
+    'ai_provider.removed': 'removed the AI provider',
 };
 
 function text(value: unknown): string {
@@ -82,6 +96,8 @@ function text(value: unknown): string {
 
 export default function ProjectActivity({
     project,
+    projects,
+    locales,
     events,
     filters,
     actions,
@@ -90,12 +106,18 @@ export default function ProjectActivity({
 }: Props) {
     const t = useTranslations();
     const page = usePage();
-    const teamSlug = page.props.currentTeam!.slug;
+    const team = page.props.currentTeam!;
+    const teamSlug = team.slug;
+    const projectNames = Object.fromEntries(
+        (projects ?? []).map((item) => [item.id, item.name]),
+    );
     const interfaceLocale = page.props.locale;
 
     const filter = (changes: Partial<Filters>) =>
         router.get(
-            activity([teamSlug, project.slug]).url,
+            project
+                ? activity([teamSlug, project.slug]).url
+                : teamActivity(teamSlug).url,
             Object.fromEntries(
                 Object.entries({ ...filters, ...changes }).filter(
                     ([, value]) => value,
@@ -116,19 +138,34 @@ export default function ProjectActivity({
             <div className="mx-auto w-full max-w-[1080px] px-5 py-8 lg:px-10 lg:py-12">
                 <header className="space-y-1.5">
                     <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-brand uppercase">
-                        {project.slug}
+                        {project ? project.slug : team.name}
                     </p>
                     <h1 className="font-display text-[30px] leading-[36px] font-semibold tracking-[-0.025em] lg:text-[34px] lg:leading-[40px]">
                         {t('Activity')}
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        {t(
-                            'Every change to this project, from people, API tokens, and imports. Nothing here can be edited or deleted.',
-                        )}
+                        {project
+                            ? t(
+                                  'Every change to this project, from people, API tokens, and imports. Nothing here can be edited or deleted.',
+                              )
+                            : t(
+                                  'Every change in this team and its projects, including removed ones. Nothing here can be edited or deleted.',
+                              )}
                     </p>
                 </header>
 
                 <div className="mt-8 flex flex-wrap items-end gap-3">
+                    {projects && (
+                        <FilterSelect
+                            label={t('Project')}
+                            value={filters.project ?? null}
+                            onChange={(value) => filter({ project: value })}
+                            options={projects.map((item) => ({
+                                value: item.id,
+                                label: item.name,
+                            }))}
+                        />
+                    )}
                     <FilterSelect
                         label={t('What')}
                         value={filters.action}
@@ -151,10 +188,12 @@ export default function ProjectActivity({
                         label={t('Language')}
                         value={filters.locale}
                         onChange={(locale) => filter({ locale })}
-                        options={project.locales.map((locale) => ({
-                            value: locale,
-                            label: localeName(locale, interfaceLocale),
-                        }))}
+                        options={(project?.locales ?? locales ?? []).map(
+                            (locale) => ({
+                                value: locale,
+                                label: localeName(locale, interfaceLocale),
+                            }),
+                        )}
                     />
                     <label className="grid gap-1.5 text-xs text-muted-foreground">
                         {t('From')}
@@ -202,7 +241,17 @@ export default function ProjectActivity({
                                     )}
                                     <ActivityItem
                                         event={event}
+                                        place={
+                                            project
+                                                ? undefined
+                                                : event.project_id
+                                                  ? (projectNames[
+                                                        event.project_id
+                                                    ] ?? event.project_id)
+                                                  : t('Team activity')
+                                        }
                                         onRestore={
+                                            project &&
                                             canRestoreKeys &&
                                             event.action === 'key.deleted'
                                                 ? () =>
@@ -293,9 +342,12 @@ function FilterSelect({
 
 function ActivityItem({
     event,
+    place,
     onRestore,
 }: {
     event: ActivityEvent;
+    /** In the team-wide feed: the event's project, or "Team activity". */
+    place?: string;
     onRestore?: () => void;
 }) {
     const t = useTranslations();
@@ -311,6 +363,11 @@ function ActivityItem({
     return (
         <li className="rounded-xl border bg-card px-4 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {place && (
+                    <Badge variant="outline" className="max-w-48 truncate">
+                        {place}
+                    </Badge>
+                )}
                 <ActorIcon className="size-4 text-muted-foreground" />
                 <span className="font-medium">{event.actor.display}</span>
                 <span className="text-muted-foreground">
@@ -373,24 +430,33 @@ function ActivityItem({
 
 ProjectActivity.layout = (props: {
     currentTeam?: { slug: string } | null;
-    project: Project;
+    project: Project | null;
 }) => ({
-    breadcrumbs: [
-        {
-            title: 'Projects',
-            href: props.currentTeam ? index(props.currentTeam.slug) : '/',
-        },
-        {
-            title: props.project.name,
-            href: props.currentTeam
-                ? show([props.currentTeam.slug, props.project.slug])
-                : '/',
-        },
-        {
-            title: 'Activity',
-            href: props.currentTeam
-                ? activity([props.currentTeam.slug, props.project.slug])
-                : '/',
-        },
-    ],
+    breadcrumbs: !props.project
+        ? [
+              {
+                  title: 'Team activity',
+                  href: props.currentTeam
+                      ? teamActivity(props.currentTeam.slug)
+                      : '/',
+              },
+          ]
+        : [
+              {
+                  title: 'Projects',
+                  href: props.currentTeam ? index(props.currentTeam.slug) : '/',
+              },
+              {
+                  title: props.project.name,
+                  href: props.currentTeam
+                      ? show([props.currentTeam.slug, props.project.slug])
+                      : '/',
+              },
+              {
+                  title: 'Activity',
+                  href: props.currentTeam
+                      ? activity([props.currentTeam.slug, props.project.slug])
+                      : '/',
+              },
+          ],
 });

@@ -31,6 +31,7 @@ Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class])
     ->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
+        Route::get('activity', [ActivityController::class, 'team'])->middleware(EnsureTeamMembership::class.':admin')->name('team.activity');
         Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
         Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
         Route::get('projects/{project}/settings', [ProjectController::class, 'settings'])->name('projects.settings');
