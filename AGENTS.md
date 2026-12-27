@@ -6,9 +6,16 @@ in [`docs/`](docs/README.md); read the relevant page before changing behaviour.
 
 ## Current state
 
-The repository is the Laravel React starter kit (authentication, 2FA, passkeys, teams) running on MongoDB,
-with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). Everything in `docs/` marked
-**Planned** is not built yet.
+Locally runs on MongoDB, with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). Built
+on top of the starter kit (authentication, 2FA, passkeys, teams): projects and languages, the translation editor,
+ICU validation, the review queue, AI suggestions and batch translation, the glossary and translation memory, key
+screenshots, comments, key history, the audit log and activity feed (project events only; team flows do not
+record events yet), import and export, the public REST API under `/api/v1`, the CLI and the JavaScript and
+Flutter SDKs, the delivery link with releases, webhooks with a delivery log, and the daily review e-mail. The
+README's [roadmap](README.md#roadmap) lists what is still open.
+
+The `docs/` markers are the source of truth per section: **Implemented** exists in the code, **Planned** does
+not. Some pages still carry an old page-level **Planned** marker; trust the section markers and the code.
 
 ## Commands
 
@@ -63,7 +70,7 @@ Run `composer ci:check` before declaring a change done.
 | Path                                           | Contains                                                                                   |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | `app/Actions`                                  | Use cases.                                                                                 |
-| `app/Http/Controllers`                         | Web controllers; API controllers will live under `Api/V1`.                                 |
+| `app/Http/Controllers`                         | Web controllers; API controllers live under `Api/V1`.                                      |
 | `app/Http/Middleware/EnsureTeamMembership.php` | Team access check for every `{current_team}` route and the `settings/teams/{team}` routes. |
 | `app/Models`                                   | Eloquent models.                                                                           |
 | `app/Enums`                                    | `TeamRole`, `TeamPermission`.                                                              |

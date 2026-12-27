@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3448b31d145a035e656ad065e83a0182",
+    "content-hash": "44ac695896c40297f2994466dfad3e51",
     "packages": [
         {
             "name": "anthropic-ai/sdk",

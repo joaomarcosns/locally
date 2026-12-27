@@ -142,8 +142,9 @@ class AiClient
 
     private function http(): PendingRequest
     {
-        // Local models can take a while on modest hardware; the browser waits on this request.
-        return Http::acceptJson()->timeout(90);
+        // Local models can take a while on modest hardware; the browser waits on this request. Redirects are not
+        // followed, so a provider address cannot bounce the server to another host.
+        return Http::acceptJson()->timeout(90)->withoutRedirecting();
     }
 
     private function text(mixed $value): ?string

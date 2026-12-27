@@ -1,11 +1,12 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/react-starter-kit",
+    "name": "joaomarcosns/locally",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Open source translation management system.",
     "keywords": [
-        "laravel",
-        "framework"
+        "translation",
+        "i18n",
+        "localization"
     ],
     "license": "MIT",
     "require": {
@@ -96,7 +97,6 @@
         ],
         "post-create-project-cmd": [
             "@php artisan key:generate --ansi",
-            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
             "@php artisan migrate --graceful --ansi"
         ],
         "pre-package-uninstall": [
