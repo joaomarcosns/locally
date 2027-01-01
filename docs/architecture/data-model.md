@@ -49,6 +49,7 @@ erDiagram
 | `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
 | `api_tokens`                      | Implemented | Hashed project-scoped tokens with scopes.                                                                                                      |
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
+| `import_baselines`                | Implemented | The last value each imported file brought per key and locale, for conflict checks. See [import baselines](#import_baselines).                  |
 | `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `key_screenshots`                 | Implemented | Pictures of where a key's text appears. See [screenshots](#screenshots).                                                                       |
@@ -422,6 +423,9 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
             "reason": "Key contains invalid characters."
         }
     ],
+    "resolutions": [
+        { "key": "checkout:button.pay", "choice": "file", "version": 4 }
+    ],
     "actor": {
         "type": "api_token",
         "id": "665f1c2e9b1e8a3d4c2a0400",
@@ -436,7 +440,49 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
 import stopped. The uploaded file is stored on the local filesystem disk under `path` and deleted when the job
 finishes, whatever the outcome; only this summary is kept. With `namespace`, every key in the file goes into
 that namespace (an app's own `en.json`); without it, the file's top level names the namespaces, as in
-Locally's exports. At most 100 `rejected_rows` are kept; `counts.rejected` has the full number.
+Locally's exports. At most 100 `rejected_rows` are kept; `counts.rejected` has the full number. `resolutions`
+holds the side chosen on the preview for each conflict (see [import baselines](#import_baselines)) and the
+translation version the choice was made against.
+
+### `import_baselines`
+
+```json
+{
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0b00" },
+    "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "source": "en.json",
+    "locale": "en",
+    "key": "checkout:button.pay",
+    "value": "Pay {amount}",
+    "updated_at": { "$date": "2026-12-06T22:00:04Z" }
+}
+```
+
+**Implemented.** One document per project, source, locale and key: the value this file brought the last time the
+row was imported. The source is the uploaded file's name, so `en.json` and `app.json` keep separate baselines
+(decision: the file name is the only identity an upload has; renaming a file starts it over without a
+baseline). With `overwrite`, an import compares three values per key: the base, the file's value and the
+current text in Locally.
+
+| Base, file, current                    | Result                                                               |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| No baseline yet (first import)         | The file's text replaces the current one, as before.                 |
+| File equals current                    | Kept, nothing to do.                                                 |
+| Only the file changed (current = base) | The file's text replaces the current one.                            |
+| Only Locally changed (file = base)     | Locally's text is kept.                                              |
+| Both changed, differently              | A conflict: the preview shows all three values and a person chooses. |
+
+`add_missing` never replaces a text, so it never conflicts. The web import refuses to start until every
+conflict on the preview has a choice (`file` or `current`). The API cannot choose, so it rejects each
+conflicting row when the import runs. The queued import checks each choice against the translation's version
+from the preview: a text edited after the preview is rejected, not overwritten, and needs a new preview.
+
+A row's baseline moves to the file's value only after the row is written successfully: when Locally now holds
+the file's text, or a person chose to keep Locally's text (so the same file does not ask again). A rejected or
+failed row, or a text kept by `add_missing`, keeps its old baseline. The baseline is written after the row's
+transaction, not inside it, because `SaveTranslation` and `CreateKey` open their own; if that write is lost,
+the next import sees the file's text already in Locally and moves it then. Running the same import again
+therefore changes nothing. Baselines are bookkeeping, not user data, so they record no audit event.
 
 ### `audit_events`
 
@@ -463,6 +509,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                                                                         | One entry per term and project.                                                                                                                                                                        |
 | `key_screenshots`    | `{ key_id: 1 }`                                                                                                             | A key's screenshots.                                                                                                                                                                                   |
 | `key_comments`       | `{ key_id: 1, created_at: 1 }`                                                                                              | A key's comments in order.                                                                                                                                                                             |
+| `import_baselines`   | `{ project_id: 1, source: 1, locale: 1, key: 1 }` unique                                                                    | One baseline per file, language and key; all of a file's baselines in one read.                                                                                                                        |
 | `releases`           | `{ project_id: 1, name: 1 }` unique                                                                                         | One name per project; find a version by name.                                                                                                                                                          |
 | `release_files`      | `{ release_id: 1, locale: 1 }` unique                                                                                       | One file per language of a release.                                                                                                                                                                    |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)                                                      | The newest attempts per webhook; old ones expire.                                                                                                                                                      |

@@ -6,6 +6,7 @@ use App\Actions\Translations\ExportTranslations;
 use App\Actions\Translations\ImportTranslations;
 use App\Actions\Translations\QueueImport;
 use App\Audit\Actor;
+use App\Exceptions\UnresolvedImportConflicts;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Translations\ImportRequest;
 use App\Http\Resources\ImportResource;
@@ -63,7 +64,9 @@ class ImportController extends Controller
             throw ValidationException::withMessages(['file' => __($exception->getMessage())]);
         }
 
-        return response()->json($importTranslations->preview($project, $request->validated('locale'), $request->validated('mode'), $entries));
+        return response()->json($importTranslations->preview(
+            $project, $request->validated('locale'), $request->validated('mode'), $entries, $request->file('file')->getClientOriginalName(),
+        ));
     }
 
     public function store(ImportRequest $request, string $currentTeam, string $project, QueueImport $queueImport): RedirectResponse
@@ -81,7 +84,10 @@ class ImportController extends Controller
                 $request->validated('mode'),
                 $request->validated('namespace'),
                 Actor::user($request->user()),
+                $request->resolutions(),
             );
+        } catch (UnresolvedImportConflicts $exception) {
+            throw ValidationException::withMessages(['resolutions' => __($exception->getMessage())]);
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['file' => __($exception->getMessage())]);
         }

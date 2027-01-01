@@ -699,5 +699,15 @@
     "Pick languages of this project.": "Escolha idiomas deste projeto.",
     "The base language has no fallback: it is the source.": "O idioma base não tem fallback: ele é a origem.",
     "A language cannot fall back to itself.": "Um idioma não pode usar a si mesmo como fallback.",
-    "These fallbacks form a loop.": "Esses fallbacks formam um ciclo."
+    "These fallbacks form a loop.": "Esses fallbacks formam um ciclo.",
+    "Conflicts": "Conflitos",
+    "Last import": "Última importação",
+    "In the file": "No arquivo",
+    "In Locally now": "No Locally agora",
+    "Text to keep": "Texto a manter",
+    "Use the file’s text": "Usar o texto do arquivo",
+    "Keep the text in Locally": "Manter o texto do Locally",
+    "The file and Locally both changed this text. Preview the file and choose which text to keep.": "O arquivo e o Locally alteraram este texto. Pré-visualize o arquivo e escolha qual texto manter.",
+    "This text changed after the preview. Preview the file again.": "Este texto mudou depois da pré-visualização. Pré-visualize o arquivo de novo.",
+    "Some texts changed both in the file and in Locally. Preview the file and choose which text to keep for each.": "Alguns textos mudaram no arquivo e no Locally. Pré-visualize o arquivo e escolha qual texto manter em cada um."
 }

@@ -6,6 +6,7 @@ use App\Audit\Actor;
 use App\Audit\AuditRecorder;
 use App\Exceptions\VersionConflict;
 use App\Models\Import;
+use App\Models\ImportBaseline;
 use App\Models\Project;
 use App\Models\TranslationKey;
 use App\Support\IcuMessage;
@@ -58,9 +59,10 @@ class ImportTranslations
 
     /**
      * Apply a parsed file to the import's locale. New keys are created; empty translations are filled; with
-     * mode "overwrite", different texts replace the current ones. Each key is its own transaction with its own
-     * audit events, so a rejected row or a concurrent edit loses only that row. The summary is written last,
-     * with the import.completed event (audit.md#atomicity).
+     * mode "overwrite", different texts replace the current ones unless only Locally changed them since this file's
+     * last import, and a text both sides changed takes the side chosen on the preview (data-model.md#import_baselines).
+     * Each key is its own transaction with its own audit events, so a rejected row or a concurrent edit loses only
+     * that row. The summary is written last, with the import.completed event (audit.md#atomicity).
      *
      * @param  array<string, mixed>  $entries  text by "namespace:key"
      */
@@ -68,10 +70,12 @@ class ImportTranslations
     {
         $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'rejected' => 0];
         $rejected = [];
+        $baselines = ImportBaseline::valuesFor($project->id, $import->file_name, $import->locale);
+        $resolutions = array_column($import->resolutions ?? [], null, 'key');
 
         foreach ($entries as $label => $value) {
             try {
-                $counts[$this->apply($project, $import, (string) $label, $value, $actor)]++;
+                $counts[$this->apply($project, $import, (string) $label, $value, $baselines[$label] ?? null, $resolutions[$label] ?? null, $actor)]++;
             } catch (InvalidArgumentException|VersionConflict $exception) {
                 $counts['rejected']++;
 
@@ -105,31 +109,38 @@ class ImportTranslations
     }
 
     /**
-     * What importing these entries would do, without changing anything: counts and up to $limit rows that
-     * would be created, updated, or rejected.
+     * What importing these entries would do, without changing anything: counts, every conflict, and up to $limit
+     * other rows that would be created, updated, or rejected. A conflict row carries the base (the value this file
+     * brought last time), the file's value, the current value, and the current version the choice is made against.
      *
      * @param  array<string, mixed>  $entries  text by "namespace:key"
-     * @return array{counts: array{created: int, updated: int, skipped: int, rejected: int}, rows: list<array{key: string, change: string, before?: string|null, after?: string, reason?: string}>}
+     * @param  string  $source  the file's name, which keys its baselines
+     * @return array{counts: array{created: int, updated: int, skipped: int, rejected: int, conflict: int}, rows: list<array{key: string, change: string, before?: string|null, after?: string, base?: string, version?: int, reason?: string}>}
      */
-    public function preview(Project $project, string $locale, string $mode, array $entries, int $limit = 200): array
+    public function preview(Project $project, string $locale, string $mode, array $entries, string $source, int $limit = 200): array
     {
         // One read for the whole file: the current text of every key of the project in this language.
         $current = [];
 
         foreach (TranslationKey::where('project_id', $project->id)->get(['namespace', 'key', "translations.$locale"]) as $key) {
-            $current[$key->label()] = $key->translation($locale)['value'] ?? null;
+            $current[$key->label()] = $key->translation($locale);
         }
 
-        $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'rejected' => 0];
+        $baselines = ImportBaseline::valuesFor($project->id, $source, $locale);
+        $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'rejected' => 0, 'conflict' => 0];
         $rows = [];
 
         foreach ($entries as $label => $value) {
             $label = (string) $label;
+            $currentValue = $current[$label]['value'] ?? null;
 
             try {
-                $exists = array_key_exists($label, $current);
-                $change = $this->decide($mode, $label, $value, $exists, $current[$label] ?? null);
-                $row = ['key' => $label, 'change' => $change, 'before' => $current[$label] ?? null, 'after' => $value];
+                $change = $this->decide($mode, $label, $value, array_key_exists($label, $current), $currentValue, $baselines[$label] ?? null);
+                $row = ['key' => $label, 'change' => $change, 'before' => $currentValue, 'after' => $value];
+
+                if ($change === 'conflict') {
+                    $row += ['base' => $baselines[$label], 'version' => $current[$label]['version']];
+                }
             } catch (InvalidArgumentException $exception) {
                 $change = 'rejected';
                 $row = ['key' => $label, 'change' => $change, 'reason' => $exception->getMessage()];
@@ -137,7 +148,8 @@ class ImportTranslations
 
             $counts[$change]++;
 
-            if ($change !== 'skipped' && count($rows) < $limit) {
+            // Every conflict is listed: the import needs a choice for each.
+            if ($change === 'conflict' || ($change !== 'skipped' && count($rows) < $limit)) {
                 $rows[] = $row;
             }
         }
@@ -146,17 +158,35 @@ class ImportTranslations
     }
 
     /**
+     * Apply one row, then move its baseline to the file's value once the row has been written. A row that throws
+     * leaves the baseline where it was, so the next import still sees the same three values.
+     *
+     * @param  array{key: string, choice: 'file'|'current', version: int}|null  $resolution  the choice made on the preview
      * @return 'created'|'updated'|'skipped'
      *
      * @throws InvalidArgumentException|VersionConflict
      */
-    private function apply(Project $project, Import $import, string $label, mixed $value, Actor $actor): string
+    private function apply(Project $project, Import $import, string $label, mixed $value, ?string $base, ?array $resolution, Actor $actor): string
     {
         [$namespace, $key] = explode(':', $label, 2) + [1 => ''];
         $locale = $import->locale;
         $existing = TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first();
         $current = $existing?->translation($locale);
-        $change = $this->decide($import->mode, $label, $value, $existing !== null, $current['value'] ?? null);
+        $change = $this->decide($import->mode, $label, $value, $existing !== null, $current['value'] ?? null, $base);
+        $resolved = $change === 'conflict';
+
+        if ($resolved) {
+            if ($resolution === null) {
+                throw new InvalidArgumentException('The file and Locally both changed this text. Preview the file and choose which text to keep.');
+            }
+
+            // The choice was made against the text shown on the preview; a newer text needs a new choice.
+            if ($resolution['version'] !== ($current['version'] ?? null)) {
+                throw new InvalidArgumentException('This text changed after the preview. Preview the file again.');
+            }
+
+            $change = $resolution['choice'] === 'file' ? 'updated' : 'skipped';
+        }
 
         if ($change === 'created') {
             $isBase = $locale === $project->base_locale;
@@ -165,17 +195,24 @@ class ImportTranslations
             $this->saveTranslation->handle($project, $existing, $locale, $value, $current['version'] ?? null, $actor);
         }
 
+        // Advance only when Locally now holds the file's text or a person chose to keep Locally's text over it.
+        // A text kept by add_missing keeps its old baseline, so a later overwrite shows the conflict.
+        if ($value !== '' && ($change !== 'skipped' || $resolved || ($current['value'] ?? null) === $value)) {
+            ImportBaseline::advance($project->id, $import->file_name, $locale, $label, $value);
+        }
+
         return $change;
     }
 
     /**
-     * The one rule for both the import and its preview.
+     * The one rule for both the import and its preview. $baseValue is what this file brought last time (null on
+     * its first import); with it, "overwrite" is a three-way merge.
      *
-     * @return 'created'|'updated'|'skipped'
+     * @return 'created'|'updated'|'skipped'|'conflict'
      *
      * @throws InvalidArgumentException when the row cannot be imported
      */
-    private function decide(string $mode, string $label, mixed $value, bool $keyExists, ?string $currentValue): string
+    private function decide(string $mode, string $label, mixed $value, bool $keyExists, ?string $currentValue, ?string $baseValue): string
     {
         [$namespace, $key] = explode(':', $label, 2) + [1 => ''];
 
@@ -204,10 +241,20 @@ class ImportTranslations
             return 'created';
         }
 
-        if ($currentValue !== null && ($mode === 'add_missing' || $currentValue === $value)) {
+        if ($currentValue === null) {
+            return 'updated';
+        }
+
+        if ($mode === 'add_missing' || $currentValue === $value) {
             return 'skipped';
         }
 
-        return 'updated';
+        // First import of this file, or only the file changed: the file's text replaces the current one.
+        if ($baseValue === null || $currentValue === $baseValue) {
+            return 'updated';
+        }
+
+        // Only Locally changed: keep its text. Otherwise both changed, and a person decides.
+        return $value === $baseValue ? 'skipped' : 'conflict';
     }
 }

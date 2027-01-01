@@ -21,11 +21,12 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property array{created: int, updated: int, skipped: int, rejected: int}|null $counts
  * @property list<array{key: string, reason: string}> $rejected_rows
  * @property string|null $error
+ * @property list<array{key: string, choice: 'file'|'current', version: int}>|null $resolutions sides chosen on the preview
  * @property array{type: string, id: ?string, display: string} $actor
  * @property Carbon|null $finished_at
  * @property Carbon|null $created_at
  */
-#[Fillable(['project_id', 'locale', 'format', 'mode', 'namespace', 'file_name', 'path', 'status', 'counts', 'rejected_rows', 'error', 'actor', 'finished_at'])]
+#[Fillable(['project_id', 'locale', 'format', 'mode', 'namespace', 'file_name', 'path', 'status', 'counts', 'rejected_rows', 'resolutions', 'error', 'actor', 'finished_at'])]
 class Import extends Model
 {
     public const MODES = ['add_missing', 'overwrite'];

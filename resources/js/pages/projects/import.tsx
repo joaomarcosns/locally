@@ -290,6 +290,7 @@ export default function ProjectImport({
                                         <ImportPreview
                                             teamSlug={teamSlug}
                                             projectSlug={project.slug}
+                                            error={errors.resolutions}
                                         />
 
                                         <Button disabled={processing}>

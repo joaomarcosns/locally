@@ -297,6 +297,11 @@ Scope: `translations:write`. Multipart upload with `file`, `locale`, `format` (s
 | `add_missing` | Creates keys and fills empty values. Never overwrites. Safe default for CI. |
 | `overwrite`   | Also replaces existing values. Each replaced value is audited.              |
 
+With `overwrite`, a text changed both in Locally and in the file since that file's last import (same file name)
+is a conflict. The API cannot choose a side, so it rejects the row (it appears in `rejected_rows`) and keeps
+Locally's text; resolve it from the import page in the web app. A text only Locally changed is kept. See
+[import baselines](../architecture/data-model.md#import_baselines).
+
 Imports run in the background. The response is `202` with an import id:
 
 ```json
