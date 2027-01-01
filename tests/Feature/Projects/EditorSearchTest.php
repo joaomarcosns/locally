@@ -112,6 +112,27 @@ class EditorSearchTest extends TestCase
         $this->assertNull($back['prev_cursor']);
     }
 
+    public function test_higher_scores_lead_the_first_page_and_lower_ones_continue_on_the_next()
+    {
+        $texts = [];
+
+        for ($i = 0; $i < TranslationController::PAGE_SIZE; $i++) {
+            $texts[] = $this->key(sprintf('row.%03d', $i), 'zebra crossing')->id;
+        }
+
+        $this->key('zebra.title', 'Hello');
+        $this->key('copy', 'Hello', description: 'zebra stripes');
+        sort($texts);
+
+        $first = $this->search('zebra');
+        $this->assertSame(TranslationController::PAGE_SIZE + 2, $first['total']);
+        $this->assertSame(['common:zebra.title', 'common:copy'], array_slice($this->labels($first), 0, 2));
+
+        $second = $this->search('zebra', ['after' => $first['next_cursor']]);
+        $this->assertNull($second['next_cursor']);
+        $this->assertSame($texts, array_slice(array_column([...$first['data'], ...$second['data']], 'id'), 2));
+    }
+
     public function test_a_cursor_from_other_filters_or_a_broken_one_starts_at_the_first_page()
     {
         for ($i = 0; $i < TranslationController::PAGE_SIZE + 1; $i++) {
