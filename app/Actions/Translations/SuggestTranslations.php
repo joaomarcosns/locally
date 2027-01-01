@@ -9,6 +9,8 @@ use App\Models\Project;
 use App\Models\TeamAiProvider;
 use App\Models\TranslationKey;
 use App\Support\IcuMessage;
+use App\Support\TranslationMemory;
+use Illuminate\Support\Collection;
 
 /**
  * Ask the team's AI provider for target-language texts of one base text. Nothing is saved: the person reviews the
@@ -74,6 +76,7 @@ class SuggestTranslations
             $description ? "Context for translators: $description" : null,
             "Source language: {$project->base_locale}",
             'Target languages: '.implode(', ', $locales),
+            TranslationMemory::prompt(TranslationMemory::projectsFor($project), $project->base_locale, $locales, $baseValue, null),
             "Source text:\n$baseValue",
         ]));
 
@@ -109,6 +112,26 @@ class SuggestTranslations
     }
 
     /**
+     * One key's part of a batch prompt, with the team's closest approved translations of it. Also what the
+     * "Translate missing" estimate measures, so the estimate grows with the memory the prompt really carries.
+     *
+     * @param  Collection<string, Project>  $memory  the projects memory is drawn from ({@see TranslationMemory::projectsFor()})
+     */
+    public function item(Project $project, string $locale, string $field, TranslationKey $key, Collection $memory): string
+    {
+        $source = $key->translation($project->base_locale)['value'] ?? '';
+
+        return implode("\n", array_filter([
+            "[$field] Key: {$key->label()}",
+            $key->description ? "Context for translators: {$key->description}" : null,
+            $key->max_length ? "At most {$key->max_length} characters." : null,
+            TranslationMemory::prompt($memory, $project->base_locale, [$locale], $source, $key->id),
+            'Source text:',
+            $source,
+        ]));
+    }
+
+    /**
      * Translate several keys into one language in a single request.
      *
      * @param  list<TranslationKey>  $keys  keys with a base text
@@ -124,16 +147,11 @@ class SuggestTranslations
 
         $fields = [];
         $items = [];
+        $memory = TranslationMemory::projectsFor($project);
 
         foreach ($keys as $i => $key) {
             $fields[] = $field = 'k'.($i + 1);
-            $items[] = implode("\n", array_filter([
-                "[$field] Key: {$key->label()}",
-                $key->description ? "Context for translators: {$key->description}" : null,
-                $key->max_length ? "At most {$key->max_length} characters." : null,
-                'Source text:',
-                $key->translation($project->base_locale)['value'] ?? '',
-            ]));
+            $items[] = $this->item($project, $locale, $field, $key, $memory);
         }
 
         $sources = implode("\n", array_map(fn (TranslationKey $key) => $key->translation($project->base_locale)['value'] ?? '', $keys));

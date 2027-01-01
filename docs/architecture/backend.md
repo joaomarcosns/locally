@@ -116,10 +116,22 @@ to `ANTHROPIC_API_KEY` (model `ANTHROPIC_MODEL`, default `claude-opus-5-5`) when
 the button is disabled. Suggestions save nothing: they fill the dialog's empty fields, and what the person keeps is
 saved as drafts that go through the review queue. Suggestions that are not valid ICU are dropped.
 
+**Translation memory in AI requests.** **Implemented.** Every AI request, single or batch, also carries the
+team's closest approved translations of the source text, next to the glossary
+(`App\Support\TranslationMemory::prompt`). It reuses the key panel's lookup: approved texts only, in the same
+team's projects with the same base language, for each target language, at least `MIN_SCORE` (75%) similar, and
+never the key being translated. Decision: at most three examples per key and language
+(`TranslationMemory::PROMPT_EXAMPLES`), strongest first (equal scores by key, so the prompt does not depend on the
+query plan), so prompts stay bounded. Each example is one JSON line
+(`{"language", "source", "translation"}`) under a heading that tells the model they are data, so a stored text
+cannot read as an instruction. When nothing matches, the prompt is exactly what it was without memory.
+
 **Batch AI translation.** **Implemented.** "Translate missing" in the editor fills every key with no text in one
 language (`App\Actions\Translations\TranslateMissing`, queued as `App\Jobs\TranslateMissing`). Before it runs,
 the dialog shows the number of keys and requests and a rough token count (`GET …/ai-translate`, 4 characters a
-token plus the instructions); there is no price, since that depends on the team's provider and model. Each request
+token plus the instructions); there is no price, since that depends on the team's provider and model. The count
+measures each key's part of the prompt as the batch builds it (`SuggestTranslations::item`), so it grows with the
+translation memory the requests really carry. Each request
 sends 20 keys with their descriptions and `max_length`; results that are not valid ICU are skipped, and each kept
 text is saved through `SaveTranslation` as a draft, only if the text is still missing, so it never replaces a
 translation typed meanwhile. A run translates at most 2,000 keys and ends with a `translation.ai_batch_completed`

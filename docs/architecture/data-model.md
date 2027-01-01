@@ -165,7 +165,8 @@ Translation memory is the same endpoint's `memory`: up to five approved translat
 whose base text is the same or similar, in any of the team's projects with the same base language
 (`App\Support\TranslationMemory`). Similarity is 100 minus the edit distance as a share of the longer text,
 ignoring case; matches below 75% are left out, and each match shows its score. A translator with access to the
-language can use one with a click, which saves it as a draft. The lookup scans up to 20,000 approved keys
+language can use one with a click, which saves it as a draft. AI requests send up to three of them per language as examples; see
+[backend: translation memory in AI requests](backend.md#configuration). The lookup scans up to 20,000 approved keys
 without an index. **Open question:** a search index for teams beyond that.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
