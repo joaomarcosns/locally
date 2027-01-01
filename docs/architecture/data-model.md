@@ -104,8 +104,7 @@ Per-project grants can come later on top of team roles.
 
 ### `projects`
 
-**Implemented**, except `settings.fallback_locale`, which is still planned. Foreign keys are hex strings, as
-in `team_members`.
+**Implemented.** Foreign keys are hex strings, as in `team_members`.
 
 ```json
 {
@@ -117,7 +116,7 @@ in `team_members`.
     "locales": ["en", "pt-BR", "es"],
     "settings": {
         "require_review": true,
-        "fallback_locale": "en"
+        "fallback_locales": { "pt-PT": "pt-BR" }
     },
     "locale_access": { "665f1c2e9b1e8a3d4c2a0101": ["pt-BR"] },
     "version": 3,
@@ -133,6 +132,20 @@ audited as `project.locale_access_changed` with the member as subject) and enfor
 `ProjectPolicy::translate` on every web save, including the base text and the New key dialog. API tokens
 belong to the project and are not limited by it.
 
+`settings.fallback_locales` maps a language to the language it falls back to (absent or `{}` for none). A
+language without an edge falls back to the base language, as before. **Decision:** edges are per language and
+may chain (`pt-AO` → `pt-PT` → `pt-BR`), always ending at the base language; the base language has none. Owners
+and admins set them in project settings → Fallback languages (`SetFallbackLocales`, version-checked, audited as
+`project.fallbacks_changed`); unknown languages, the base language, self-links and cycles are rejected.
+`Project::resolveText` is the one resolver: a language's own text when its state is exported, else the first
+language on its chain whose text is, else the base text. Export, the delivery link and new releases all use it
+through `ExportTranslations`, so a draft is never exposed through a fallback. Nothing is copied: progress counts
+and the `missing` filter still count the language's own texts, and the editor shows the fallback text and its
+language next to the empty cell (the base text is not repeated there). Saving the edges purges the delivery link's
+cache for every language; existing releases keep the texts they froze. A removed language stops a chain until it is
+added again. The SDKs take the same map as `fallbackLocales`, for offline starts only: the link already fills the
+texts.
+
 `delivery_key` (`dlv_…`, absent when off) is the public key of the project's delivery link
 (`GET /api/v1/delivery/{key}/{locale}`). **Decision:** it is stored in plain text with a unique sparse index,
 unlike API tokens, because it is meant to ship inside apps and only reads approved texts. Owners and admins turn
@@ -144,7 +157,7 @@ it on, replace it, or turn it off in project settings (`SetDelivery`, version-ch
 A release freezes what the delivery link serves at one moment, so an app can ask for `?release=v2.3` and keep
 those texts while the project goes on changing. `releases` holds one document per release (`project_id`,
 `name`, `locales`, `keys`, `created_by` as the user's name, `created_at`) and `release_files` one per language,
-with `body` holding the exact JSON the link returns (approved and outdated texts, base text as fallback), so
+with `body` holding the exact JSON the link returns (approved and outdated texts, then the fallback languages' and the base text where a language has none), so
 serving a version is one indexed read. Names are 1 to 40 letters, numbers, dots, dashes or underscores, unique per
 project; a project keeps at most 50 (`Release::MAX_PER_PROJECT`). Owners and admins create and delete them in
 project settings (`CreateRelease`, `DeleteRelease`, audited as `release.created` and `release.deleted`). Releases

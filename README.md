@@ -252,7 +252,7 @@ change.
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
 `reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions, key history,
-tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
+tags, maximum lengths and quality checks, language access per member, fallback languages, the audit log and activity feed,
 import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
 log, and the daily review e-mail with a one-click opt-out.
 

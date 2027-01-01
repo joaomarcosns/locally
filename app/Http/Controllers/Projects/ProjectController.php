@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Projects;
 
 use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\SetDelivery;
+use App\Actions\Projects\SetFallbackLocales;
 use App\Actions\Projects\SetLocaleAccess;
 use App\Actions\Projects\UpdateProject;
 use App\Audit\Actor;
@@ -107,6 +108,30 @@ class ProjectController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? __('Delivery link ready.') : __('Delivery link turned off.')]);
+
+        return back();
+    }
+
+    public function fallbacks(Request $request, string $currentTeam, string $project, SetFallbackLocales $setFallbackLocales): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+
+        $data = $request->validate([
+            'fallbacks' => ['array'],
+            'fallbacks.*' => ['nullable', 'string'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $setFallbackLocales->handle($project, $data['fallbacks'] ?? [], $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this project while you were editing. Reload to see their changes.')]);
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['fallbacks' => __($exception->getMessage())]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Fallback languages saved.')]);
 
         return back();
     }

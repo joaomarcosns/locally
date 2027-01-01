@@ -1,0 +1,93 @@
+{
+    "description": "Fallback languages (RF-09), shared by tests/Feature/Projects/DeliveryTest.php and the JS and Flutter SDK tests. The server builds `project` and must serve `delivery`; the SDKs read `delivery` as responses and the `offline` cases with nothing loaded.",
+    "project": {
+        "base_locale": "en",
+        "locales": ["en", "pt-BR", "pt-PT", "pt-AO"],
+        "fallback_locales": { "pt-PT": "pt-BR", "pt-AO": "pt-PT" },
+        "keys": {
+            "app:bye": {
+                "en": "Bye",
+                "pt-BR": { "value": "Tchau", "state": "approved" }
+            },
+            "app:cancel": {
+                "en": "Cancel",
+                "pt-BR": { "value": "Cancelar", "state": "approved" },
+                "pt-AO": { "value": "Cancelar já", "state": "approved" }
+            },
+            "app:hello": {
+                "en": "Hello",
+                "pt-BR": { "value": "Olá", "state": "approved" },
+                "pt-PT": { "value": "Olá!", "state": "approved" }
+            },
+            "app:only": { "en": "Only" },
+            "app:pay": {
+                "en": "Pay",
+                "pt-BR": { "value": "Pagar", "state": "approved" },
+                "pt-PT": { "value": "Pagar já", "state": "draft" }
+            },
+            "app:save": {
+                "en": "Save",
+                "pt-BR": { "value": "Salvar", "state": "draft" }
+            }
+        }
+    },
+    "delivery": {
+        "en": {
+            "app": {
+                "bye": "Bye",
+                "cancel": "Cancel",
+                "hello": "Hello",
+                "only": "Only",
+                "pay": "Pay",
+                "save": "Save"
+            }
+        },
+        "pt-BR": {
+            "app": {
+                "bye": "Tchau",
+                "cancel": "Cancelar",
+                "hello": "Olá",
+                "only": "Only",
+                "pay": "Pagar",
+                "save": "Save"
+            }
+        },
+        "pt-PT": {
+            "app": {
+                "bye": "Tchau",
+                "cancel": "Cancelar",
+                "hello": "Olá!",
+                "only": "Only",
+                "pay": "Pagar",
+                "save": "Save"
+            }
+        },
+        "pt-AO": {
+            "app": {
+                "bye": "Tchau",
+                "cancel": "Cancelar já",
+                "hello": "Olá!",
+                "only": "Only",
+                "pay": "Pagar",
+                "save": "Save"
+            }
+        }
+    },
+    "offline": {
+        "bundled": {
+            "pt-BR": { "app": { "bye": "Tchau", "hello": "Olá" } },
+            "pt-PT": { "app": { "hello": "Olá!" } }
+        },
+        "cases": [
+            { "locale": "pt-PT", "key": "app:bye", "expected": "Tchau" },
+            { "locale": "pt-AO", "key": "app:bye", "expected": "Tchau" },
+            { "locale": "pt-AO", "key": "app:hello", "expected": "Olá!" },
+            { "locale": "pt-BR", "key": "app:hello", "expected": "Olá" },
+            {
+                "locale": "pt-AO",
+                "key": "app:missing",
+                "expected": "app:missing"
+            }
+        ]
+    }
+}

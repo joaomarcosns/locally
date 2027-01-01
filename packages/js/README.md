@@ -22,6 +22,7 @@ export const locally = createLocally({
     deliveryKey: 'dlv_…',
     release: 'v2.3', // optional
     fallback: { en },
+    fallbackLocales: { 'pt-PT': 'pt-BR' }, // optional: the project's fallback languages, for offline starts
 });
 
 await locally.load('pt-BR');

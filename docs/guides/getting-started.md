@@ -87,7 +87,7 @@ With `format=json`, the top level is the namespace and dots in keys become nesti
 | `format`    | `json`                                                                     | `json`, `json-flat`, `android-xml`, `apple-strings`, `xliff`, `arb`, or `po`. |
 | `states`    | `approved,outdated`, plus `draft` when the project does not require review | Which review states to include.                                               |
 | `namespace` | all                                                                        | Only one namespace. The file keeps the namespace as its top level.            |
-| `fallback`  | `true`                                                                     | Fill untranslated keys with the base text. `false` leaves them out.           |
+| `fallback`  | `true`                                                                     | Fill untranslated keys from the fallback languages, then the base text.       |
 
 > [!TIP]
 > While you are translating, add `states=draft,reviewed,approved,outdated` to see texts that nobody has approved yet.

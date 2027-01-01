@@ -43,6 +43,7 @@ export function createLocally(options) {
         deliveryKey,
         release,
         fallback = {},
+        fallbackLocales = {},
         format = (message, values) => interpolate(message, values),
         storage = defaultStorage(),
         fetch: doFetch = globalThis.fetch,
@@ -64,6 +65,21 @@ export function createLocally(options) {
         } catch {
             return null;
         }
+    }
+
+    /** `locale`, then its fallback languages, nearest first; stops at a loop. */
+    function chain(locale) {
+        const locales = [locale];
+
+        for (
+            let next = fallbackLocales[locale];
+            next && !locales.includes(next);
+            next = fallbackLocales[next]
+        ) {
+            locales.push(next);
+        }
+
+        return locales;
     }
 
     function set(locale, value) {
@@ -110,11 +126,22 @@ export function createLocally(options) {
             return messages.get(locale);
         },
 
-        /** The text for `key` in `locale`, formatted with `values`; the key itself when it is missing. */
+        /**
+         * The text for `key` in `locale`, formatted with `values`. When `locale` has none loaded or shipped, its
+         * `fallbackLocales` are tried in order; the key itself when none has it.
+         */
         t(locale, key, values) {
-            const message =
-                lookup(messages.get(locale) ?? {}, key) ??
-                lookup(fallback[locale] ?? {}, key);
+            let message;
+
+            for (const candidate of chain(locale)) {
+                message =
+                    lookup(messages.get(candidate) ?? {}, key) ??
+                    lookup(fallback[candidate] ?? {}, key);
+
+                if (message !== undefined) {
+                    break;
+                }
+            }
 
             return message === undefined
                 ? key

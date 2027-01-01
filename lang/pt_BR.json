@@ -688,5 +688,16 @@
     ":count selected": ":count selecionadas",
     "Select all on this page": "Selecionar todas desta página",
     "Approve selected": "Aprovar selecionadas",
-    "Return for correction": "Devolver para correção"
+    "Return for correction": "Devolver para correção",
+    "Fallback languages": "Idiomas de fallback",
+    "Where a language has no approved text, exports and apps use its fallback, then the base language. Nothing is copied.": "Onde um idioma não tem texto aprovado, as exportações e os apps usam o fallback dele e depois o idioma base. Nada é copiado.",
+    "Base language (:locale)": "Idioma base (:locale)",
+    "Save fallbacks": "Salvar fallbacks",
+    "Fallback languages saved.": "Idiomas de fallback salvos.",
+    "Apps get the :locale text: :text": "Os apps recebem o texto de :locale: :text",
+    "changed the fallback languages of": "alterou os idiomas de fallback de",
+    "Pick languages of this project.": "Escolha idiomas deste projeto.",
+    "The base language has no fallback: it is the source.": "O idioma base não tem fallback: ele é a origem.",
+    "A language cannot fall back to itself.": "Um idioma não pode usar a si mesmo como fallback.",
+    "These fallbacks form a loop.": "Esses fallbacks formam um ciclo."
 }

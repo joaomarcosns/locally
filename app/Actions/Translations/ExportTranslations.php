@@ -10,16 +10,16 @@ use App\Support\TranslationFile;
 class ExportTranslations
 {
     /**
-     * One locale's texts by "namespace:key", sorted. By default only approved and outdated texts are exported
-     * (outdated still beats nothing), plus drafts and reviewed texts when the project does not require review. With $fallback, a
-     * key without an exported text in $locale gets the base-language text.
+     * One locale's texts by "namespace:key", sorted. By default only the project's export states are used
+     * (Project::exportStates). With $fallback, a key without an exported text in $locale gets the text of its
+     * fallback languages, then the base-language text (Project::resolveText).
      *
      * @param  list<string>|null  $states
      * @return array<string, string>
      */
     public function handle(Project $project, string $locale, ?array $states = null, ?string $namespace = null, bool $fallback = true): array
     {
-        $states ??= $project->requiresReview() ? ['approved', 'outdated'] : ['approved', 'outdated', 'reviewed', 'draft'];
+        $states ??= $project->exportStates();
         $entries = [];
 
         $keys = TranslationKey::where('project_id', $project->id)
@@ -28,15 +28,8 @@ class ExportTranslations
             ->cursor();
 
         foreach ($keys as $key) {
-            $translation = $key->translation($locale);
-
-            if ($translation === null || ! in_array($translation['state'], $states, true)) {
-                // The base text is the source, always approved.
-                $translation = $fallback ? $key->translation($project->base_locale) : null;
-            }
-
-            if ($translation !== null) {
-                $entries[$key->label()] = $translation['value'];
+            if ($text = $project->resolveText($key, $locale, $states, $fallback)) {
+                $entries[$key->label()] = $text['value'];
             }
         }
 

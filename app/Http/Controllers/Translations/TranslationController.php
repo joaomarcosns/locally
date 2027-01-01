@@ -96,7 +96,7 @@ class TranslationController extends Controller
             'filters' => ['state' => $state, 'search' => $search, 'tag' => $tag, 'namespace' => $namespace],
             'namespaces' => $namespaces,
             'keys' => [
-                'data' => $rows->map(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale))->resolve())->all(),
+                'data' => $rows->map(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale, $project))->resolve())->all(),
                 'total' => $total,
                 'next_cursor' => $nextCursor,
                 'prev_cursor' => $prevCursor,

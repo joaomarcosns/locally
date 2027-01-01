@@ -37,6 +37,7 @@ Route::prefix('{current_team}')
         Route::get('projects/{project}/settings', [ProjectController::class, 'settings'])->name('projects.settings');
         Route::put('projects/{project}/locale-access/{member}', [ProjectController::class, 'localeAccess'])->name('projects.locale-access');
         Route::put('projects/{project}/delivery', [ProjectController::class, 'delivery'])->name('projects.delivery');
+        Route::put('projects/{project}/fallbacks', [ProjectController::class, 'fallbacks'])->name('projects.fallbacks');
         Route::post('projects/{project}/releases', [ReleaseController::class, 'store'])->middleware('throttle:10,1')->name('releases.store');
         Route::delete('projects/{project}/releases/{release}', [ReleaseController::class, 'destroy'])->name('releases.destroy');
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');

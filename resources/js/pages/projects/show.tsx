@@ -822,6 +822,21 @@ export default function ProjectEditor({
                                                                 row.base?.value
                                                             }
                                                         />
+                                                        {row.fallback && (
+                                                            <p className="mt-1 px-2 text-xs text-muted-foreground">
+                                                                {t(
+                                                                    'Apps get the :locale text: :text',
+                                                                    {
+                                                                        locale: row
+                                                                            .fallback
+                                                                            .locale,
+                                                                        text: row
+                                                                            .fallback
+                                                                            .value,
+                                                                    },
+                                                                )}
+                                                            </p>
+                                                        )}
                                                         {row.checks.length >
                                                             0 && (
                                                             <p className="mt-1 px-2 text-xs text-review">

@@ -107,7 +107,7 @@ Scope: `translations:read`. This is the endpoint apps and build steps call.
 | `format`        | `json`                                                                               | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`, `arb` (Flutter, getter names with the key in `@name.x-locally-key`), `po` (gettext, key in `msgctxt`, base text in `msgid`). |
 | `states`        | `approved,outdated` (plus `reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                                                                                                                                                         |
 | `namespace`     | all                                                                                  | Restrict to one namespace.                                                                                                                                                                                                                                 |
-| `fallback`      | `true`                                                                               | Fill missing values from the project's fallback locale.                                                                                                                                                                                                    |
+| `fallback`      | `true`                                                                               | Fill missing values from the language's fallback languages (project settings), then the base text. `false` leaves them out.                                                                                                                                |
 
 Response with `format=json`:
 
@@ -124,7 +124,8 @@ Response with `format=json`:
 
 `outdated` values (the source changed after approval) are exported by default: an older translation beats
 none while someone reviews it. So the default `states` are `approved,outdated`, plus `reviewed,draft` when the project
-does not require review. The fallback is the base text, which is always approved.
+does not require review. A missing value takes the first text in those states along the language's fallback
+languages (for example `pt-PT` → `pt-BR`), then the base text, which is always approved.
 
 The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
 no body when nothing changed. Polling clients must do this.
@@ -335,7 +336,8 @@ GET /api/v1/delivery/{delivery_key}/{locale}
 No token. For apps that fetch translations at runtime (over the air) instead of shipping them in the build.
 Owners and admins turn the link on in project settings → Delivery link, and can replace or turn off the key
 there at any time. It returns the nested JSON of the export, with approved and outdated texts only (both were
-approved by a reviewer) and the base text where a language has none. Responses are cached for 60 seconds, send
+approved by a reviewer); where a language has none, the approved text of its fallback languages, then the base
+text. Responses are cached for 60 seconds, send
 `ETag` and `Access-Control-Allow-Origin: *`, and answer `If-None-Match` with `304`. An unknown key or language
 returns `404`. Limited to 300 requests a minute per IP.
 

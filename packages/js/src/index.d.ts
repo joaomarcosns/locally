@@ -9,6 +9,11 @@ export type LocallyOptions = {
     release?: string;
     /** Texts shipped with the app, by locale, used until the network answers and when it fails. */
     fallback?: Record<string, Messages>;
+    /**
+     * The project's fallback languages, such as { 'pt-PT': 'pt-BR' }. The delivery link already fills missing texts
+     * from them; this covers offline starts, when a language has no loaded or shipped copy of a key.
+     */
+    fallbackLocales?: Record<string, string>;
     /** Formats one message. Default: fills {name} placeholders. Pass an ICU library for plurals. */
     format?: (
         message: string,

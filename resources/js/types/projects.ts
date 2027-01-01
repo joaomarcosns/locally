@@ -6,6 +6,8 @@ export type Project = {
     base_locale: string;
     locales: string[];
     require_review: boolean;
+    /** Fallback edges by locale: "pt-PT" → "pt-BR". Languages without one fall back to the base. */
+    fallback_locales: Record<string, string>;
     version: number;
     updated_at: string | null;
 };
@@ -38,6 +40,8 @@ export type TranslationKeyRow = {
     variables: string[];
     missing_variables: string[];
     unknown_variables: string[];
+    /** The text apps get from a fallback language (never the base) when this language has none they may use. */
+    fallback: { locale: string; value: string } | null;
     checks: (
         | 'too_long'
         | 'whitespace'

@@ -18,7 +18,8 @@ class DeliveryController extends Controller
      * Approved translations for one locale, by the project's public delivery key.
      *
      * No token: the key is meant to ship inside apps, and it only reads approved (and outdated, once approved)
-     * texts, with the base text where a language has none. Cached for a minute; send `If-None-Match` to get `304`.
+     * texts. Where a language has none, it takes the approved text of its fallback languages (project settings),
+     * then the base text. Cached for a minute; send `If-None-Match` to get `304`.
      * With `?release=name`, it serves that frozen version instead, which does not change when texts do.
      *
      * @unauthenticated
