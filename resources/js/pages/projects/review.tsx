@@ -1,7 +1,10 @@
-import { Head, Link, usePage } from '@inertiajs/react';
-import { CheckCheck, Languages } from 'lucide-react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Check, CheckCheck, Languages, Undo2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import ReviewItem from '@/components/review-item';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import { cn } from '@/lib/utils';
@@ -9,6 +12,18 @@ import { index, review, show } from '@/routes/projects';
 import type { Project, TranslationKeyRow } from '@/types';
 
 type Row = TranslationKeyRow & { translated_by: string | null };
+
+type ReviewResult = {
+    key: string;
+    locale: string;
+    status:
+        | 'approved'
+        | 'returned'
+        | 'conflict'
+        | 'duplicate'
+        | 'not_found'
+        | 'invalid';
+};
 
 type Props = {
     project: Project;
@@ -35,6 +50,87 @@ export default function ReviewQueue({
     const teamSlug = page.props.currentTeam!.slug;
     const interfaceLocale = page.props.locale;
     const targets = Object.keys(counts);
+    const [selected, setSelected] = useState<string[]>([]);
+    const [failures, setFailures] = useState<Record<string, string>>({});
+    const [summary, setSummary] = useState<string | null>(null);
+    const [processing, setProcessing] = useState(false);
+    // Only rows on this page and language count; the rest left the queue or belong to another page.
+    const chosen = keys.data.filter((row) => selected.includes(row.id));
+    const allChosen = chosen.length > 0 && chosen.length === keys.data.length;
+
+    // The result of a bulk review arrives once, as flashed data: a status per key and locale.
+    useEffect(
+        () =>
+            router.on('flash', (event) => {
+                const results = (event as CustomEvent).detail?.flash
+                    ?.reviewResults as ReviewResult[] | undefined;
+
+                if (!Array.isArray(results)) {
+                    return;
+                }
+
+                const messages: Record<string, string> = {
+                    conflict: t(
+                        'This translation changed since you opened the queue. Check the new text before approving.',
+                    ),
+                    not_found: t(
+                        'This translation is no longer in this project.',
+                    ),
+                    invalid: t('This translation cannot be reviewed here.'),
+                };
+                const failed = results.filter(
+                    (result) => result.status in messages,
+                );
+                const done = results.filter((result) =>
+                    ['approved', 'returned'].includes(result.status),
+                ).length;
+
+                // Failed rows stay selected, so a retry is one click once the reviewer has checked them.
+                setSelected(failed.map((result) => result.key));
+                setFailures(
+                    Object.fromEntries(
+                        failed.map((result) => [
+                            result.key,
+                            messages[result.status],
+                        ]),
+                    ),
+                );
+                setSummary(
+                    failed.length === 0
+                        ? t(':count reviewed.', { count: done })
+                        : t(
+                              ':done reviewed. :failed could not be reviewed and stay selected.',
+                              { done, failed: failed.length },
+                          ),
+                );
+            }),
+        [t],
+    );
+
+    const reviewSelected = (decision: 'approve' | 'return') => {
+        setProcessing(true);
+        setFailures({});
+        setSummary(null);
+        // shortcut: the bulk POST shares the queue's path, and the generated route files are not rebuilt in
+        // CI; switch to reviewSelected from @/routes/translations once they are.
+        router.post(
+            review.url([teamSlug, project.slug]),
+            {
+                decision,
+                rows: chosen.map((row) => ({
+                    key: row.id,
+                    locale,
+                    version: row.target!.version,
+                })),
+            },
+            {
+                preserveScroll: true,
+                onError: () =>
+                    setSummary(t('The selection could not be reviewed.')),
+                onFinish: () => setProcessing(false),
+            },
+        );
+    };
 
     return (
         <>
@@ -135,19 +231,97 @@ export default function ReviewQueue({
                         </p>
                     </div>
                 ) : (
-                    <ul className="mt-6 divide-y rounded-xl border bg-card">
-                        {keys.data.map((row) => (
-                            <ReviewItem
-                                key={row.id}
-                                row={row}
-                                teamSlug={teamSlug}
-                                projectSlug={project.slug}
-                                baseLocale={project.base_locale}
-                                locale={locale}
-                                canReview={canReview}
-                            />
-                        ))}
-                    </ul>
+                    <>
+                        {canReview && (
+                            <div className="mt-6 flex flex-wrap items-center gap-3">
+                                <label className="flex items-center gap-2 text-sm">
+                                    <Checkbox
+                                        checked={
+                                            allChosen ||
+                                            (chosen.length > 0 &&
+                                                'indeterminate')
+                                        }
+                                        onCheckedChange={(checked) =>
+                                            setSelected(
+                                                checked === true
+                                                    ? keys.data.map(
+                                                          (row) => row.id,
+                                                      )
+                                                    : [],
+                                            )
+                                        }
+                                    />
+                                    {chosen.length > 0
+                                        ? t(':count selected', {
+                                              count: chosen.length,
+                                          })
+                                        : t('Select all on this page')}
+                                </label>
+                                <div className="ml-auto flex gap-2">
+                                    <Button
+                                        size="sm"
+                                        disabled={
+                                            processing || chosen.length === 0
+                                        }
+                                        onClick={() =>
+                                            reviewSelected('approve')
+                                        }
+                                    >
+                                        {processing ? <Spinner /> : <Check />}
+                                        {t('Approve selected')}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={
+                                            processing || chosen.length === 0
+                                        }
+                                        onClick={() => reviewSelected('return')}
+                                    >
+                                        <Undo2 />
+                                        {t('Return for correction')}
+                                    </Button>
+                                </div>
+                                {summary && (
+                                    <p
+                                        role="status"
+                                        className="w-full text-sm text-muted-foreground"
+                                    >
+                                        {summary}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                        <ul
+                            className={cn(
+                                'divide-y rounded-xl border bg-card',
+                                canReview ? 'mt-3' : 'mt-6',
+                            )}
+                        >
+                            {keys.data.map((row) => (
+                                <ReviewItem
+                                    key={row.id}
+                                    row={row}
+                                    teamSlug={teamSlug}
+                                    projectSlug={project.slug}
+                                    baseLocale={project.base_locale}
+                                    locale={locale}
+                                    canReview={canReview}
+                                    selected={selected.includes(row.id)}
+                                    onSelectedChange={(checked) =>
+                                        setSelected((current) =>
+                                            checked
+                                                ? [...current, row.id]
+                                                : current.filter(
+                                                      (id) => id !== row.id,
+                                                  ),
+                                        )
+                                    }
+                                    failure={failures[row.id] ?? null}
+                                />
+                            ))}
+                        </ul>
+                    </>
                 )}
 
                 {(keys.prev_page_url || keys.next_page_url) && (

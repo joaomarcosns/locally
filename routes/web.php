@@ -75,6 +75,7 @@ Route::prefix('{current_team}')
         Route::post('projects/{project}/imports/preview', [ImportController::class, 'preview'])->name('imports.preview');
         Route::get('projects/{project}/export/{locale}', [ImportController::class, 'export'])->name('projects.export');
         Route::post('projects/{project}/keys/{key}/translations/{locale}/approve', [ReviewController::class, 'approve'])->name('translations.approve');
+        Route::post('projects/{project}/review', [ReviewController::class, 'reviewSelected'])->name('translations.review-selected');
     });
 
 Route::middleware(['auth'])->group(function () {

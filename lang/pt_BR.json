@@ -678,5 +678,15 @@
     "Links differ from the base text.": "Os links diferem do texto base.",
     ":count of :total keys on this page": ":count de :total chaves nesta página",
     "All namespaces": "Todos os namespaces",
-    "Filter by namespace": "Filtrar por namespace"
+    "Filter by namespace": "Filtrar por namespace",
+    "Select :key": "Selecionar :key",
+    "This translation is no longer in this project.": "Esta tradução não está mais neste projeto.",
+    "This translation cannot be reviewed here.": "Esta tradução não pode ser revisada aqui.",
+    ":count reviewed.": ":count revisadas.",
+    ":done reviewed. :failed could not be reviewed and stay selected.": ":done revisadas. :failed não puderam ser revisadas e continuam selecionadas.",
+    "The selection could not be reviewed.": "Não foi possível revisar a seleção.",
+    ":count selected": ":count selecionadas",
+    "Select all on this page": "Selecionar todas desta página",
+    "Approve selected": "Aprovar selecionadas",
+    "Return for correction": "Devolver para correção"
 }

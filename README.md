@@ -45,7 +45,8 @@ translate them per locale, review them, and ship them to your apps through one A
   are validated on save, and each key shows the variables it expects. For plurals, the editor lists the forms
   each language needs (Russian has four, Japanese one) and can insert a template with all of them.
 - **Review workflow.** Base-language saves are approved; other saves become drafts. A review queue per
-  language lets reviewers approve or edit them, oldest first. When the base text changes, translations
+  language lets reviewers approve or edit them, oldest first, one at a time or a selection at once, and
+  return a selection to its translators for correction. When the base text changes, translations
   become outdated. Review can be required or optional per project. API tokens can mark drafts `reviewed`
   for a second pass, and a daily e-mail tells reviewers what is waiting.
 - **Language access per member.** Owners and admins can limit a member to some of a project's languages.

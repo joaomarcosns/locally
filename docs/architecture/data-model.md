@@ -304,6 +304,8 @@ stateDiagram-v2
     [*] --> missing
     missing --> draft: value saved
     draft --> reviewed: reviewer accepts
+    reviewed --> draft: returned for correction
+    outdated --> draft: returned for correction
     reviewed --> approved: approver accepts
     draft --> draft: value edited
     reviewed --> draft: value edited
@@ -321,8 +323,21 @@ translation straight to `approved`. `reviewed` is an optional middle state that 
 **Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft`, `reviewed`,
 and `outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
 reviewer may correct the text in the same step. An approved translation also stores `reviewed_by` and
-`reviewed_at`. There is no "send back" state: a reviewer who disagrees edits the text and approves it, or leaves
-it waiting.
+`reviewed_at`.
+
+**Implemented** (RF-12, `ApproveTranslation::handleMany`, `POST /{team}/projects/{project}/review`). Reviewers select
+rows on the current page and approve them or return them for correction in one request of at most 100 rows, each
+with its key, locale and version. Every row goes through the single-item path on its own, with its own version
+predicate, transaction and audit event, so a stale row never blocks the others. The response flashes
+`reviewResults`, one `{key, locale, status}` per row: `approved` or `returned`, or `conflict` (stale or no longer
+pending), `duplicate` (the same key and locale earlier in the request, not applied again), `not_found` (no such key
+in this project, including keys of other projects) or `invalid` (not a target language). The page shows the count
+and the reason on each failed row, and keeps the failed rows selected; a retry uses the versions the queue reloaded.
+
+**Decided:** returning is not a new state. A returned translation becomes `draft`, keeps its text, and stores
+`returned_by` and `returned_at`; the queue skips it until its translator saves it again, which replaces the
+translation and drops the marker. Approving also removes it. Returning records `translation.state_changed` with
+`returned` going from `false` to `true`. A reviewer who only wants to fix the text still edits and approves it.
 
 Base-locale text is the source, so saving it sets `approved`; target-locale saves set `draft`.
 
