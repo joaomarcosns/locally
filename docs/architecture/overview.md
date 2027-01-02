@@ -9,7 +9,7 @@ UI or from the API, lands in the audit log.
 
 ## System context
 
-**Planned.**
+**Implemented.**
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,10 @@ flowchart LR
 
     mongo[(MongoDB<br/>replica set)]
     mail[[Mail provider]]
+    ai[[AI providers]]
+    github[[GitHub]]
+    hooks[[Webhooks and Slack]]
+    figma([Figma plugin])
 
     translator -- edits, reviews --> web
     admin -- manages team, projects, tokens --> web
@@ -37,6 +41,10 @@ flowchart LR
     web --> mongo
     api --> mongo
     web -- invitations, password reset --> mail
+    web -- suggestions --> ai
+    web -- pull requests --> github
+    web -- signed events --> hooks
+    figma -- import texts, apply languages --> api
 ```
 
 The web app and the API are the same Laravel application. They differ only in how the caller
@@ -44,7 +52,7 @@ authenticates (session cookie versus bearer token) and in the response format (I
 
 ## Components
 
-**Planned**, except where marked.
+**Implemented**, except where marked.
 
 ```mermaid
 flowchart TB
@@ -88,14 +96,14 @@ flowchart TB
     laravel --> cachestore
 ```
 
-| Component                      | Status                                        | Responsibility                                                                                                   |
-| ------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| React pages and Inertia client | Implemented (auth, settings, teams)           | Render screens; send form posts and visits through Inertia.                                                      |
-| Web routes and Fortify         | Implemented                                   | Login, registration, 2FA, passkeys, email verification, team membership checks.                                  |
-| Actions (`app/Actions`)        | Implemented pattern, Planned for translations | One class per use case. The only place business rules and audit writes live.                                     |
-| AuditRecorder                  | Planned                                       | Builds and writes audit events inside the same transaction as the change.                                        |
-| API routes                     | Implemented                                   | Token-authenticated JSON API under `/api/v1`, described in [the API docs](../api/README.md).                     |
-| MongoDB models                 | Implemented                                   | Every model is stored in MongoDB; the cache is in Redis. See [decision 0001](../decisions/0001-mongodb-only.md). |
+| Component                      | Status      | Responsibility                                                                                                   |
+| ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| React pages and Inertia client | Implemented | Render screens; send form posts and visits through Inertia.                                                      |
+| Web routes and Fortify         | Implemented | Login, registration, 2FA, passkeys, email verification, team membership checks.                                  |
+| Actions (`app/Actions`)        | Implemented | One class per use case. The only place business rules and audit writes live.                                     |
+| AuditRecorder                  | Implemented | Builds and writes audit events inside the same transaction as the change.                                        |
+| API routes                     | Implemented | Token-authenticated JSON API under `/api/v1`, described in [the API docs](../api/README.md).                     |
+| MongoDB models                 | Implemented | Every model is stored in MongoDB; the cache is in Redis. See [decision 0001](../decisions/0001-mongodb-only.md). |
 
 ## A change, end to end
 

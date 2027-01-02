@@ -1,7 +1,6 @@
 # Data model
 
-**Implemented** for the starter kit collections (users, passkeys, teams, memberships, invitations, sessions,
-jobs); **Planned** for the rest. Every collection lives in MongoDB, as decided in
+**Implemented**, except where a section says **Planned** or leaves an open question. Every collection lives in MongoDB, as decided in
 [decision 0001](../decisions/0001-mongodb-only.md); the cache lives in Redis.
 
 ## Design rules
