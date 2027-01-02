@@ -29,7 +29,7 @@ class MarkReviewed
         }
 
         return DB::transaction(function () use ($project, $key, $locale, $expectedVersion, $actor) {
-            $matched = TranslationKey::where('_id', $key->id)
+            $matched = TranslationKey::onBranch($key->branch)->where('_id', $key->id)
                 ->where("translations.$locale.version", $expectedVersion)
                 ->where("translations.$locale.state", 'draft')
                 ->update([
@@ -47,7 +47,7 @@ class MarkReviewed
             $this->audit->record(
                 action: 'translation.state_changed',
                 actor: $actor,
-                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $locale],
+                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $locale, ...$key->branchSubject()],
                 changes: AuditRecorder::diff(['state' => 'draft'], ['state' => 'reviewed']),
                 teamId: $project->team_id,
                 projectId: $project->id,

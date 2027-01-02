@@ -12,34 +12,35 @@ use MongoDB\Laravel\Eloquent\Model;
  *
  * @property string $id
  * @property string $project_id
+ * @property string|null $branch null on main: a file imported on a branch has its own baselines there
  * @property string $source the imported file's name
  * @property string $locale
  * @property string $key "namespace:key"
  * @property string $value
  * @property Carbon|null $updated_at
  */
-#[Fillable(['project_id', 'source', 'locale', 'key', 'value'])]
+#[Fillable(['project_id', 'branch', 'source', 'locale', 'key', 'value'])]
 class ImportBaseline extends Model
 {
     /**
-     * Base value by "namespace:key" for one file of a project in one language.
+     * Base value by "namespace:key" for one file of a project in one language, on one branch (null is main).
      *
      * @return array<string, string>
      */
-    public static function valuesFor(string $projectId, string $source, string $locale): array
+    public static function valuesFor(string $projectId, string $source, string $locale, ?string $branch = null): array
     {
         $values = [];
 
-        foreach (self::where('project_id', $projectId)->where('source', $source)->where('locale', $locale)->get(['key', 'value']) as $baseline) {
+        foreach (self::where('project_id', $projectId)->where('branch', $branch)->where('source', $source)->where('locale', $locale)->get(['key', 'value']) as $baseline) {
             $values[$baseline->key] = $baseline->value;
         }
 
         return $values;
     }
 
-    public static function advance(string $projectId, string $source, string $locale, string $key, string $value): void
+    public static function advance(string $projectId, string $source, string $locale, string $key, string $value, ?string $branch = null): void
     {
-        self::where('project_id', $projectId)->where('source', $source)->where('locale', $locale)->where('key', $key)
+        self::where('project_id', $projectId)->where('branch', $branch)->where('source', $source)->where('locale', $locale)->where('key', $key)
             ->update(['value' => $value], ['upsert' => true]);
     }
 }

@@ -19,7 +19,8 @@ class ImportController extends ApiController
      * Import a translation file.
      *
      * Scope: `translations:write`. Multipart upload. Runs in the background: poll the returned import until
-     * `status` is `completed` or `failed`. `add_missing` never overwrites and is the safe choice for CI.
+     * `status` is `completed` or `failed`. `add_missing` never overwrites and is the safe choice for CI. With
+     * `branch`, the file is compared with and written to that branch's keys and baselines only.
      */
     public function store(Request $request, string $project, QueueImport $queueImport): JsonResponse
     {
@@ -40,6 +41,7 @@ class ImportController extends ApiController
                 $data['mode'] ?? 'add_missing',
                 $data['namespace'] ?? null,
                 $this->actor($request),
+                branch: $this->branch($request),
             );
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages([

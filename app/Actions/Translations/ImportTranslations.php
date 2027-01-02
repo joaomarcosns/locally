@@ -70,7 +70,7 @@ class ImportTranslations
     {
         $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'rejected' => 0];
         $rejected = [];
-        $baselines = ImportBaseline::valuesFor($project->id, $import->file_name, $import->locale);
+        $baselines = ImportBaseline::valuesFor($project->id, $import->file_name, $import->locale, $import->branch);
         $resolutions = array_column($import->resolutions ?? [], null, 'key');
 
         foreach ($entries as $label => $value) {
@@ -98,7 +98,8 @@ class ImportTranslations
             $this->audit->record(
                 action: 'import.completed',
                 actor: $actor,
-                subject: ['type' => 'project', 'id' => $project->id, 'label' => $project->name, 'locale' => $import->locale],
+                subject: ['type' => 'project', 'id' => $project->id, 'label' => $project->name, 'locale' => $import->locale]
+                    + ($import->branch !== null ? ['branch' => $import->branch] : []),
                 changes: AuditRecorder::diff([], [...$counts, 'file' => $import->file_name, 'mode' => $import->mode]),
                 teamId: $project->team_id,
                 projectId: $project->id,
@@ -115,18 +116,19 @@ class ImportTranslations
      *
      * @param  array<string, mixed>  $entries  text by "namespace:key"
      * @param  string  $source  the file's name, which keys its baselines
+     * @param  string|null  $branch  the branch the file goes to; null is main
      * @return array{counts: array{created: int, updated: int, skipped: int, rejected: int, conflict: int}, rows: list<array{key: string, change: string, before?: string|null, after?: string, base?: string, version?: int, reason?: string}>}
      */
-    public function preview(Project $project, string $locale, string $mode, array $entries, string $source, int $limit = 200): array
+    public function preview(Project $project, string $locale, string $mode, array $entries, string $source, int $limit = 200, ?string $branch = null): array
     {
-        // One read for the whole file: the current text of every key of the project in this language.
+        // One read for the whole file: the current text of every key of the branch in this language.
         $current = [];
 
-        foreach (TranslationKey::where('project_id', $project->id)->get(['namespace', 'key', "translations.$locale"]) as $key) {
+        foreach (TranslationKey::onBranch($branch)->where('project_id', $project->id)->get(['namespace', 'key', "translations.$locale"]) as $key) {
             $current[$key->label()] = $key->translation($locale);
         }
 
-        $baselines = ImportBaseline::valuesFor($project->id, $source, $locale);
+        $baselines = ImportBaseline::valuesFor($project->id, $source, $locale, $branch);
         $counts = ['created' => 0, 'updated' => 0, 'skipped' => 0, 'rejected' => 0, 'conflict' => 0];
         $rows = [];
 
@@ -170,7 +172,7 @@ class ImportTranslations
     {
         [$namespace, $key] = explode(':', $label, 2) + [1 => ''];
         $locale = $import->locale;
-        $existing = TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first();
+        $existing = TranslationKey::onBranch($import->branch)->where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first();
         $current = $existing?->translation($locale);
         $change = $this->decide($import->mode, $label, $value, $existing !== null, $current['value'] ?? null, $base);
         $resolved = $change === 'conflict';
@@ -190,7 +192,7 @@ class ImportTranslations
 
         if ($change === 'created') {
             $isBase = $locale === $project->base_locale;
-            $this->createKey->handle($project, $namespace, $key, null, $isBase ? $value : null, $actor, $isBase ? [] : [$locale => $value]);
+            $this->createKey->handle($project, $namespace, $key, null, $isBase ? $value : null, $actor, $isBase ? [] : [$locale => $value], branch: $import->branch);
         } elseif ($change === 'updated') {
             $this->saveTranslation->handle($project, $existing, $locale, $value, $current['version'] ?? null, $actor);
         }
@@ -198,7 +200,7 @@ class ImportTranslations
         // Advance only when Locally now holds the file's text or a person chose to keep Locally's text over it.
         // A text kept by add_missing keeps its old baseline, so a later overwrite shows the conflict.
         if ($value !== '' && ($change !== 'skipped' || $resolved || ($current['value'] ?? null) === $value)) {
-            ImportBaseline::advance($project->id, $import->file_name, $locale, $label, $value);
+            ImportBaseline::advance($project->id, $import->file_name, $locale, $label, $value, $import->branch);
         }
 
         return $change;

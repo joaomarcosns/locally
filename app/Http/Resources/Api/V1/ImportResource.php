@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Api\V1;
 
 use App\Models\Import;
+use App\Models\TranslationKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,7 @@ class ImportResource extends JsonResource
             'format' => $this->format,
             'mode' => $this->mode,
             'namespace' => $this->namespace,
+            'branch' => $this->branch ?? TranslationKey::MAIN_BRANCH,
             'counts' => $this->counts,
             'rejected_rows' => $this->rejected_rows ?? [],
             'error' => $this->error,

@@ -15,7 +15,7 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property array{type: string, id: ?string, display: string} $actor
  * @property ?string $team_id
  * @property ?string $project_id
- * @property array{type: string, id: string, label: string, locale?: string} $subject
+ * @property array{type: string, id: string, label: string, locale?: string, branch?: string} $subject
  * @property array<string, array{before: mixed, after: mixed}> $changes
  * @property ?int $subject_version
  * @property array<string, ?string> $context

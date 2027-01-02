@@ -60,7 +60,7 @@ class ApproveTranslation
                 $set["translations.$locale.updated_at"] = $now;
             }
 
-            $matched = TranslationKey::where('_id', $key->id)
+            $matched = TranslationKey::onBranch($key->branch)->where('_id', $key->id)
                 ->where("translations.$locale.version", $expectedVersion)
                 ->whereIn("translations.$locale.state", self::PENDING)
                 ->update($set);
@@ -78,7 +78,7 @@ class ApproveTranslation
             $this->audit->record(
                 action: $changed ? 'translation.updated' : 'translation.state_changed',
                 actor: $actor,
-                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $locale],
+                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $locale, ...$key->branchSubject()],
                 changes: AuditRecorder::diff(
                     ['value' => $before['value'], 'state' => $before['state']],
                     ['value' => $changed ? $correctedValue : $before['value'], 'state' => 'approved'],
@@ -107,7 +107,7 @@ class ApproveTranslation
             $before = $key->translation($locale);
             $now = new UTCDateTime(now());
 
-            $matched = TranslationKey::where('_id', $key->id)
+            $matched = TranslationKey::onBranch($key->branch)->where('_id', $key->id)
                 ->where("translations.$locale.version", $expectedVersion)
                 ->whereIn("translations.$locale.state", self::PENDING)
                 ->whereNull("translations.$locale.returned_at")
@@ -128,7 +128,7 @@ class ApproveTranslation
             $this->audit->record(
                 action: 'translation.state_changed',
                 actor: $actor,
-                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $locale],
+                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $locale, ...$key->branchSubject()],
                 changes: AuditRecorder::diff(
                     ['state' => $before['state'], 'returned' => false],
                     ['state' => 'draft', 'returned' => true],

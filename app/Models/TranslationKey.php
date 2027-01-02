@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\Laravel\Connection;
+use MongoDB\Laravel\Eloquent\Builder as MongoBuilder;
 use MongoDB\Laravel\Eloquent\Model;
 use stdClass;
 
@@ -21,6 +22,7 @@ use stdClass;
  * @property string $project_id
  * @property string $namespace
  * @property string $key
+ * @property string|null $branch null on main; a branch's keys stay apart from main (data-model.md#branches)
  * @property string|null $description
  * @property int|null $max_length legacy limit, used on a platform without its own
  * @property array<string, int>|null $length_limits limit by platform (ios, android, web)
@@ -32,7 +34,7 @@ use stdClass;
  * @property Carbon|null $updated_at
  * @property-read Project $project
  */
-#[Fillable(['project_id', 'namespace', 'key', 'description', 'max_length', 'length_limits', 'tags', 'translations', 'version'])]
+#[Fillable(['project_id', 'branch', 'namespace', 'key', 'description', 'max_length', 'length_limits', 'tags', 'translations', 'version'])]
 class TranslationKey extends Model
 {
     public const DEFAULT_NAMESPACE = 'common';
@@ -40,6 +42,12 @@ class TranslationKey extends Model
     public const NAMESPACE_PATTERN = '/^[a-z0-9_-]+$/';
 
     public const KEY_PATTERN = '/^[A-Za-z0-9_.-]+$/';
+
+    /** The branch every key is on unless a client names another; stored as no branch at all. */
+    public const MAIN_BRANCH = 'main';
+
+    /** Branch names: what git allows in practice, kept to URL-safe characters. */
+    public const BRANCH_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/';
 
     public const TAG_PATTERN = '/^[a-z0-9_-]{1,32}$/';
 
@@ -50,6 +58,41 @@ class TranslationKey extends Model
 
     /** Weights of the editor's text index: a key name match ranks above a description match, above a text match. */
     public const SEARCH_WEIGHTS = ['key' => 10, 'description' => 5, 'search_values' => 1];
+
+    /** Every query reads main unless it asks for a branch with onBranch(), so branches never leak into exports, delivery or review. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('branch', fn (Builder $query) => $query->whereNull('branch'));
+    }
+
+    /**
+     * Keys on one branch only; null (or "main") is main.
+     *
+     * @return MongoBuilder<self>
+     */
+    public static function onBranch(?string $branch): MongoBuilder
+    {
+        $branch = self::branchName($branch);
+        $query = static::withoutGlobalScope('branch');
+
+        return $branch === null ? $query->whereNull('branch') : $query->where('branch', $branch);
+    }
+
+    /** The stored form of a branch name: null for main. */
+    public static function branchName(?string $branch): ?string
+    {
+        return $branch === null || $branch === '' || $branch === self::MAIN_BRANCH ? null : $branch;
+    }
+
+    /**
+     * The branch part of an audit subject: empty on main, so main events keep their old shape.
+     *
+     * @return array{branch?: string}
+     */
+    public function branchSubject(): array
+    {
+        return $this->branch !== null ? ['branch' => $this->branch] : [];
+    }
 
     protected function casts(): array
     {
@@ -119,13 +162,13 @@ class TranslationKey extends Model
     }
 
     /**
-     * Namespaces used in a project, sorted, for the editor's namespace filter.
+     * Namespaces used on a project's main branch, sorted, for the editor's namespace filter.
      *
      * @return list<string>
      */
     public static function namespacesIn(string $projectId): array
     {
-        $namespaces = (array) self::raw(fn ($collection) => $collection->distinct('namespace', ['project_id' => $projectId]));
+        $namespaces = (array) self::raw(fn ($collection) => $collection->distinct('namespace', ['project_id' => $projectId, 'branch' => null]));
         sort($namespaces);
 
         return $namespaces;

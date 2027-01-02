@@ -23,12 +23,17 @@ use MongoDB\BSON\Regex;
 use MongoDB\BSON\UTCDateTime;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
+/**
+ * Every key endpoint takes an optional `branch` (query or body field): the keys of that branch only, apart from
+ * main. Without it, or with `main`, the endpoints work on main as before. A key on another branch is not found.
+ */
 class KeyController extends ApiController
 {
     /**
      * List keys.
      *
-     * Scope: `translations:read`. Cursor-paginated: pass `next_cursor` back as `cursor`.
+     * Scope: `translations:read`. Cursor-paginated: pass `next_cursor` back as `cursor`. Lists main, or the
+     * keys added on `branch`.
      */
     public function index(Request $request, string $project): JsonResponse
     {
@@ -45,7 +50,7 @@ class KeyController extends ApiController
             'cursor' => ['nullable', 'string'],
         ]);
 
-        $query = TranslationKey::where('project_id', $project->id);
+        $query = TranslationKey::onBranch($this->branch($request))->where('project_id', $project->id);
 
         if (isset($filters['namespace'])) {
             $query->where('namespace', $filters['namespace']);
@@ -96,13 +101,14 @@ class KeyController extends ApiController
      */
     public function show(Request $request, string $project, string $key): KeyResource
     {
-        return new KeyResource($this->key($this->project($request), $key));
+        return new KeyResource($this->key($this->project($request), $key, $this->branch($request)));
     }
 
     /**
      * Create a key.
      *
-     * Scope: `translations:write`. Returns `409` when the key already exists; update its translations instead.
+     * Scope: `translations:write`. Returns `409` when the key already exists on that branch (main by default);
+     * update its translations instead. The same key can exist on main and on each branch.
      * The base-language text is saved approved; other languages are saved as drafts for review.
      */
     public function store(Request $request, string $project, CreateKey $createKey): JsonResponse
@@ -119,6 +125,7 @@ class KeyController extends ApiController
             'translations.*' => ['nullable', 'string', 'max:10000', new IcuMessageRule],
         ]);
         $namespace = $data['namespace'] ?? TranslationKey::DEFAULT_NAMESPACE;
+        $branch = $this->branch($request);
         $translations = array_filter($data['translations'] ?? [], fn ($value) => $value !== null && $value !== '');
 
         if ($unknown = array_diff(array_keys($translations), $project->locales)) {
@@ -127,7 +134,7 @@ class KeyController extends ApiController
 
         $id = $namespace.':'.$data['key'];
 
-        if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $data['key'])->exists()) {
+        if (TranslationKey::onBranch($branch)->where('project_id', $project->id)->where('namespace', $namespace)->where('key', $data['key'])->exists()) {
             return ProblemDetails::response(409, "Key {$id} already exists. Update its translations instead.", type: 'key-exists', title: 'The key already exists');
         }
 
@@ -142,6 +149,7 @@ class KeyController extends ApiController
                 array_diff_key($translations, [$project->base_locale => true]),
                 $data['max_length'] ?? null,
                 $data['tags'] ?? [],
+                $branch,
             );
         } catch (InvalidArgumentException) {
             // Someone created it between the check and the write.
@@ -162,7 +170,7 @@ class KeyController extends ApiController
     public function update(Request $request, string $project, string $key, UpdateKey $updateKey): JsonResponse|KeyResource
     {
         $project = $this->project($request);
-        $translationKey = $this->key($project, $key);
+        $translationKey = $this->key($project, $key, $this->branch($request));
         $data = $request->validate([
             'description' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'max_length' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10000'],
@@ -209,7 +217,7 @@ class KeyController extends ApiController
     public function updateTranslation(Request $request, string $project, string $key, string $locale, SaveTranslation $saveTranslation): JsonResponse|KeyResource
     {
         $project = $this->project($request);
-        $translationKey = $this->key($project, $key);
+        $translationKey = $this->key($project, $key, $this->branch($request));
         $data = $request->validate([
             'value' => ['required', 'string', 'max:10000'],
             'expected_version' => ['present', 'nullable', 'integer', 'min:1'],
@@ -254,7 +262,7 @@ class KeyController extends ApiController
     public function updateState(Request $request, string $project, string $key, string $locale, MarkReviewed $markReviewed): JsonResponse|KeyResource
     {
         $project = $this->project($request);
-        $translationKey = $this->key($project, $key);
+        $translationKey = $this->key($project, $key, $this->branch($request));
         $data = $request->validate([
             'state' => ['required', 'in:reviewed'],
             'expected_version' => ['required', 'integer', 'min:1'],
@@ -289,7 +297,7 @@ class KeyController extends ApiController
     public function destroy(Request $request, string $project, string $key, DeleteKey $deleteKey): Response
     {
         $project = $this->project($request);
-        $deleteKey->handle($project, $this->key($project, $key), $this->actor($request));
+        $deleteKey->handle($project, $this->key($project, $key, $this->branch($request)), $this->actor($request));
 
         return response()->noContent();
     }
@@ -307,6 +315,7 @@ class KeyController extends ApiController
         $deletion = AuditEvent::where('project_id', $project->id)
             ->where('action', 'key.deleted')
             ->where('subject.label', $key)
+            ->where('subject.branch', $this->branch($request))
             ->orderByDesc('occurred_at')
             ->first() ?? throw new NotFoundHttpException("No deleted key {$key}.");
 

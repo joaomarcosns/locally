@@ -202,6 +202,36 @@ removes the document instead of setting `deleted_at`; the `key.deleted` audit ev
 `max_length`, tags, and every translation, so `RestoreKey` can recreate it under the same `_id` (its history
 continues) and the unique index stays simple. Restored texts start again at version 1.
 
+**Implemented: branch isolation (RF-11).** <a id="branches"></a>A key can live on a translation branch: work that
+is not published yet, such as the keys of a feature branch in the product's repository. Merging a branch into main
+and deleting a branch are **Planned** (phase 17); this part keeps branches apart. **Decided:**
+
+- A branch is a name inside one project, stored on the key as `branch` (1 to 100 letters, numbers, `.`, `/`, `-`
+  and `_`, starting with a letter or number, so `feature/login` works). Main is no `branch` field at all (or
+  `null`), and `main` is accepted as its name. Keys from before branches are on main without being rewritten.
+- The unique index is `{ project_id, branch, namespace, key }`: the same `namespace:key` can exist once on main
+  and once on each branch, as separate documents with their own versions. A branch holds only the keys added on it,
+  not a copy of main.
+- `TranslationKey` has a global scope that reads main only. Every query that does not ask for a branch (the
+  editor and its search and namespace filter, review and bulk review, the review digest, export, releases and the
+  delivery link, translation memory, AI batches, project progress, comments, screenshots and key history) never
+  sees branch keys. Code that works on a branch calls `TranslationKey::onBranch($branch)`; the Actions that update
+  a key they were given (`SaveTranslation`, `UpdateKey`, `MarkReviewed`, `ApproveTranslation`) match it on its own
+  branch. Raw aggregations filter `branch: null` themselves.
+- The public API takes an optional `branch` (query or body field) on every key endpoint and on imports
+  (`docs/api/README.md#branches`). Without it a request works on main exactly as before. A key on another branch,
+  or on a branch when the request names main, is not found (`404`), for reads and writes alike. `KeyResource` and
+  the API `ImportResource` report `branch` (`main` for main).
+- Audit events of a branch key carry `subject.branch` (main events keep their old shape). `RestoreKey` brings a
+  deleted key back on the branch it was deleted from. Webhooks are not sent for events with a `subject.branch`:
+  branch work is unpublished. The progress dashboard leaves those events out; the audit log and activity feed
+  still list them.
+- An import on a branch (`imports.branch`) compares the file with that branch's keys and moves that branch's
+  baselines only, so the same file imported on main and on a branch never conflicts with itself.
+- Migration `2027_01_02_000001_scope_keys_by_branch` builds the new unique indexes on `translation_keys` and
+  `import_baselines` first, then drops the old ones if they are still there, so it can run again after a failure
+  and uniqueness holds at every step. Rolling back fails while a branch shares a key name with main.
+
 **Implemented: editor search.** <a id="editor-search"></a>The editor's search box uses one native MongoDB text index
 (`translation_keys_search`, migration `2026_12_27_000002_index_translation_keys_for_search`). **Decided:** a text
 index, not Atlas Search, so local development and self-hosted installs need no Atlas. It covers three fields
@@ -466,8 +496,8 @@ translation version the choice was made against.
 }
 ```
 
-**Implemented.** One document per project, source, locale and key: the value this file brought the last time the
-row was imported. The source is the uploaded file's name, so `en.json` and `app.json` keep separate baselines
+**Implemented.** One document per project, branch, source, locale and key: the value this file brought the last
+time the row was imported. `branch` is absent (main) unless the import ran on a [branch](#branches). The source is the uploaded file's name, so `en.json` and `app.json` keep separate baselines
 (decision: the file name is the only identity an upload has; renaming a file starts it over without a
 baseline). With `overwrite`, an import compares three values per key: the base, the file's value and the
 current text in Locally.
@@ -506,7 +536,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `team_invitations`   | `{ code: 1 }` unique                                                                                                        | The invitation link's code (starter kit).                                                                                                                                                              |
 | `team_invitations`   | `{ team_id: 1, email: 1 }` (not unique)                                                                                     | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of _pending_ invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
 | `projects`           | `{ team_id: 1, slug: 1 }` unique                                                                                            | Project URLs are unique per team.                                                                                                                                                                      |
-| `translation_keys`   | `{ project_id: 1, namespace: 1, key: 1 }` unique                                                                            | Key identity and the export scan.                                                                                                                                                                      |
+| `translation_keys`   | `{ project_id: 1, branch: 1, namespace: 1, key: 1 }` unique                                                                 | Key identity per branch (main is no `branch`) and the export scan. See [branches](#branches).                                                                                                          |
 | `translation_keys`   | `{ project_id: 1, updated_at: -1 }`                                                                                         | "Recently changed" list and incremental sync.                                                                                                                                                          |
 | `translation_keys`   | `{ project_id: 1, tags: 1 }`                                                                                                | Tag filters in the editor.                                                                                                                                                                             |
 | `translation_keys`   | `{ project_id: 1, namespace: 1, key: 1, _id: 1 }`                                                                           | The editor's cursor pagination (namespace, key, then ID).                                                                                                                                              |
@@ -517,7 +547,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                                                                         | One entry per term and project.                                                                                                                                                                        |
 | `key_screenshots`    | `{ key_id: 1 }`                                                                                                             | A key's screenshots.                                                                                                                                                                                   |
 | `key_comments`       | `{ key_id: 1, created_at: 1 }`                                                                                              | A key's comments in order.                                                                                                                                                                             |
-| `import_baselines`   | `{ project_id: 1, source: 1, locale: 1, key: 1 }` unique                                                                    | One baseline per file, language and key; all of a file's baselines in one read.                                                                                                                        |
+| `import_baselines`   | `{ project_id: 1, branch: 1, source: 1, locale: 1, key: 1 }` unique                                                         | One baseline per branch, file, language and key; all of a file's baselines in one read.                                                                                                                |
 | `releases`           | `{ project_id: 1, name: 1 }` unique                                                                                         | One name per project; find a version by name.                                                                                                                                                          |
 | `release_files`      | `{ release_id: 1, locale: 1 }` unique                                                                                       | One file per language of a release.                                                                                                                                                                    |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)                                                      | The newest attempts per webhook; old ones expire.                                                                                                                                                      |

@@ -49,7 +49,7 @@ class SaveTranslation
             $state = $isBase ? 'approved' : 'draft';
             $version = ($expectedVersion ?? 0) + 1;
 
-            $query = TranslationKey::where('_id', $key->id);
+            $query = TranslationKey::onBranch($key->branch)->where('_id', $key->id);
             $query = $expectedVersion === null
                 ? $query->whereNull("translations.$locale")
                 : $query->where("translations.$locale.version", $expectedVersion);
@@ -89,7 +89,7 @@ class SaveTranslation
             $record = fn (string $action, string $forLocale, array $changes, int $subjectVersion) => $this->audit->record(
                 action: $action,
                 actor: $actor,
-                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $forLocale],
+                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), 'locale' => $forLocale, ...$key->branchSubject()],
                 changes: $changes,
                 teamId: $project->team_id,
                 projectId: $project->id,

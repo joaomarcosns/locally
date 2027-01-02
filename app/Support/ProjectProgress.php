@@ -81,6 +81,7 @@ final class ProjectProgress
         // shortcut: replays the whole project log on every request; cache weekly snapshots if a project passes ~100k events.
         $events = AuditEvent::where('project_id', $project->id)
             ->whereIn('action', AuditEvent::PROGRESS_ACTIONS)
+            ->whereNull('subject.branch')
             ->orderBy('occurred_at')->orderBy('_id')
             ->cursor();
 
@@ -206,7 +207,7 @@ final class ProjectProgress
         }
 
         $row = TranslationKey::raw(fn ($collection) => $collection->aggregate([
-            ['$match' => ['project_id' => $project->id]],
+            ['$match' => ['project_id' => $project->id, 'branch' => null]],
             ['$group' => ['_id' => null, ...$sums]],
         ])->toArray())[0] ?? null;
 

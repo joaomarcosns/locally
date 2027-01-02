@@ -375,8 +375,9 @@ class TranslationController extends Controller
         $cursor = $after ?? $before;
         $direction = $before !== null ? 1 : -1;
 
+        // applyScopes: the raw pipeline would otherwise skip the model's main-branch scope.
         /** @var MongoQuery $base */
-        $base = $query->getQuery();
+        $base = $query->applyScopes()->getQuery();
         $pipeline = [
             ['$match' => $base->toMql()['find'][0]],
             ['$project' => ['score' => ['$meta' => 'textScore']]],

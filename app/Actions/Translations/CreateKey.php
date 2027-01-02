@@ -20,8 +20,9 @@ class CreateKey
      *
      * @param  array<string, string>  $targetValues  text by target locale
      * @param  list<string>  $tags
+     * @param  string|null  $branch  the branch to add it on; null (or "main") is main
      *
-     * @throws InvalidArgumentException when the project already has this key, or a locale is not a target language
+     * @throws InvalidArgumentException when the branch already has this key, or a locale is not a target language
      */
     public function handle(
         Project $project,
@@ -33,7 +34,9 @@ class CreateKey
         array $targetValues = [],
         ?int $maxLength = null,
         array $tags = [],
+        ?string $branch = null,
     ): TranslationKey {
+        $branch = TranslationKey::branchName($branch);
         $targetValues = array_filter($targetValues, fn ($value) => $value !== '');
 
         foreach (array_keys($targetValues) as $locale) {
@@ -42,9 +45,9 @@ class CreateKey
             }
         }
 
-        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues, $maxLength, $tags) {
+        return DB::transaction(function () use ($project, $namespace, $key, $description, $baseValue, $actor, $targetValues, $maxLength, $tags, $branch) {
             // Query, then create: firstOrCreate would open a nested transaction. The unique index backs this check.
-            if (TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->exists()) {
+            if (TranslationKey::onBranch($branch)->where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->exists()) {
                 throw new InvalidArgumentException('The project already has this key.');
             }
 
@@ -72,6 +75,7 @@ class CreateKey
 
             $translationKey = TranslationKey::create([
                 'project_id' => $project->id,
+                'branch' => $branch,
                 'namespace' => $namespace,
                 'key' => $key,
                 'description' => $description,
@@ -85,7 +89,7 @@ class CreateKey
             $this->audit->record(
                 action: 'key.created',
                 actor: $actor,
-                subject: ['type' => 'translation_key', 'id' => $translationKey->id, 'label' => $translationKey->label()],
+                subject: ['type' => 'translation_key', 'id' => $translationKey->id, 'label' => $translationKey->label(), ...$translationKey->branchSubject()],
                 changes: AuditRecorder::diff([], array_filter([
                     'description' => $description,
                     'max_length' => $maxLength,
@@ -102,7 +106,7 @@ class CreateKey
                 $this->audit->record(
                     action: 'translation.updated',
                     actor: $actor,
-                    subject: ['type' => 'translation_key', 'id' => $translationKey->id, 'label' => $translationKey->label(), 'locale' => $locale],
+                    subject: ['type' => 'translation_key', 'id' => $translationKey->id, 'label' => $translationKey->label(), 'locale' => $locale, ...$translationKey->branchSubject()],
                     changes: AuditRecorder::diff([], ['value' => $value, 'state' => 'draft']),
                     teamId: $project->team_id,
                     projectId: $project->id,

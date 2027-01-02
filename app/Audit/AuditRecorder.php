@@ -15,7 +15,7 @@ class AuditRecorder
     public const SCHEMA_VERSION = 1;
 
     /**
-     * @param  array{type: string, id: string, label: string, locale?: string}  $subject
+     * @param  array{type: string, id: string, label: string, locale?: string, branch?: string}  $subject
      * @param  array<string, array{before: mixed, after: mixed}>  $changes
      */
     public function record(
@@ -40,7 +40,8 @@ class AuditRecorder
             'schema_version' => self::SCHEMA_VERSION,
         ]);
 
-        if ($projectId !== null) {
+        // Work on a branch is unpublished: webhooks hear about it once it reaches main.
+        if ($projectId !== null && ! isset($subject['branch'])) {
             $this->notifyWebhooks($event);
         }
 

@@ -32,7 +32,7 @@ class UpdateKey
             $after = ['description' => $description, 'max_length' => $maxLength, 'length_limits' => $lengthLimits, 'tags' => $tags];
 
             // Conditional on the key version, so a concurrent change is reported instead of overwritten.
-            $matched = TranslationKey::where('_id', $key->id)
+            $matched = TranslationKey::onBranch($key->branch)->where('_id', $key->id)
                 ->where('version', $expectedVersion)
                 ->update([...$after, 'version' => $expectedVersion + 1, 'updated_at' => now()]);
 
@@ -46,7 +46,7 @@ class UpdateKey
                 $this->audit->record(
                     action: 'key.updated',
                     actor: $actor,
-                    subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label()],
+                    subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), ...$key->branchSubject()],
                     changes: $changes,
                     teamId: $project->team_id,
                     projectId: $project->id,

@@ -21,7 +21,7 @@ class DeleteKey
             $this->audit->record(
                 action: 'key.deleted',
                 actor: $actor,
-                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label()],
+                subject: ['type' => 'translation_key', 'id' => $key->id, 'label' => $key->label(), ...$key->branchSubject()],
                 changes: [
                     'description' => ['before' => $key->description, 'after' => null],
                     'max_length' => ['before' => $key->max_length, 'after' => null],

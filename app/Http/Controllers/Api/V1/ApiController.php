@@ -9,6 +9,7 @@ use App\Models\Project;
 use App\Models\TranslationKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use MongoDB\Laravel\Eloquent\Builder;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -32,12 +33,28 @@ abstract class ApiController extends Controller
         return Actor::token($token);
     }
 
-    /** A key by its "namespace:key" id. */
-    protected function key(Project $project, string $id): TranslationKey
+    /**
+     * The branch a request works on: the `branch` query or body field, main when absent or "main" (stored as null).
+     *
+     * @throws ValidationException when the name is not a branch name
+     */
+    protected function branch(Request $request): ?string
+    {
+        $branch = $request->input('branch');
+
+        if ($branch !== null && (! is_string($branch) || ! preg_match(TranslationKey::BRANCH_PATTERN, $branch))) {
+            throw ValidationException::withMessages(['branch' => 'Branch names use letters, numbers, ., /, - and _, up to 100 characters.']);
+        }
+
+        return TranslationKey::branchName($branch);
+    }
+
+    /** A key by its "namespace:key" id, on the request's branch: a key on another branch is not found. */
+    protected function key(Project $project, string $id, ?string $branch = null): TranslationKey
     {
         [$namespace, $key] = explode(':', $id, 2) + [1 => ''];
 
-        return TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first()
+        return TranslationKey::onBranch($branch)->where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first()
             ?? throw new NotFoundHttpException("Key {$id} not found.");
     }
 

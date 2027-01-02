@@ -151,6 +151,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
 | `state`         | `locale:state`, for example `pt-BR:outdated`.                           |
 | `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
 | `q`             | Search in key, description, and values.                                 |
+| `branch`        | List the keys of this [branch](#branches) instead of main.              |
 
 ```json
 {
@@ -159,6 +160,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "id": "checkout:button.pay",
             "namespace": "checkout",
             "key": "button.pay",
+            "branch": "main",
             "description": "Primary button on the payment step.",
             "max_length": 20,
             "length_limits": { "ios": 16 },
@@ -184,6 +186,20 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
     "next_cursor": "eyJpZCI6IjY2NWYxYzJlOWIxZThhM2Q0YzJhMDMwMCJ9"
 }
 ```
+
+### Branches
+
+Every key endpoint (list, get, create, update, translations, state, delete, restore) and the import take an
+optional `branch`, as a query parameter or a body field. A branch is a name of 1 to 100 letters, numbers, `.`, `/`,
+`-` and `_`, starting with a letter or number, such as `feature/login`; any other name is a `422`. Without
+`branch`, or with `branch=main`, requests work on main as they always have, so clients written before branches
+keep working.
+
+A branch holds only the keys created on it, apart from main and from other branches: the same `namespace:key` can
+exist on main and on each branch, each with its own versions. A key on another branch is not found (`404`). Keys
+report their `branch` (`main` for main). Branch keys never reach the export, the delivery link, releases, the
+review queue, translation memory or webhooks; merging a branch into main is planned. See
+[data model: branches](../architecture/data-model.md#branches).
 
 ### Get one key
 
@@ -301,6 +317,9 @@ With `overwrite`, a text changed both in Locally and in the file since that file
 is a conflict. The API cannot choose a side, so it rejects the row (it appears in `rejected_rows`) and keeps
 Locally's text; resolve it from the import page in the web app. A text only Locally changed is kept. See
 [import baselines](../architecture/data-model.md#import_baselines).
+
+With `branch`, the file is compared with and written to that [branch](#branches)'s keys and baselines only;
+the import reports its `branch`.
 
 Imports run in the background. The response is `202` with an import id:
 

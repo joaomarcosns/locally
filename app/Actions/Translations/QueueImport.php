@@ -7,6 +7,7 @@ use App\Exceptions\UnresolvedImportConflicts;
 use App\Jobs\ImportTranslations as ImportJob;
 use App\Models\Import;
 use App\Models\Project;
+use App\Models\TranslationKey;
 use App\Support\TranslationFile;
 use Illuminate\Http\UploadedFile;
 use InvalidArgumentException;
@@ -23,12 +24,15 @@ class QueueImport
      * conflicts are rejected row by row when the import runs (data-model.md#import_baselines).
      *
      * @param  list<array{key: string, choice: 'file'|'current', version: int}>|null  $resolutions
+     * @param  string|null  $branch  the branch to import into; null (or "main") is main
      *
      * @throws InvalidArgumentException when the locale is not a project language or the file cannot be read
      * @throws UnresolvedImportConflicts when a conflict has no choice
      */
-    public function handle(Project $project, UploadedFile $file, string $locale, string $format, string $mode, ?string $namespace, Actor $actor, ?array $resolutions = null): Import
+    public function handle(Project $project, UploadedFile $file, string $locale, string $format, string $mode, ?string $namespace, Actor $actor, ?array $resolutions = null, ?string $branch = null): Import
     {
+        $branch = TranslationKey::branchName($branch);
+
         if (! in_array($locale, $project->locales, true)) {
             throw new InvalidArgumentException('The locale is not one of the project languages.');
         }
@@ -37,7 +41,7 @@ class QueueImport
 
         if ($resolutions !== null) {
             $chosen = array_column($resolutions, 'key');
-            $rows = $this->importTranslations->preview($project, $locale, $mode, $entries, $file->getClientOriginalName())['rows'];
+            $rows = $this->importTranslations->preview($project, $locale, $mode, $entries, $file->getClientOriginalName(), branch: $branch)['rows'];
 
             foreach ($rows as $row) {
                 if ($row['change'] === 'conflict' && ! in_array($row['key'], $chosen, true)) {
@@ -48,6 +52,7 @@ class QueueImport
 
         $import = Import::create([
             'project_id' => $project->id,
+            'branch' => $branch,
             'locale' => $locale,
             'format' => $format,
             'mode' => $mode,
