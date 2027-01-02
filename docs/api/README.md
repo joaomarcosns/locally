@@ -524,6 +524,29 @@ Agents use the same API and tokens as any other client. Additional rules:
   your write succeed.
 - **Prefer `add_missing` imports** over `overwrite` when filling many strings at once.
 
+## Figma plugin
+
+**Implemented.** The [Figma plugin](../../packages/figma/README.md) is a client of the endpoints above, with a
+project token scoped to `translations:read` and `translations:write`; there is no Figma-specific endpoint.
+
+| Step                      | Call                                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Preview the import        | `GET /projects/{project}` for the base language, then `GET /keys/{namespace:key}` per layer (`404`: create it).      |
+| Import a new layer        | `POST /keys` with `translations.<base locale>` and `tags: ["figma"]`. A `409` means it exists: the plugin re-reads.  |
+| Import a changed layer    | `PUT /keys/{key}/translations/{base locale}` with the version read in the preview. A `409` is reported, not retried. |
+| Preview a language's copy | `GET /locales/{locale}/translations?format=json-flat&fallback=false`, so absent translations stay absent.            |
+
+Decisions for RF-17:
+
+- Repeated labels in one import share a key, and a layer maps to `<namespace>:<slug of its text>`, with a suffix
+  when that key holds another text. The layer-to-key map is stored on the Figma document, not on the layers, so
+  the original frame is never written to.
+- Copies use approved texts only (`approved` and `outdated` by default), and a layer without one keeps its base
+  text. Applying a language again replaces its copy.
+- The plugin interface is English only: Figma gives plugins no interface language to follow.
+- Cross-origin calls work with the default CORS settings (`api/*`, any origin): Figma plugins send requests from
+  the origin `null`, with the token in the `Authorization` header and no cookies.
+
 ## Example: CI pipeline
 
 Push new English keys from the codebase, then download every locale for the build:

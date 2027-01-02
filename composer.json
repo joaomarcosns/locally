@@ -74,6 +74,7 @@
             "npm test",
             "npm --prefix packages/cli test",
             "npm --prefix packages/js test",
+            "npm --prefix packages/figma test",
             "@test"
         ],
         "types:check": [

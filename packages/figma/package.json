@@ -1,0 +1,14 @@
+{
+    "name": "locally-figma",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Figma plugin: import selected text layers as Locally keys and apply each language to a copy of the frame.",
+    "license": "MIT",
+    "type": "commonjs",
+    "scripts": {
+        "test": "node --test"
+    },
+    "engines": {
+        "node": ">=18"
+    }
+}
