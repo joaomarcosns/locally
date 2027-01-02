@@ -5,6 +5,7 @@ use App\Http\Controllers\DocsController;
 use App\Http\Controllers\Projects\ActivityController;
 use App\Http\Controllers\Projects\ApiTokenController;
 use App\Http\Controllers\Projects\GlossaryController;
+use App\Http\Controllers\Projects\ProgressController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\ReleaseController;
 use App\Http\Controllers\Projects\WebhookController;
@@ -65,6 +66,7 @@ Route::prefix('{current_team}')
         Route::put('projects/{project}/keys/{key}/translations/{locale}', [TranslationController::class, 'update'])->name('translations.update');
         Route::get('projects/{project}/review', [ReviewController::class, 'index'])->name('projects.review');
         Route::get('projects/{project}/activity', [ActivityController::class, 'index'])->name('projects.activity');
+        Route::get('projects/{project}/progress', ProgressController::class)->name('projects.progress');
         Route::get('projects/{project}/tokens', [ApiTokenController::class, 'index'])->name('projects.tokens');
         Route::post('projects/{project}/tokens', [ApiTokenController::class, 'store'])->name('tokens.store');
         Route::delete('projects/{project}/tokens/{token}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');

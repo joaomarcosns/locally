@@ -709,5 +709,22 @@
     "Keep the text in Locally": "Manter o texto do Locally",
     "The file and Locally both changed this text. Preview the file and choose which text to keep.": "O arquivo e o Locally alteraram este texto. Pré-visualize o arquivo e escolha qual texto manter.",
     "This text changed after the preview. Preview the file again.": "Este texto mudou depois da pré-visualização. Pré-visualize o arquivo de novo.",
-    "Some texts changed both in the file and in Locally. Preview the file and choose which text to keep for each.": "Alguns textos mudaram no arquivo e no Locally. Pré-visualize o arquivo e escolha qual texto manter em cada um."
+    "Some texts changed both in the file and in Locally. Preview the file and choose which text to keep for each.": "Alguns textos mudaram no arquivo e no Locally. Pré-visualize o arquivo e escolha qual texto manter em cada um.",
+    "Progress": "Progresso",
+    "Translated and approved keys per language at the end of each week, rebuilt from the activity log. Weeks start on Monday, :zone.": "Chaves traduzidas e aprovadas por idioma ao fim de cada semana, reconstruídas a partir do registro de atividade. As semanas começam na segunda-feira, :zone.",
+    "Incomplete history": "Histórico incompleto",
+    "The log does not reach back to the creation of the project, so early changes are missing.": "O registro não alcança a criação do projeto, então faltam as primeiras alterações.",
+    "Some changes refer to keys whose creation is not in the log.": "Algumas alterações se referem a chaves cuja criação não está no registro.",
+    "Some changes do not say which review state a translation had.": "Algumas alterações não informam o estado de revisão de uma tradução.",
+    "Some events use a format this version cannot read.": "Alguns eventos usam um formato que esta versão não consegue ler.",
+    "Replaying the log does not reach today’s totals: some texts were written without an event.": "Reproduzir o registro não chega aos totais de hoje: alguns textos foram gravados sem um evento.",
+    "Translated": "Traduzidas",
+    ":language: translated and approved keys per week": ":language: chaves traduzidas e aprovadas por semana",
+    "Week": "Semana",
+    "Before :date": "Antes de :date",
+    "Contributors in this period: :count": "Colaboradores neste período: :count",
+    "Nobody changed keys or translations in this period.": "Ninguém alterou chaves ou traduções neste período.",
+    ":count changes": ":count alterações",
+    "The start date must be on or before the end date.": "A data inicial deve ser igual ou anterior à data final.",
+    "Choose a period of at most :weeks weeks.": "Escolha um período de no máximo :weeks semanas."
 }

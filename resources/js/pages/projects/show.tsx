@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowDownUp,
     BookA,
+    ChartLine,
     CheckCheck,
     History,
     KeyRound,
@@ -37,6 +38,7 @@ import {
     glossary,
     importMethod,
     index,
+    progress,
     review,
     settings,
     show,
@@ -419,6 +421,12 @@ export default function ProjectEditor({
                             <Link href={activity([teamSlug, project.slug])}>
                                 <History />
                                 {t('Activity')}
+                            </Link>
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={progress([teamSlug, project.slug])}>
+                                <ChartLine />
+                                {t('Progress')}
                             </Link>
                         </Button>
                         <Button variant="outline" asChild>

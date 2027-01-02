@@ -27,6 +27,19 @@ class AuditEvent extends Model
 
     public $timestamps = false;
 
+    /** Project events that change which keys exist, which languages count, or a translation's state (ProjectProgress::history). */
+    public const PROGRESS_ACTIONS = [
+        'project.created',
+        'project.updated',
+        'project.locale_added',
+        'project.locale_removed',
+        'key.created',
+        'key.deleted',
+        'key.restored',
+        'translation.updated',
+        'translation.state_changed',
+    ];
+
     protected $guarded = [];
 
     protected function casts(): array
