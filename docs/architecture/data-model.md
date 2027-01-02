@@ -57,6 +57,7 @@ erDiagram
 | `releases`                        | Implemented | One document per frozen version of the delivery link. See [releases](#releases).                                                               |
 | `release_files`                   | Implemented | The JSON of one language in one release. See [releases](#releases).                                                                            |
 | `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
+| `github_connections`              | Implemented | A project's GitHub repository, base branch and file layout, with its pull request. See [backend: GitHub](backend.md#github-pull-requests).     |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
@@ -593,6 +594,7 @@ Described in full in [audit log](audit.md#event-shape).
 | `releases`           | `{ project_id: 1, name: 1 }` unique                                                                                         | One name per project; find a version by name.                                                                                                                                                          |
 | `release_files`      | `{ release_id: 1, locale: 1 }` unique                                                                                       | One file per language of a release.                                                                                                                                                                    |
 | `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)                                                      | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
+| `github_connections` | `{ project_id: 1 }` unique                                                                                                  | One repository per project.                                                                                                                                                                            |
 | `audit_events`       | see [audit log](audit.md#indexes)                                                                                           |                                                                                                                                                                                                        |
 
 Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every

@@ -254,13 +254,14 @@ Built: authentication, teams, projects and languages, the editor, ICU validation
 `reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots (also captured by the JS SDK in development), comments with mentions (mention e-mails can be turned off), key history,
 tags, maximum lengths and quality checks, language access per member, fallback languages, the audit log and activity feed,
 a weekly progress chart per language built from the audit log, translation branches (switch in the editor, `--branch` in the CLI, merge into main with conflict choices, delete), import (with a preview and conflict choices) and export (one language, or every language as a ZIP by e-mail), the public REST API, the CLI, the delivery link, webhooks and Slack channel messages with a delivery
-log, and the daily review e-mail with a one-click opt-out.
+log, GitHub pull requests with approved translations, and the daily review e-mail with a one-click opt-out.
 
 Open, as recorded in [`docs/`](docs/README.md):
 
 - [ ] A search index for translation memory on teams with more than 20,000 approved keys
 - [ ] Paging in the webhook delivery log (today: the newest 20 attempts)
 - [ ] Glossary matching on whole words (today: `cart` also matches `carts`)
+- [ ] GitHub connections for accounts with more than 100 app installations or 100 repositories per installation
 
 ## Contributing
 

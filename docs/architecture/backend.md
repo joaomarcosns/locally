@@ -210,14 +210,15 @@ Authorization runs in two steps:
 
 **Implemented** for imports. Work that can take longer than a request or must survive a failure runs on the queue:
 
-| Job                                  | Why queued                                                                          |
-| ------------------------------------ | ----------------------------------------------------------------------------------- |
-| `ImportTranslations`                 | A file with thousands of keys. **Implemented**; one transaction per key.            |
-| `DeliverWebhook`                     | An HTTP call to someone else's server. **Implemented**; 5 tries with backoff.       |
-| `BuildExportArchive`                 | Every language in one ZIP. **Implemented**; 3 tries, see below.                     |
-| Review digest mail                   | **Implemented** (`ReviewDigest`, queued), sent by `locally:review-digest` at 08:00. |
-| Team invitation mail                 | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`). |
-| Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them.        |
+| Job                                  | Why queued                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `ImportTranslations`                 | A file with thousands of keys. **Implemented**; one transaction per key.                         |
+| `DeliverWebhook`                     | An HTTP call to someone else's server. **Implemented**; 5 tries with backoff.                    |
+| `BuildExportArchive`                 | Every language in one ZIP. **Implemented**; 3 tries, see below.                                  |
+| `SyncGitHub`                         | Commits approved texts to GitHub. **Implemented**; 5 tries, see [GitHub](#github-pull-requests). |
+| Review digest mail                   | **Implemented** (`ReviewDigest`, queued), sent by `locally:review-digest` at 08:00.              |
+| Team invitation mail                 | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`).              |
+| Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them.                     |
 
 Single exports are not queued: the web download and the API serve one locale per request, which is fast enough
 with the export index.
@@ -314,6 +315,60 @@ instead of the audit event, after the same commit:
 **Decided** (RF-18): incoming webhooks rather than a Slack app with a bot token. The channel is fixed when the
 webhook is created in Slack, so the channel name stored here is a label and is not sent; choosing channels from a
 list would need a Slack app with OAuth, which nothing else needs yet.
+
+## GitHub pull requests
+
+**Implemented** (RF-10). A project connects one GitHub repository, base branch and file layout (Settings →
+GitHub pull requests). Approved translations then go to one pull request against the base branch, kept up to
+date by Locally until someone merges or closes it; the next approval after that opens a new one. It is the
+reverse of `locally pull` in CI. Off until the server has a GitHub App (`GITHUB_APP_*` in `.env.example`).
+
+**Setup, done once by whoever runs the server.** Create a GitHub App with repository permissions _Contents:
+read and write_ and _Pull requests: read and write_, and the callback URL `APP_URL/github/callback`. Put its ID,
+slug, private key and OAuth client ID and secret in `GITHUB_APP_*`. Install it on the repositories that should
+receive pull requests. Automated tests use a fake GitHub (`tests/Support/FakeGitHub.php`); nothing here has
+been run against github.com by the test suite.
+
+**Connecting** (`GitHubController`, `ConnectGitHub`). The form takes `owner/name`, a base branch, a path with
+`{locale}` once (`lang/{locale}.json`) and an export format. The server checks them, then sends the person to
+GitHub's sign-in with a one-time `state` kept in their session. The callback exchanges the code for the
+person's token, asks GitHub which app installations that person can reach, and binds the one through which
+that person can push to the repository; then it checks the base branch through the installation. So nobody
+can bind a repository they cannot write to on GitHub, even if the app is installed there. The person's token is used for that check
+only and is never stored. `github_connections` keeps the installation ID, never a token: each sync asks for a
+one-hour installation token signed with the app's private key. `github.connected` and `github.disconnected`
+record the repository, branch, path and format.
+
+- **Layout.** Letters, digits, `.`, `_`, `-` and `/` only. No empty, `.`, `..` or `.git` parts, and no
+  leading `/`. The path is checked again after `{locale}` is filled in, so no language file is written outside
+  the layout.
+- **What is written.** One file per target language with at least one approved text (`approved` or `outdated`,
+  `ExportTranslations::approvedFile`), main only, without fallback texts. Drafts, reviewed texts and branch work
+  never reach the repository. The base language file belongs to the developers, so Locally never writes it.
+- **Batching and order.** `ApproveTranslation` queues `SyncGitHub` once its transaction commits, with a delay of
+  `GITHUB_BATCH_SECONDS` (60). The job is unique per connection until it starts (`ShouldBeUniqueUntilProcessing`),
+  so the approvals of that window go into one commit. An approval during a run queues the next run.
+  `WithoutOverlapping` per connection means two runs never push at once.
+- **Reconciling** (`SyncGitHubPullRequest`). Every run starts from what GitHub holds now, not from what an earlier
+  run did. It looks for the open pull request from `locally/<project slug>` into the base branch. It compares
+  each file's git blob SHA with that branch (the base branch when no pull request is open). It commits only the
+  files that differ, in one commit. With no difference it does nothing, so repeated or retried runs repeat
+  nothing. With no open pull request, it starts the branch again from the base branch and opens one. An open
+  pull request gets a fast-forward commit, so commits others pushed to it are kept. A pull request GitHub opened
+  without Locally recording it (a run that failed halfway) is adopted, not opened twice.
+- **Audit.** `github.pull_request_opened` (the number before and after, and the files) and
+  `github.pull_request_updated` (the files), by the `system` actor.
+- **Failures.** GitHub errors retry with backoff (30 s, 2, 10 and 30 minutes). The connection's `last_error`, shown
+  in settings, holds only the step and HTTP status. A removed installation (`404` when asking for a token) or a
+  suspended one (`403` saying so) marks the connection `revoked` and records `github.revoked` once. Nothing is sent
+  after that, and approvals stop queueing syncs until someone disconnects and connects again. A `401` (the
+  app's key was rejected) and other `403`s (rate limits) are failures that retry; they do not end the connection.
+- **Disconnect.** Deletes the connection; an open pull request stays on GitHub.
+
+**Decided** (RF-10): a GitHub App with a sign-in check rather than personal access tokens. No credential is stored
+per project, and the binding is limited to repositories the connecting person can reach. The pull request carries
+whole files rendered like an export rather than line patches. Texts edited in the repository are overwritten by
+the next sync of that file, because Locally is the source of the target languages.
 
 The daily review digest goes to each team's owners and admins, listing the projects with translations waiting
 for review (`draft`, `reviewed`, `outdated`). Teams with nothing waiting get no e-mail. Each person can turn

@@ -56,6 +56,20 @@ return [
         'scheme' => env('REVERB_SCHEME', 'http'),
     ],
 
+    // Pull requests with approved translations (a GitHub App). Without an app ID, private key and OAuth client it is
+    // off. The app's callback URL is APP_URL/github/callback; it needs contents and pull requests read and write.
+    'github' => [
+        'app_id' => env('GITHUB_APP_ID'),
+        'app_slug' => env('GITHUB_APP_SLUG'),
+        'private_key' => env('GITHUB_APP_PRIVATE_KEY'),
+        'client_id' => env('GITHUB_APP_CLIENT_ID'),
+        'client_secret' => env('GITHUB_APP_CLIENT_SECRET'),
+        'api_url' => env('GITHUB_API_URL', 'https://api.github.com'),
+        'web_url' => env('GITHUB_WEB_URL', 'https://github.com'),
+        // Approvals within this many seconds go into one commit.
+        'batch_seconds' => env('GITHUB_BATCH_SECONDS', 60),
+    ],
+
     'api' => [
         // Requests per minute for each API token.
         'rate_limit' => env('API_RATE_LIMIT', 600),

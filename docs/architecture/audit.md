@@ -92,6 +92,8 @@ as `"[redacted]"` so the event still shows that they changed.
 | `ai_provider.saved`, `ai_provider.removed`                                                                | AI provider (`changes` keep the key's last four characters, never the key)             |
 | `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
 | `webhook.created`, `webhook.deleted`                                                                      | webhook (`url` and `events`; never the secret)                                         |
+| `github.connected`, `github.disconnected`, `github.revoked`                                               | GitHub connection (repository, branch, path, format; never a token)                    |
+| `github.pull_request_opened`, `github.pull_request_updated`                                               | GitHub connection (pull request number and the files written), by the `system` actor   |
 | `user.deleted`                                                                                            | user (one event per team the user leaves, so each team's log explains the lost member) |
 
 ### Team events

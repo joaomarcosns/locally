@@ -52,6 +52,11 @@ class ActivityController extends Controller
         'api_token.revoked',
         'webhook.created',
         'webhook.deleted',
+        'github.connected',
+        'github.disconnected',
+        'github.revoked',
+        'github.pull_request_opened',
+        'github.pull_request_updated',
     ];
 
     /** Actions recorded with a team and no project, shown only in the team-wide feed. */

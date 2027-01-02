@@ -5,6 +5,7 @@ namespace App\Actions\Translations;
 use App\Audit\Actor;
 use App\Audit\AuditRecorder;
 use App\Exceptions\VersionConflict;
+use App\Jobs\SyncGitHub;
 use App\Models\Project;
 use App\Models\TranslationKey;
 use App\Support\IcuMessage;
@@ -40,7 +41,7 @@ class ApproveTranslation
             throw new InvalidArgumentException($error);
         }
 
-        return DB::transaction(function () use ($project, $key, $locale, $expectedVersion, $correctedValue, $actor) {
+        $key = DB::transaction(function () use ($project, $key, $locale, $expectedVersion, $correctedValue, $actor) {
             $before = $key->translation($locale);
             $now = new UTCDateTime(now());
             $set = [
@@ -90,6 +91,14 @@ class ApproveTranslation
 
             return $key;
         });
+
+        // Queued once the approval is committed, so a failed approval holds back no later sync. Branch work is
+        // unpublished until it is merged.
+        if ($key->branch === null) {
+            SyncGitHub::queueFor($project);
+        }
+
+        return $key;
     }
 
     /**

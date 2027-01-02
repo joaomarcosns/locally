@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\Projects\ActivityController;
 use App\Http\Controllers\Projects\ApiTokenController;
+use App\Http\Controllers\Projects\GitHubController;
 use App\Http\Controllers\Projects\GlossaryController;
 use App\Http\Controllers\Projects\ProgressController;
 use App\Http\Controllers\Projects\ProjectController;
@@ -78,6 +79,8 @@ Route::prefix('{current_team}')
         Route::get('projects/{project}/webhooks', [WebhookController::class, 'index'])->name('projects.webhooks');
         Route::post('projects/{project}/webhooks', [WebhookController::class, 'store'])->name('webhooks.store');
         Route::delete('projects/{project}/webhooks/{webhook}', [WebhookController::class, 'destroy'])->name('webhooks.destroy');
+        Route::post('projects/{project}/github', [GitHubController::class, 'store'])->middleware('throttle:10,1')->name('github.store');
+        Route::delete('projects/{project}/github', [GitHubController::class, 'destroy'])->name('github.destroy');
         Route::get('projects/{project}/import', [ImportController::class, 'index'])->name('projects.import');
         Route::post('projects/{project}/imports', [ImportController::class, 'store'])->name('imports.store');
         Route::post('projects/{project}/imports/preview', [ImportController::class, 'preview'])->name('imports.preview');
@@ -89,6 +92,8 @@ Route::prefix('{current_team}')
     });
 
 Route::middleware(['auth'])->group(function () {
+    // The GitHub App's callback URL: GitHub sends the person back here after signing in.
+    Route::get('github/callback', [GitHubController::class, 'callback'])->name('github.callback');
     Route::post('invitations/{invitation}/accept', [TeamInvitationController::class, 'accept'])->name('invitations.accept');
     Route::delete('invitations/{invitation}', [TeamInvitationController::class, 'decline'])->name('invitations.decline');
 });

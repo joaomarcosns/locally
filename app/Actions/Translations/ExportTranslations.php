@@ -13,6 +13,9 @@ use ZipArchive;
 
 class ExportTranslations
 {
+    /** Approved texts, and ones approved before their base text changed: never drafts or reviewed texts. */
+    public const APPROVED = ['approved', 'outdated'];
+
     /**
      * One locale's texts by "namespace:key", sorted. By default only the project's export states are used
      * (Project::exportStates). With $fallback, a key without an exported text in $locale gets the text of its
@@ -56,6 +59,23 @@ class ExportTranslations
             'contents' => TranslationFile::render($entries, $format, $locale, $sources, $project->base_locale),
             'violations' => $this->lengthViolations($project, $entries, $format),
         ];
+    }
+
+    /**
+     * One target language as Locally commits it to GitHub: approved texts only, without fallback texts, so an
+     * unapproved or missing text never reaches the repository. Null when nothing in the language is approved.
+     */
+    public function approvedFile(Project $project, string $locale, string $format): ?string
+    {
+        $entries = $this->handle($project, $locale, self::APPROVED, fallback: false);
+
+        if ($entries === []) {
+            return null;
+        }
+
+        $sources = in_array($format, TranslationFile::WITH_SOURCES, true) ? $this->handle($project, $project->base_locale) : [];
+
+        return TranslationFile::render($entries, $format, $locale, $sources, $project->base_locale);
     }
 
     /** Where archives are kept: a private disk the queue worker and the app both reach (filesystems.archives). */

@@ -12,6 +12,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import DeliverySection, { type Release } from '@/components/delivery-section';
+import GitHubSection, {
+    type GitHubSettings,
+} from '@/components/github-section';
 import {
     fallbacks,
     index,
@@ -31,6 +34,7 @@ type Props = {
     members: Member[];
     deliveryUrl: string | null;
     releases: Release[];
+    github: GitHubSettings | null;
 };
 
 export default function ProjectSettings({
@@ -39,6 +43,7 @@ export default function ProjectSettings({
     members,
     deliveryUrl,
     releases,
+    github,
 }: Props) {
     const t = useTranslations();
     const { currentTeam, locale } = usePage().props;
@@ -302,6 +307,14 @@ export default function ProjectSettings({
                         project={project}
                         url={deliveryUrl}
                         releases={releases}
+                    />
+                )}
+
+                {github && (
+                    <GitHubSection
+                        teamSlug={teamSlug}
+                        project={project}
+                        github={github}
                     />
                 )}
 
