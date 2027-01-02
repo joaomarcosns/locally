@@ -8,10 +8,12 @@ in [`docs/`](docs/README.md); read the relevant page before changing behaviour.
 
 Locally runs on MongoDB, with the cache in Redis ([decision 0001](docs/decisions/0001-mongodb-only.md)). Built on
 top of the starter kit (authentication, 2FA, passkeys, teams): projects and languages, the translation editor, ICU
-validation, live key presence (Reverb, off without it), the review queue, AI suggestions and batch translation, the
-glossary and translation memory, key screenshots, comments, key history, the audit log and activity feed (project
-events only; team flows do not record events yet), import and export, the public REST API under `/api/v1`, the CLI
-and the JavaScript and Flutter SDKs, the delivery link with releases, webhooks and Slack channel messages with a delivery log, GitHub pull requests with approved translations, the Figma plugin, and the daily
+validation, live key presence (Reverb, off without it), the review queue with bulk review, AI suggestions and batch
+translation, the glossary and translation memory, key screenshots, comments, key history, the audit log (project and
+team events) with project and team-wide activity feeds, the progress chart, translation branches, fallback
+languages, import with conflict choices and export (including a ZIP of every language), the public REST API under
+`/api/v1`, the CLI and the JavaScript and Flutter SDKs, the delivery link with releases, webhooks and Slack channel
+messages with a delivery log, GitHub pull requests with approved translations, the Figma plugin, and the daily
 review e-mail. The README's [roadmap](README.md#roadmap) lists what is still open.
 
 The `docs/` markers are the source of truth per section: **Implemented** exists in the code, **Planned** does

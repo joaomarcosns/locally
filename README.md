@@ -57,12 +57,15 @@ translate them per locale, review them, and ship them to your apps through one A
   always saved as drafts, so it goes through review like anything else.
 - **Screenshots.** Attach pictures of where a text appears, so translators see the context in the key's
   side panel, by hand or from your app in development with `locally-js`.
-- **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail.
+- **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail
+  (each person can turn mention e-mails off).
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
 - **Import and export.** Bring in the files you already have (JSON, flat JSON, Android XML, Apple
   `.strings`, XLIFF, Flutter ARB, gettext PO) without overwriting existing texts unless you ask to, preview what a file would
-  create, change and reject before running it, and download any language in the same formats.
+  create, change and reject before running it, and choose a side where the file and Locally both changed a
+  text since the last import. Download any language in the same formats, or every language as a ZIP sent by
+  e-mail.
 - **Public REST API.** `/api/v1` for apps, CLIs, CI pipelines and agents: pull translations with ETags,
   push keys, update texts with version checks, run imports, and delete or restore keys. Project tokens
   carry only the scopes they need and can be revoked at once.
@@ -73,9 +76,22 @@ translate them per locale, review them, and ship them to your apps through one A
   off at any time. Freeze named versions (`?release=v2.3`) so an older app keeps the texts it shipped with.
   SDKs for [JavaScript and React](packages/js/README.md) and [Flutter](packages/flutter/README.md) add caching
   and offline fallback.
+- **Translation branches.** Keys added on a feature branch stay apart from the main set: switch branches in
+  the editor or with `--branch` in the CLI, merge into main with a choice per conflict, or delete a branch.
+- **Fallback languages.** Map a language to another (`pt-PT` to `pt-BR`); export, the delivery link and the
+  SDKs fill missing texts from it, and the editor shows which texts come from the fallback.
+- **Live presence.** See who else has a key open while you edit it (needs a Laravel Reverb server; off
+  without one).
+- **Progress over time.** A weekly chart per language of translated and approved texts, with the period's
+  contributors, built from the audit log.
+- **GitHub pull requests.** Connect a repository and Locally opens or updates one pull request with the
+  changed language files when translations are approved.
+- **Figma plugin.** Import a frame's texts as keys, and apply each language to a copy of the frame. See
+  [`packages/figma`](packages/figma).
 - **Webhooks and Slack.** Signed HTTPS calls to your services, or a Slack channel message linking to the key or the review queue, when texts, keys, imports or project settings change.
 - **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
-  what it was before and after. Events are insert-only, and each project has a filterable activity feed.
+  what it was before and after, for project and team changes. Events are insert-only; each project has a
+  filterable activity feed, and owners and admins see a team-wide one.
 - **Safe concurrent editing.** Every edited document carries a version. If two people edit the same
   translation, the second save gets a conflict instead of overwriting the first.
 - **Teams and roles.** Owners, admins and members, invitations by email, and one workspace per team.
