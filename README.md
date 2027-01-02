@@ -251,7 +251,7 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
-`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions, key history,
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions (mention e-mails can be turned off), key history,
 tags, maximum lengths and quality checks, language access per member, fallback languages, the audit log and activity feed,
 a weekly progress chart per language built from the audit log, import (with a preview and conflict choices) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
 log, and the daily review e-mail with a one-click opt-out.

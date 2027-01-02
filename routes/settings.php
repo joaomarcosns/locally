@@ -63,3 +63,7 @@ Route::get('.well-known/passkey-endpoints', function () {
 Route::get('unsubscribe/review-digest/{user}', [NotificationController::class, 'unsubscribe'])
     ->middleware(['signed', 'throttle:20,1'])
     ->name('review-digest.unsubscribe');
+
+Route::get('unsubscribe/mentions/{user}', [NotificationController::class, 'unsubscribeMentions'])
+    ->middleware(['signed', 'throttle:20,1'])
+    ->name('mentions.unsubscribe');

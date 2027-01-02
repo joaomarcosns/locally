@@ -378,7 +378,15 @@ and people who can change the project remove them (`RemoveKeyComment`, `key.comm
 the team's members by name only, never their e-mail. A mention counts when the person was picked from that list,
 is on the team, is not the author, and `@Name` is still in the text; each one gets an e-mail with a link to the
 key, sent after the comment is saved. The audit events keep the comment's text, so removing a comment does not
-erase it from the log ([audit log](audit.md) is append-only). **Open question:** a way to turn mention e-mails off.
+erase it from the log ([audit log](audit.md) is append-only).
+
+**Implemented.** Each person can turn mention e-mails off, in profile settings next to the review digest or
+with the signed one-click link in every mention e-mail (`users.mention_emails = false`; a personal preference,
+so not audited). Decision (RF-05): a missing field means on, so existing accounts keep getting the e-mails until
+they opt out. The link is signed for that person and this preference only; opening it again keeps the e-mails
+off, even after they were turned back on in settings. The queued e-mail checks the preference when it is sent,
+so turning it off also stops e-mails already waiting in the queue. The comment and its `mentions` are saved
+either way, and the mention still shows in the app.
 
 ### `api_tokens`
 

@@ -262,7 +262,8 @@ like `failed_jobs`, written by the job and not audited; a TTL index removes entr
 The daily review digest goes to each team's owners and admins, listing the projects with translations waiting
 for review (`draft`, `reviewed`, `outdated`). Teams with nothing waiting get no e-mail. Each person can turn
 it off in profile settings or with the signed one-click link in the e-mail (`users.review_digest = false`; a
-personal preference, so not audited).
+personal preference, so not audited). Mention e-mails work the same way (`users.mention_emails = false`, link `mentions.unsubscribe`); see
+[comments](data-model.md#comments).
 
 ## Errors
 
