@@ -50,7 +50,7 @@ erDiagram
 | `api_tokens`                      | Implemented | Hashed project-scoped tokens with scopes.                                                                                                      |
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
 | `import_baselines`                | Implemented | The last value each imported file brought per key and locale, for conflict checks. See [import baselines](#import_baselines).                  |
-| `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
+| `webhooks`                        | Implemented | Project webhook URLs or Slack channels, event groups, and encrypted secrets. See [backend: webhooks](backend.md#webhooks).                     |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `key_screenshots`                 | Implemented | Pictures of where a key's text appears. See [screenshots](#screenshots).                                                                       |
 | `key_comments`                    | Implemented | Questions and answers on a key, with @mentions. See [comments](#comments).                                                                     |

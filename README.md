@@ -73,7 +73,7 @@ translate them per locale, review them, and ship them to your apps through one A
   off at any time. Freeze named versions (`?release=v2.3`) so an older app keeps the texts it shipped with.
   SDKs for [JavaScript and React](packages/js/README.md) and [Flutter](packages/flutter/README.md) add caching
   and offline fallback.
-- **Webhooks.** Signed HTTPS calls to your services when texts, keys, imports or project settings change.
+- **Webhooks and Slack.** Signed HTTPS calls to your services, or a Slack channel message linking to the key or the review queue, when texts, keys, imports or project settings change.
 - **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
   what it was before and after. Events are insert-only, and each project has a filterable activity feed.
 - **Safe concurrent editing.** Every edited document carries a version. If two people edit the same
@@ -253,7 +253,7 @@ change.
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
 `reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots (also captured by the JS SDK in development), comments with mentions (mention e-mails can be turned off), key history,
 tags, maximum lengths and quality checks, language access per member, fallback languages, the audit log and activity feed,
-a weekly progress chart per language built from the audit log, translation branches (switch in the editor, `--branch` in the CLI, merge into main with conflict choices, delete), import (with a preview and conflict choices) and export (one language, or every language as a ZIP by e-mail), the public REST API, the CLI, the delivery link, webhooks with a delivery
+a weekly progress chart per language built from the audit log, translation branches (switch in the editor, `--branch` in the CLI, merge into main with conflict choices, delete), import (with a preview and conflict choices) and export (one language, or every language as a ZIP by e-mail), the public REST API, the CLI, the delivery link, webhooks and Slack channel messages with a delivery
 log, and the daily review e-mail with a one-click opt-out.
 
 Open, as recorded in [`docs/`](docs/README.md):

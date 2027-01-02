@@ -284,6 +284,37 @@ Every delivery attempt is logged in `webhook_deliveries` (event, attempt number,
 connection error, duration), and the Webhooks page lists the newest 20 per webhook. It is an operational log
 like `failed_jobs`, written by the job and not audited; a TTL index removes entries after 30 days.
 
+### Slack channel
+
+**Implemented** (RF-18). The same page connects a Slack channel: a channel name, the channel's Slack
+[incoming webhook](https://api.slack.com/messaging/webhooks) address, and the same event groups. It is a
+`webhooks` document with `type: "slack"`, `channel` (`#name`, for display) and no `url`; the generic payload,
+signature and address rules above are unchanged for every other webhook. `DeliverWebhook` posts Slack a message
+instead of the audit event, after the same commit:
+
+```text
+*Checkout* · `translation.updated` · <https://…/review?locale=pt-BR|checkout:button.pay (pt-BR)> by Ana
+```
+
+- **Links.** `translation.*` events with a language link to the review queue for that language, `key.*` events
+  to the editor searching for the key, anything else to the project. Project name, action, key label, language
+  and actor are escaped for Slack (`&`, `<`, `>`), so a key or name cannot mention `@here` or forge a link.
+- **The address is a credential.** It is kept in the encrypted `secret` field, accepted only as
+  `https://hooks.slack.com/services/…` (so the server posts nowhere else), never sent to the browser, never in
+  the audit event (the subject label is `Slack #name`; changes list `channel` and `events`) and never flashed
+  back to the form after a failed validation. The delivery log and the job's exceptions (which reach
+  `failed_jobs` and error reporting) carry only the status, `HTTP <status>` or `Connection failed`.
+- **Retries.** A try for an event this channel already received successfully sends nothing, so Slack shows each
+  event once. A `429` releases the job for Slack's `Retry-After` (30 seconds without one). `403`, `404` and
+  `410` mean the webhook was removed or the channel archived: the job fails at once instead of retrying. Other
+  failures retry with the usual backoff.
+- **Disconnect.** Deleting the Slack row removes the address; deliveries still queued find nothing and send
+  nothing.
+
+**Decided** (RF-18): incoming webhooks rather than a Slack app with a bot token. The channel is fixed when the
+webhook is created in Slack, so the channel name stored here is a label and is not sent; choosing channels from a
+list would need a Slack app with OAuth, which nothing else needs yet.
+
 The daily review digest goes to each team's owners and admins, listing the projects with translations waiting
 for review (`draft`, `reviewed`, `outdated`). Teams with nothing waiting get no e-mail. Each person can turn
 it off in profile settings or with the signed one-click link in the e-mail (`users.review_digest = false`; a

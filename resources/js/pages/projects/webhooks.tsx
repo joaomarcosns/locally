@@ -1,5 +1,5 @@
 import { Form, Head, router, usePage } from '@inertiajs/react';
-import { Check, Copy, Plus, Webhook } from 'lucide-react';
+import { Check, Copy, Hash, Plus, Webhook } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -27,7 +27,10 @@ type Delivery = {
 
 type WebhookRow = {
     id: string;
-    url: string;
+    type: 'generic' | 'slack';
+    url: string | null;
+    channel: string | null;
+    label: string;
     events: string[];
     deliveries: Delivery[];
 };
@@ -44,6 +47,39 @@ const EVENT_HINTS: Record<string, string> = {
     import: 'An import finishes.',
     project: 'Project settings or languages change.',
 };
+
+function EventsFieldset({
+    events,
+    error,
+}: {
+    events: string[];
+    error?: string;
+}) {
+    const t = useTranslations();
+
+    return (
+        <fieldset className="grid gap-3">
+            <legend className="mb-3 text-sm font-medium">{t('Events')}</legend>
+            {events.map((name) => (
+                <label key={name} className="flex items-start gap-3 text-sm">
+                    <Checkbox
+                        name="events[]"
+                        value={name}
+                        defaultChecked={name === 'translation'}
+                        className="mt-0.5"
+                    />
+                    <span>
+                        <span className="font-mono text-xs">{name}.*</span>
+                        <span className="block text-muted-foreground">
+                            {t(EVENT_HINTS[name] ?? '')}
+                        </span>
+                    </span>
+                </label>
+            ))}
+            <InputError message={error} />
+        </fieldset>
+    );
+}
 
 export default function ProjectWebhooks({ project, webhooks, events }: Props) {
     const t = useTranslations();
@@ -143,41 +179,73 @@ export default function ProjectWebhooks({ project, webhooks, events }: Props) {
                                         />
                                         <InputError message={errors.url} />
                                     </div>
-                                    <fieldset className="grid gap-3">
-                                        <legend className="mb-3 text-sm font-medium">
-                                            {t('Events')}
-                                        </legend>
-                                        {events.map((name) => (
-                                            <label
-                                                key={name}
-                                                className="flex items-start gap-3 text-sm"
-                                            >
-                                                <Checkbox
-                                                    name="events[]"
-                                                    value={name}
-                                                    defaultChecked={
-                                                        name === 'translation'
-                                                    }
-                                                    className="mt-0.5"
-                                                />
-                                                <span>
-                                                    <span className="font-mono text-xs">
-                                                        {name}.*
-                                                    </span>
-                                                    <span className="block text-muted-foreground">
-                                                        {t(
-                                                            EVENT_HINTS[name] ??
-                                                                '',
-                                                        )}
-                                                    </span>
-                                                </span>
-                                            </label>
-                                        ))}
-                                        <InputError message={errors.events} />
-                                    </fieldset>
+                                    <EventsFieldset
+                                        events={events}
+                                        error={errors.events}
+                                    />
                                     <Button disabled={processing}>
                                         {processing ? <Spinner /> : <Plus />}
                                         {t('Add webhook')}
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    </section>
+
+                    <section className="space-y-6 border-t border-border/70 pt-12">
+                        <Heading
+                            variant="small"
+                            title="Slack channel"
+                            description="Post a message with a link to the key or the review queue. Create an incoming webhook for the channel in Slack and paste its address here."
+                        />
+                        <Form
+                            {...store.form([teamSlug, project.slug])}
+                            resetOnSuccess
+                            options={{ preserveScroll: true }}
+                            className="space-y-5"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="type"
+                                        value="slack"
+                                    />
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="channel">
+                                            {t('Channel')}
+                                        </Label>
+                                        <Input
+                                            id="channel"
+                                            name="channel"
+                                            required
+                                            placeholder="#translations"
+                                        />
+                                        <InputError message={errors.channel} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="slack_url">
+                                            {t('Incoming webhook address')}
+                                        </Label>
+                                        <Input
+                                            id="slack_url"
+                                            name="slack_url"
+                                            type="password"
+                                            autoComplete="off"
+                                            required
+                                            placeholder="https://hooks.slack.com/services/…"
+                                        />
+                                        <InputError
+                                            message={errors.slack_url}
+                                        />
+                                    </div>
+                                    <EventsFieldset
+                                        events={events}
+                                        error={errors.events}
+                                    />
+                                    <Button disabled={processing}>
+                                        {processing ? <Spinner /> : <Plus />}
+                                        {t('Connect Slack')}
                                     </Button>
                                 </>
                             )}
@@ -199,8 +267,12 @@ export default function ProjectWebhooks({ project, webhooks, events }: Props) {
                                     >
                                         <div className="min-w-0 space-y-1">
                                             <p className="flex items-center gap-2 font-medium break-all">
-                                                <Webhook className="size-4 shrink-0 text-muted-foreground" />
-                                                {webhook.url}
+                                                {webhook.type === 'slack' ? (
+                                                    <Hash className="size-4 shrink-0 text-muted-foreground" />
+                                                ) : (
+                                                    <Webhook className="size-4 shrink-0 text-muted-foreground" />
+                                                )}
+                                                {webhook.label}
                                             </p>
                                             <p className="font-mono text-xs text-muted-foreground">
                                                 {webhook.events
@@ -281,7 +353,7 @@ export default function ProjectWebhooks({ project, webhooks, events }: Props) {
                                                         t(
                                                             'Delete the webhook for :url?',
                                                             {
-                                                                url: webhook.url,
+                                                                url: webhook.label,
                                                             },
                                                         ),
                                                     )
