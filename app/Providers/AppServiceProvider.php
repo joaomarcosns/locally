@@ -3,10 +3,9 @@
 namespace App\Providers;
 
 use App\Models\ApiToken;
+use App\Support\ApiReference;
 use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Scramble;
-use Dedoc\Scramble\Support\Generator\OpenApi;
-use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
@@ -42,10 +41,7 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('services.api.rate_limit'))->by($token instanceof ApiToken ? $token->id : (string) $request->ip());
         });
 
-        // Every endpoint but /status takes a project token (docs/api/README.md#authentication).
-        Scramble::configure()->withDocumentTransformers(
-            fn (OpenApi $openApi) => $openApi->secure(SecurityScheme::http('bearer', 'lcl_...')),
-        );
+        Scramble::configure()->withDocumentTransformers(ApiReference::class);
     }
 
     /**

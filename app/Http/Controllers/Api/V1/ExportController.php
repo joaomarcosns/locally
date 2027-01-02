@@ -11,7 +11,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 class ExportController extends ApiController
 {
-    private const CONTENT_TYPES = [
+    public const CONTENT_TYPES = [
         'json' => 'application/json',
         'json-flat' => 'application/json',
         'android-xml' => 'application/xml',

@@ -73,7 +73,7 @@ jobs:
           APP_URL: https://example.invalid
         run: |
           mkdir -p "$RUNNER_TEMP/reference"
-          cp docs/api/index.html "$RUNNER_TEMP/reference/"
+          cp docs/api/index.html public/favicon.svg "$RUNNER_TEMP/reference/"
           php artisan scramble:export --path="$RUNNER_TEMP/reference/openapi.json"
           jq -e '.openapi and (.paths | length > 0) and (.servers[0].url == "https://example.invalid/api/v1")' "$RUNNER_TEMP/reference/openapi.json"
 

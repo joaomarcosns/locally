@@ -51,12 +51,66 @@ return [
         /*
          * API version.
          */
-        'version' => env('API_VERSION', '0.0.1'),
+        'version' => env('API_VERSION', 'v1'),
 
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
-        'description' => 'How apps, CLIs, CI pipelines, and agents read and write Locally translations. See docs/api/README.md for the full contract.',
+        'description' => <<<'MARKDOWN'
+            Manage translation keys, sync files in CI and deliver approved translations to your app.
+
+            ## Quick start
+
+            Replace `https://example.invalid` with your Locally origin. Check the API version without a token.
+
+            ```bash
+            export LOCALLY_URL="https://example.invalid/api/v1"
+            curl "$LOCALLY_URL/status"
+            ```
+
+            ```json
+            {"data":{"name":"Locally","api_version":"v1"}}
+            ```
+
+            ## Authentication
+
+            In **Project → API tokens**, create a token with `translations:read`. Save it as `LOCALLY_TOKEN` in your secret manager. You only see it once.
+
+            Replace `checkout-app` with your project slug. Use the same shell as above.
+
+            ```bash
+            curl "$LOCALLY_URL/projects/checkout-app" \
+              -H "Authorization: Bearer $LOCALLY_TOKEN" \
+              -H "Accept: application/json"
+            ```
+
+            Each token belongs to one project. Grant only the scopes your integration needs.
+
+            | Scope | Access |
+            | --- | --- |
+            | `translations:read` | Read projects, keys and translations. Export files. |
+            | `translations:write` | Edit keys and translations, import files and merge branches. |
+            | `keys:delete` | Delete or restore keys and delete branches. |
+            | `screenshots:write` | Attach screenshots to keys. |
+            | `audit:read` | Read project activity. |
+
+            Public delivery uses a delivery key instead of a token. Keep project tokens out of client apps.
+
+            ## Handling errors
+
+            Errors use `application/problem+json`. Check the token for **401**, its scopes for **403** and the project slug or resource ID for **404**. A token for another project also returns **404**.
+
+            For **422**, use the field names in `errors` to correct your request.
+
+            ```json
+            {
+              "type": "https://example.invalid/docs/errors#validation-failed",
+              "title": "Validation failed",
+              "status": 422,
+              "errors": {"branch": ["The branch field is required."]}
+            }
+            ```
+            MARKDOWN,
     ],
 
     'ui' => [
