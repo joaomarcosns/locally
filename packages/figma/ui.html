@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <style>
+            body {
+                font: 12px sans-serif;
+                margin: 12px;
+            }
+            label {
+                display: block;
+                margin-top: 6px;
+            }
+            input {
+                box-sizing: border-box;
+                width: 100%;
+            }
+            button {
+                margin-top: 8px;
+            }
+            ul {
+                padding-left: 16px;
+            }
+            #error {
+                color: #b00020;
+            }
+        </style>
+    </head>
+    <body>
+        <form id="settings">
+            <label
+                >Locally URL
+                <input name="url" placeholder="https://locally.example.com"
+            /></label>
+            <label
+                >Project <input name="project" placeholder="checkout-app"
+            /></label>
+            <label
+                >API token (translations:read and translations:write)
+                <input name="token" type="password" autocomplete="off"
+            /></label>
+            <label>Namespace <input name="namespace" value="figma" /></label>
+            <button type="submit">Save</button>
+        </form>
+        <hr />
+        <p>Select frames, then preview before anything is written.</p>
+        <button id="preview-import">Preview import</button>
+        <button id="apply-import" disabled>Import texts</button>
+        <label
+            >Languages (comma-separated)
+            <input id="locales" placeholder="pt-BR, es"
+        /></label>
+        <button id="preview-locales">Preview translations</button>
+        <button id="apply-locales" disabled>Create copies</button>
+        <p id="error" role="alert"></p>
+        <ul id="output" aria-live="polite"></ul>
+        <script>
+            const form = document.getElementById('settings');
+            const output = document.getElementById('output');
+            const error = document.getElementById('error');
+            const send = (message) =>
+                parent.postMessage({ pluginMessage: message }, '*');
+            // textContent only: texts come from the file and the server.
+            const show = (lines) => {
+                error.textContent = '';
+                output.replaceChildren(
+                    ...lines.map((line) => {
+                        const item = document.createElement('li');
+                        item.textContent = line;
+
+                        return item;
+                    }),
+                );
+            };
+
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                const data = Object.fromEntries(new FormData(form));
+
+                if (!/^[a-z0-9_-]+$/.test(data.namespace)) {
+                    error.textContent =
+                        'The namespace takes lowercase letters, digits, - and _.';
+
+                    return;
+                }
+
+                send({ type: 'save-settings', ...data });
+                form.token.value = '';
+            });
+            document.getElementById('preview-import').onclick = () =>
+                send({ type: 'preview-import' });
+            document.getElementById('apply-import').onclick = () =>
+                send({ type: 'apply-import' });
+            document.getElementById('preview-locales').onclick = () =>
+                send({
+                    type: 'preview-locales',
+                    locales: document
+                        .getElementById('locales')
+                        .value.split(',')
+                        .map((locale) => locale.trim())
+                        .filter(Boolean),
+                });
+            document.getElementById('apply-locales').onclick = () =>
+                send({ type: 'apply-locales' });
+
+            onmessage = (event) => {
+                const message = event.data.pluginMessage;
+
+                if (message.type === 'settings') {
+                    form.url.value = message.settings.url;
+                    form.project.value = message.settings.project;
+                    form.namespace.value = message.settings.namespace;
+                    form.token.placeholder = message.settings.hasToken
+                        ? 'Saved on this computer'
+                        : '';
+                } else if (message.type === 'import-plan') {
+                    document.getElementById('apply-import').disabled =
+                        !message.plan.items.length;
+                    show(
+                        message.plan.items.map(
+                            (item) =>
+                                `${item.action}: ${item.id} = "${item.text}"` +
+                                (item.before === null ||
+                                item.before === item.text
+                                    ? ''
+                                    : ` (was "${item.before}")`),
+                        ),
+                    );
+                } else if (message.type === 'import-result') {
+                    document.getElementById('apply-import').disabled = true;
+                    const result = message.result;
+                    show([
+                        `Created ${result.created}, updated ${result.updated}, linked ${result.linked} layers.`,
+                        ...result.conflicts.map(
+                            (conflict) =>
+                                `Not saved: ${conflict.id}: ${conflict.error}`,
+                        ),
+                    ]);
+                } else if (message.type === 'locale-plan') {
+                    document.getElementById('apply-locales').disabled =
+                        !message.plan.locales.length;
+                    show(
+                        message.plan.locales.flatMap((entry) =>
+                            entry.frames.flatMap((frame) =>
+                                frame.layers.map(
+                                    (layer) =>
+                                        `${entry.locale} ${frame.name}: "${layer.from}" → ` +
+                                        (layer.status === 'translated'
+                                            ? `"${layer.to}"`
+                                            : `kept (${layer.status})`),
+                                ),
+                            ),
+                        ),
+                    );
+                } else if (message.type === 'locale-result') {
+                    document.getElementById('apply-locales').disabled = true;
+                    show(
+                        message.report.map(
+                            (copy) =>
+                                `${copy.frame} [${copy.locale}]: ${copy.translated} translated, ${copy.kept} kept, ${copy.fontsMissing} with missing fonts.`,
+                        ),
+                    );
+                } else if (message.type === 'error') {
+                    error.textContent = message.message;
+                }
+            };
+        </script>
+    </body>
+</html>

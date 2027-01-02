@@ -23,8 +23,10 @@ class KeyResource extends JsonResource
             'id' => $this->label(),
             'namespace' => $this->namespace,
             'key' => $this->key,
+            'branch' => $this->branch ?? TranslationKey::MAIN_BRANCH,
             'description' => $this->description,
             'max_length' => $this->max_length,
+            'length_limits' => (object) TranslationKey::normalizeLengthLimits((array) ($this->length_limits ?? [])),
             'tags' => $this->tags ?? [],
             'version' => $this->version,
             'translations' => (object) array_map(fn (array $translation) => [

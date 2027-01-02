@@ -23,6 +23,7 @@ class ProfileController extends Controller
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
             'reviewDigest' => $request->user()->wantsReviewDigest(),
+            'mentionEmails' => $request->user()->wantsMentionEmails(),
         ]);
     }
 

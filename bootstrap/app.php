@@ -42,6 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Reports to Sentry only when SENTRY_LARAVEL_DSN is set; otherwise does nothing.
         Integration::handles($exceptions);
 
+        // A Slack incoming webhook address is a credential: keep it out of the session after a failed validation.
+        $exceptions->dontFlash(['slack_url']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

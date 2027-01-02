@@ -6,6 +6,8 @@ export type Project = {
     base_locale: string;
     locales: string[];
     require_review: boolean;
+    /** Fallback edges by locale: "pt-PT" → "pt-BR". Languages without one fall back to the base. */
+    fallback_locales: Record<string, string>;
     version: number;
     updated_at: string | null;
 };
@@ -18,6 +20,8 @@ export type Translation = {
     version: number;
 };
 
+export type LengthPlatform = 'ios' | 'android' | 'web';
+
 /** Mirrors App\Http\Resources\TranslationKeyResource. */
 export type TranslationKeyRow = {
     id: string;
@@ -26,13 +30,27 @@ export type TranslationKeyRow = {
     description: string | null;
     version: number;
     max_length: number | null;
+    /** The key's own limit per platform; null falls back to max_length. */
+    length_limits: Record<LengthPlatform, number | null>;
+    /** The strictest limit that applies, with every platform that shares it. */
+    length_limit: { limit: number; platforms: LengthPlatform[] } | null;
     tags: string[];
     base: Translation | null;
     target: Translation | null;
     variables: string[];
     missing_variables: string[];
     unknown_variables: string[];
-    checks: ('too_long' | 'whitespace' | 'punctuation')[];
+    /** The text apps get from a fallback language (never the base) when this language has none they may use. */
+    fallback: { locale: string; value: string } | null;
+    checks: (
+        | 'too_long'
+        | 'whitespace'
+        | 'punctuation'
+        | 'double_space'
+        | 'markup'
+        | 'numbers'
+        | 'urls'
+    )[];
 };
 
 export type ImportStatus = 'queued' | 'running' | 'completed' | 'failed';

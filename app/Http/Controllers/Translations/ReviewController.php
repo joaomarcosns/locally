@@ -7,6 +7,7 @@ use App\Audit\Actor;
 use App\Exceptions\VersionConflict;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Translations\ApproveTranslationRequest;
+use App\Http\Requests\Translations\ReviewSelectedRequest;
 use App\Http\Resources\ProjectResource;
 use App\Http\Resources\TranslationKeyResource;
 use App\Models\Project;
@@ -33,7 +34,9 @@ class ReviewController extends Controller
 
         $targets = array_values(array_diff($project->locales, [$project->base_locale]));
         $pending = fn (string $locale) => TranslationKey::where('project_id', $project->id)
-            ->whereIn("translations.$locale.state", ApproveTranslation::PENDING);
+            ->whereIn("translations.$locale.state", ApproveTranslation::PENDING)
+            // Sent back for correction: waits for its translator, not the reviewer.
+            ->whereNull("translations.$locale.returned_at");
         $counts = array_combine($targets, array_map(fn ($locale) => $pending($locale)->count(), $targets));
 
         // Default to the language with the most waiting, so the queue opens on work.
@@ -86,6 +89,30 @@ class ReviewController extends Controller
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['value' => $exception->getMessage()]);
         }
+
+        return back();
+    }
+
+    /**
+     * Approve or return the selected rows. Each row gets its own result; the page keeps the rows that failed
+     * selected so the reviewer can retry them.
+     */
+    public function reviewSelected(ReviewSelectedRequest $request, string $currentTeam, string $project, ApproveTranslation $approve): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('review', $project);
+
+        /** @var list<array{key: string, locale: string, version: int}> $rows */
+        $rows = array_map(fn (array $row) => [...$row, 'version' => (int) $row['version']], $request->validated('rows'));
+
+        $results = $approve->handleMany(
+            $project,
+            $rows,
+            $request->validated('decision') === 'approve',
+            Actor::user($request->user()),
+        );
+
+        Inertia::flash('reviewResults', $results);
 
         return back();
     }

@@ -7,6 +7,7 @@ use App\Audit\AuditRecorder;
 use App\Exceptions\VersionConflict;
 use App\Models\Project;
 use App\Models\TranslationKey;
+use App\Support\TranslationMemory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
 use InvalidArgumentException;
@@ -29,8 +30,9 @@ class TranslateMissing
     ) {}
 
     /**
-     * What a run would send, before anyone pays for it. Tokens are a rough guess (4 characters a token, plus the
-     * instructions on each request); the price depends on the team's provider and model.
+     * What a run would send, before anyone pays for it. Tokens are a rough guess (4 characters a token of each key's
+     * prompt part, translation memory included, plus the instructions on each request); the price depends on the
+     * team's provider and model.
      *
      * @return array{keys: int, requests: int, input_tokens: int, output_tokens: int}
      */
@@ -39,12 +41,13 @@ class TranslateMissing
         $keys = 0;
         $sourceChars = 0;
         $promptChars = 0;
+        $memory = TranslationMemory::projectsFor($project);
 
         foreach ($this->missing($project, $locale) as $key) {
-            $source = mb_strlen($key->translation($project->base_locale)['value'] ?? '');
             $keys++;
-            $sourceChars += $source;
-            $promptChars += $source + mb_strlen($key->label()) + mb_strlen((string) $key->description) + 60;
+            $sourceChars += mb_strlen($key->translation($project->base_locale)['value'] ?? '');
+            // The same text the batch prompt sends for this key; the item id stands in for its k1…k20.
+            $promptChars += mb_strlen($this->suggest->item($project, $locale, 'k'.(($keys - 1) % self::CHUNK + 1), $key, $memory)) + 2;
         }
 
         $requests = (int) ceil($keys / self::CHUNK);

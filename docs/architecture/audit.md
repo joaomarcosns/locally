@@ -87,9 +87,13 @@ as `"[redacted]"` so the event still shows that they changed.
 | `key.comment_added`, `key.comment_removed`                                                                | translation key (the comment text in `changes`)                                        |
 | `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
 | `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |
+| `key.merged`                                                                                              | the main key (`branch`, and the locales `merged` or `kept`, in `changes`)              |
+| `branch.deleted`                                                                                          | project with `branch` (the discarded keys in `changes`)                                |
 | `ai_provider.saved`, `ai_provider.removed`                                                                | AI provider (`changes` keep the key's last four characters, never the key)             |
 | `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
 | `webhook.created`, `webhook.deleted`                                                                      | webhook (`url` and `events`; never the secret)                                         |
+| `github.connected`, `github.disconnected`, `github.revoked`                                               | GitHub connection (repository, branch, path, format; never a token)                    |
+| `github.pull_request_opened`, `github.pull_request_updated`                                               | GitHub connection (pull request number and the files written), by the `system` actor   |
 | `user.deleted`                                                                                            | user (one event per team the user leaves, so each team's log explains the lost member) |
 
 ### Team events
@@ -223,7 +227,47 @@ event to the hash of the previous one per project, or periodic export to write-o
       `project.created` event recorded, in the filter and on its rows.
     - The language and actor filters offer the values found in the team's events. Restoring a deleted key stays
       on the project feed.
+- **Progress over time** (**Implemented**, `projects/progress`): see [below](#progress-over-time).
 - **API**: `GET /api/v1/projects/{project}/audit-events`, described in [the API docs](../api/README.md#audit-events).
+
+### Progress over time
+
+**Implemented** (`App\Support\ProjectProgress::history`, `GET /{team}/projects/{project}/progress`, route
+`projects.progress`, the "Progress" button in the editor header). Every team member who can open the project can
+read it. It is built only from audit events: there is no second write path, and opening it writes nothing.
+
+- **How it is rebuilt.** The project's `project.created`, `project.updated`, `project.locale_added`,
+  `project.locale_removed`, `key.created`, `key.deleted`, `key.restored`, `translation.updated` and
+  `translation.state_changed` events (`AuditEvent::PROGRESS_ACTIONS`) are replayed oldest first (by `occurred_at`,
+  then `_id`), keeping each key's review state per language. `key.created` with a `base_value` starts the base
+  language approved; a translation event takes the state in its `changes`, or keeps the previous one when only the
+  text changed; `key.deleted` drops the key and `key.restored` brings back the states it recorded.
+- **What is counted.** Per current project language: _translated_ is a key with text in any state (draft, reviewed,
+  outdated, approved), _approved_ a key in the approved state, as on the project cards. A language counts only while
+  it belongs to the project: removing it drops it to zero, adding it back brings its stored texts back. Repeat edits
+  of the same text count once; an approval reversed (the text re-edited, or outdated by a base-text
+  change) leaves the approved total.
+- **Weeks and time zone.** Weeks run from Monday 00:00 to the next Monday 00:00 **UTC**, whatever the viewer's time
+  zone; an event at Sunday 23:59:59 UTC counts in that week. Each week shows the totals at its end. The **opening
+  balance** is the totals just before the first week, so the chart starts from the real level rather than zero.
+  Weeks without events repeat the previous totals.
+- **Period.** `from` and `until` (`Y-m-d`) widen to whole weeks. Default: the last 12 weeks up to today. At most 104
+  weeks per request; a start after the end, or a longer period, is a validation error.
+- **Contributors.** The distinct actors (users and API tokens, by ID) of the key and translation events inside the
+  period, with the ten most active and their event counts. Project settings events do not count.
+- **Incomplete history.** The page warns, and lists why, when the replay cannot be trusted: the log does not start
+  with `project.created` (`missing_start`), a translation event names a key with no creation event
+  (`unknown_key`), a text change does not say its state (`unknown_state`), an event has a `schema_version` the
+  replay does not read (`unknown_schema`), or replaying the whole log does not end on today's counts from
+  `ProjectProgress::for` (`totals_mismatch`, for example texts written before the audit log or by a script). The
+  totals are still shown; they are what the log explains.
+
+Decisions made while building it:
+
+- UTC weeks, not the viewer's time zone, so everyone on a team sees the same numbers for the same week.
+- The full log is replayed on each request (see the `shortcut:` comment). Cache weekly snapshots if a project
+  grows past roughly 100,000 events.
+- Members whose access is limited to some languages still see every language's totals, as on the project cards.
 
 Who can read: team owners and admins see team and project events; members see events for projects they can
 access. Reading the log is not itself audited.

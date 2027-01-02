@@ -12,7 +12,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { localeName } from '@/lib/locales';
 import DeliverySection, { type Release } from '@/components/delivery-section';
+import GitHubSection, {
+    type GitHubSettings,
+} from '@/components/github-section';
 import {
+    fallbacks,
     index,
     localeAccess,
     settings,
@@ -30,6 +34,7 @@ type Props = {
     members: Member[];
     deliveryUrl: string | null;
     releases: Release[];
+    github: GitHubSettings | null;
 };
 
 export default function ProjectSettings({
@@ -38,12 +43,16 @@ export default function ProjectSettings({
     members,
     deliveryUrl,
     releases,
+    github,
 }: Props) {
     const t = useTranslations();
     const { currentTeam, locale } = usePage().props;
     const teamSlug = currentTeam!.slug;
     const [locales, setLocales] = useState(project.locales);
     const [base, setBase] = useState(project.base_locale);
+    const targets = project.locales.filter(
+        (tag) => tag !== project.base_locale,
+    );
 
     return (
         <>
@@ -203,12 +212,109 @@ export default function ProjectSettings({
                     )}
                 </Form>
 
+                {canUpdate && targets.length > 1 && (
+                    <section className="mt-12 max-w-2xl space-y-6 border-t border-border/70 pt-12">
+                        <Heading
+                            variant="small"
+                            title={t('Fallback languages')}
+                            description={t(
+                                'Where a language has no approved text, exports and apps use its fallback, then the base language. Nothing is copied.',
+                            )}
+                        />
+                        <Form
+                            {...fallbacks.form([teamSlug, project.slug])}
+                            key={`fallbacks-${project.version}`}
+                            options={{ preserveScroll: true }}
+                            className="grid gap-4"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="version"
+                                        value={project.version}
+                                    />
+                                    {targets.map((tag) => (
+                                        <div
+                                            key={tag}
+                                            className="grid gap-2 sm:grid-cols-[12rem_1fr] sm:items-center"
+                                        >
+                                            <Label htmlFor={`fallback-${tag}`}>
+                                                {localeName(tag, locale)} ({tag}
+                                                )
+                                            </Label>
+                                            <select
+                                                id={`fallback-${tag}`}
+                                                name={`fallbacks[${tag}]`}
+                                                defaultValue={
+                                                    project.fallback_locales[
+                                                        tag
+                                                    ] ?? ''
+                                                }
+                                                className="h-9 max-w-xs rounded-md border bg-card px-3 text-sm"
+                                            >
+                                                <option value="">
+                                                    {t(
+                                                        'Base language (:locale)',
+                                                        {
+                                                            locale: project.base_locale,
+                                                        },
+                                                    )}
+                                                </option>
+                                                {targets
+                                                    .filter(
+                                                        (other) =>
+                                                            other !== tag,
+                                                    )
+                                                    .map((other) => (
+                                                        <option
+                                                            key={other}
+                                                            value={other}
+                                                        >
+                                                            {localeName(
+                                                                other,
+                                                                locale,
+                                                            )}{' '}
+                                                            ({other})
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                        </div>
+                                    ))}
+                                    <InputError
+                                        message={
+                                            errors.fallbacks ?? errors.version
+                                        }
+                                    />
+                                    <div>
+                                        <Button
+                                            variant="outline"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('Save fallbacks')}
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    </section>
+                )}
+
                 {canUpdate && (
                     <DeliverySection
                         teamSlug={teamSlug}
                         project={project}
                         url={deliveryUrl}
                         releases={releases}
+                    />
+                )}
+
+                {github && (
+                    <GitHubSection
+                        teamSlug={teamSlug}
+                        project={project}
+                        github={github}
                     />
                 )}
 

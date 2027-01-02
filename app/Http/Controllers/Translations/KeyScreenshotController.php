@@ -59,9 +59,7 @@ class KeyScreenshotController extends Controller
         [$project, $key] = $this->resolve($currentTeam, $project, $key);
         Gate::authorize('update', $project);
 
-        $request->validate([
-            'screenshot' => ['required', 'file', 'image', 'mimes:'.implode(',', KeyScreenshot::MIMES), 'max:'.KeyScreenshot::MAX_KB],
-        ]);
+        $request->validate(KeyScreenshot::rules());
 
         try {
             $addKeyScreenshot->handle($project, $key, $request->file('screenshot'), $request->user()->id, Actor::user($request->user()));
@@ -92,6 +90,6 @@ class KeyScreenshotController extends Controller
     {
         $project = Team::where('slug', $teamSlug)->firstOrFail()->projects()->where('slug', $projectSlug)->firstOrFail();
 
-        return [$project, TranslationKey::where('project_id', $project->id)->where('_id', $keyId)->firstOrFail()];
+        return [$project, TranslationKey::anyBranch()->where('project_id', $project->id)->where('_id', $keyId)->firstOrFail()];
     }
 }

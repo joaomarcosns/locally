@@ -22,6 +22,7 @@ export const locally = createLocally({
     deliveryKey: 'dlv_…',
     release: 'v2.3', // optional
     fallback: { en },
+    fallbackLocales: { 'pt-PT': 'pt-BR' }, // optional: the project's fallback languages, for offline starts
 });
 
 await locally.load('pt-BR');
@@ -57,6 +58,54 @@ createLocally({ …, format: (message, values, locale) => new IntlMessageFormat(
 ```
 
 To use i18next or react-intl instead, read the loaded texts with `locally.messages(locale)` and hand them over.
+
+## Development screenshots
+
+`locally-js/screenshots` attaches a picture of a screen to every key shown on it, so translators see the
+context in the key's side panel. It needs a token with only the `screenshots:write` scope.
+
+It does nothing unless you pass `enabled: true` **and** the build is a development build
+(`process.env.NODE_ENV === 'development'`, which Vite, webpack and Next.js write into the code). A production
+build, or one without `NODE_ENV`, never captures or sends, even with `enabled: true`. Still, load it behind your
+bundler's development check, so the module and the token are dropped from production bundles, and keep the
+token in a local development file that is never committed (`.env.development.local`):
+
+```js
+if (import.meta.env.DEV) {
+    const { createScreenshotCollector } =
+        await import('locally-js/screenshots');
+    const { toBlob } = await import('html-to-image'); // or any function that returns a PNG, JPEG or WebP Blob
+
+    const collector = createScreenshotCollector({
+        enabled: true,
+        url: 'http://localhost:8000',
+        project: 'checkout',
+        token: import.meta.env.VITE_LOCALLY_SCREENSHOT_TOKEN,
+        capture: toBlob,
+    });
+
+    window.captureLocally = () =>
+        collector.capture(document.querySelector('[data-locally-surface]'));
+}
+```
+
+Mark what may be captured and which keys it shows:
+
+```jsx
+<main data-locally-surface>
+    <button data-locally-key="checkout:button.pay">
+        {t('checkout:button.pay')}
+    </button>
+</main>
+```
+
+- Only an element with `data-locally-surface` is captured; anything else throws. A surface with a password field
+  is never captured. Do not mark screens that show personal or customer data.
+- The keys are the visible `data-locally-key` elements inside it, in `namespace:key` form, at most 20. One
+  capture is sent once per key; `capture()` resolves to `{ keys, uploaded, failed }` and reports failed uploads
+  instead of throwing.
+- The image must be PNG, JPEG or WebP and at most 5 MB, as for uploads in the web app. Pass `branch` to attach to
+  a branch's keys.
 
 ## Develop
 

@@ -163,4 +163,128 @@ class ReviewTest extends TestCase
 
         $this->approve($key, 'en', 1)->assertSessionHasErrors('value');
     }
+
+    /**
+     * @param  list<array{key: string, locale: string, version: int}>  $rows
+     */
+    private function reviewSelected(string $decision, array $rows, ?User $as = null)
+    {
+        return $this->actingAs($as ?? $this->owner)->post(route('translations.review-selected', [
+            'current_team' => $this->owner->currentTeam->slug,
+            'project' => $this->project->slug,
+        ]), ['decision' => $decision, 'rows' => $rows]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function statuses($response): array
+    {
+        $all = $response->getSession()->get('inertia.flash_data')['reviewResults'] ?? [];
+        // A duplicate shares its key and locale with the row that was applied; it is asserted on its own.
+        $results = array_values(array_filter($all, fn (array $result) => $result['status'] !== 'duplicate'));
+
+        return array_combine(
+            array_map(fn (array $result) => $result['key'].'|'.$result['locale'], $results),
+            array_column($results, 'status'),
+        ) + ['count' => (string) count($all)];
+    }
+
+    public function test_selected_rows_are_approved_with_a_result_per_row()
+    {
+        $valid = $this->translated('pay', 'Pay', 'pt-BR', 'Pagar');
+        $stale = $this->translated('cancel', 'Cancel', 'pt-BR', 'Cancelar');
+        app(SaveTranslation::class)->handle($this->project, $stale, 'pt-BR', 'Cancelar já', 1, Actor::user($this->member));
+        $other = app(CreateProject::class)->handle($this->owner->currentTeam, 'Other', 'en', ['pt-BR'], Actor::user($this->owner));
+        $foreign = app(CreateKey::class)->handle($other, 'common', 'foreign', null, 'Foreign', Actor::user($this->owner));
+        $foreign = app(SaveTranslation::class)->handle($other, $foreign, 'pt-BR', 'Estrangeiro', null, Actor::user($this->owner));
+        $events = AuditEvent::count();
+
+        $response = $this->reviewSelected('approve', [
+            ['key' => $valid->id, 'locale' => 'pt-BR', 'version' => 1],
+            ['key' => $stale->id, 'locale' => 'pt-BR', 'version' => 1],
+            ['key' => $valid->id, 'locale' => 'pt-BR', 'version' => 1],
+            ['key' => $foreign->id, 'locale' => 'pt-BR', 'version' => 1],
+            ['key' => $valid->id, 'locale' => 'en', 'version' => 1],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame([
+            $valid->id.'|pt-BR' => 'approved',
+            $stale->id.'|pt-BR' => 'conflict',
+            $foreign->id.'|pt-BR' => 'not_found',
+            $valid->id.'|en' => 'invalid',
+            'count' => '5',
+        ], $this->statuses($response));
+        $this->assertContains('duplicate', array_column($response->getSession()->get('inertia.flash_data')['reviewResults'], 'status'));
+
+        // The valid row changed once, with one event; the others did not change.
+        $this->assertSame(['approved', 2], [$valid->fresh()->translation('pt-BR')['state'], $valid->fresh()->translation('pt-BR')['version']]);
+        $this->assertSame(['draft', 2], [$stale->fresh()->translation('pt-BR')['state'], $stale->fresh()->translation('pt-BR')['version']]);
+        $this->assertSame('draft', $foreign->fresh()->translation('pt-BR')['state']);
+        $this->assertSame($events + 1, AuditEvent::count());
+        $this->assertSame(1, AuditEvent::where('subject.id', $valid->id)->where('action', 'translation.state_changed')->count());
+
+        // Retrying the failed row with its current version works.
+        $this->assertSame('approved', $this->statuses($this->reviewSelected('approve', [
+            ['key' => $stale->id, 'locale' => 'pt-BR', 'version' => 2],
+        ]))[$stale->id.'|pt-BR']);
+    }
+
+    public function test_returned_rows_keep_their_text_and_leave_the_queue_until_edited()
+    {
+        $draft = $this->translated('pay', 'Pay', 'pt-BR', 'Pagar');
+        $reviewed = app(MarkReviewed::class)->handle($this->project, $this->translated('go', 'Go', 'pt-BR', 'Ir'), 'pt-BR', 1, Actor::user($this->member));
+
+        $response = $this->reviewSelected('return', [
+            ['key' => $draft->id, 'locale' => 'pt-BR', 'version' => 1],
+            ['key' => $reviewed->id, 'locale' => 'pt-BR', 'version' => 2],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame([$draft->id.'|pt-BR' => 'returned', $reviewed->id.'|pt-BR' => 'returned', 'count' => '2'], $this->statuses($response));
+        $translation = $reviewed->fresh()->translation('pt-BR');
+        $this->assertSame(['Ir', 'draft', 3, $this->owner->id], [$translation['value'], $translation['state'], $translation['version'], $translation['returned_by']]);
+        $event = AuditEvent::where('subject.id', $reviewed->id)->where('action', 'translation.state_changed')->where('subject_version', 3)->sole();
+        $this->assertSame(['state' => ['before' => 'reviewed', 'after' => 'draft'], 'returned' => ['before' => false, 'after' => true]], $event->changes);
+        $this->assertSame(1, AuditEvent::where('subject.id', $draft->id)->where('action', 'translation.state_changed')->count());
+
+        $this->queue('pt-BR')->assertInertia(fn (Assert $page) => $page->has('keys.data', 0)->where('counts.pt-BR', 0));
+
+        // Returning again is stale: it already left the queue.
+        $this->assertSame('conflict', $this->statuses($this->reviewSelected('return', [
+            ['key' => $draft->id, 'locale' => 'pt-BR', 'version' => 2],
+        ]))[$draft->id.'|pt-BR']);
+
+        // The translator's correction clears the marker and brings it back.
+        app(SaveTranslation::class)->handle($this->project, $draft->fresh(), 'pt-BR', 'Pagar agora', 2, Actor::user($this->member));
+        $this->assertArrayNotHasKey('returned_at', $draft->fresh()->translation('pt-BR'));
+        $this->queue('pt-BR')->assertInertia(fn (Assert $page) => $page->has('keys.data', 1));
+    }
+
+    public function test_an_approval_clears_an_earlier_return()
+    {
+        $key = $this->translated('pay', 'Pay', 'pt-BR', 'Pagar');
+        $this->reviewSelected('return', [['key' => $key->id, 'locale' => 'pt-BR', 'version' => 1]]);
+
+        $this->approve($key, 'pt-BR', 2)->assertSessionHasNoErrors();
+
+        $translation = $key->fresh()->translation('pt-BR');
+        $this->assertSame('approved', $translation['state']);
+        $this->assertArrayNotHasKey('returned_at', $translation);
+    }
+
+    public function test_members_cannot_review_selected_rows()
+    {
+        $key = $this->translated('pay', 'Pay', 'pt-BR', 'Pagar');
+
+        $this->reviewSelected('approve', [['key' => $key->id, 'locale' => 'pt-BR', 'version' => 1]], $this->member)->assertForbidden();
+        $this->reviewSelected('return', [['key' => $key->id, 'locale' => 'pt-BR', 'version' => 1]], $this->member)->assertForbidden();
+
+        $this->assertSame(['draft', 1], [$key->fresh()->translation('pt-BR')['state'], $key->fresh()->translation('pt-BR')['version']]);
+    }
+
+    public function test_the_selection_is_validated()
+    {
+        $this->reviewSelected('publish', [])->assertSessionHasErrors(['decision', 'rows']);
+        $this->reviewSelected('approve', [['key' => 'x', 'locale' => 'pt-BR']])->assertSessionHasErrors('rows.0.version');
+    }
 }

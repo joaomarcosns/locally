@@ -31,7 +31,7 @@ class DocsTest extends TestCase
     {
         $html = DeveloperDocs::render('errors')['html'];
 
-        foreach (['bad-request', 'unauthenticated', 'forbidden', 'not-found', 'method-not-allowed', 'key-exists', 'version-conflict', 'payload-too-large', 'validation-failed', 'too-many-requests', 'server-error'] as $type) {
+        foreach (['bad-request', 'unauthenticated', 'forbidden', 'not-found', 'method-not-allowed', 'key-exists', 'version-conflict', 'merge-conflict', 'payload-too-large', 'validation-failed', 'too-many-requests', 'server-error'] as $type) {
             $this->assertStringContainsString("id=\"{$type}\"", $html);
         }
     }

@@ -5,7 +5,9 @@ namespace Tests\Feature\Projects;
 use App\Actions\Notifications\SendReviewDigests;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Translations\CreateKey;
+use App\Actions\Webhooks\ConnectSlack;
 use App\Actions\Webhooks\CreateWebhook;
+use App\Actions\Webhooks\DeleteWebhook;
 use App\Audit\Actor;
 use App\Enums\TeamRole;
 use App\Jobs\DeliverWebhook;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
+use RuntimeException;
 use Tests\RefreshMongoDatabase;
 use Tests\TestCase;
 
@@ -160,5 +163,174 @@ class WebhookTest extends TestCase
         Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->url(), '169.254.169.254'));
         $delivery = WebhookDelivery::where('webhook_id', $webhook->id)->sole();
         $this->assertSame([false, 302, 'HTTP 302'], [$delivery->succeeded, $delivery->response_status, $delivery->error]);
+    }
+
+    private const SLACK_HOOK = 'https://hooks.slack.com/services/T0001/B0002/s3cr3tT0k3n';
+
+    private function connectSlack(array $events = ['key']): Webhook
+    {
+        return app(ConnectSlack::class)->handle($this->project, self::SLACK_HOOK, 'translations', $events, Actor::user($this->owner));
+    }
+
+    /** @return array<string, mixed> an event as AuditRecorder queues it */
+    private function slackPayload(array $overrides = []): array
+    {
+        return [
+            'id' => 'evt-1',
+            'action' => 'key.created',
+            'occurred_at' => '2027-01-01T08:00:00Z',
+            'project_id' => $this->project->id,
+            'actor' => ['type' => 'user', 'display' => 'Ana'],
+            'subject' => ['type' => 'translation_key', 'id' => 'k1', 'label' => 'checkout:pay'],
+            'changes' => (object) [],
+            ...$overrides,
+        ];
+    }
+
+    private function assertNoSlackSecret(string $text): void
+    {
+        // The credential is the path; the host alone also appears in help text.
+        $this->assertStringNotContainsString('T0001/B0002/s3cr3tT0k3n', $text);
+        $this->assertStringNotContainsString('s3cr3tT0k3n', $text);
+    }
+
+    public function test_owners_connect_a_slack_channel_whose_address_never_reaches_the_page_session_or_audit_log()
+    {
+        $member = User::factory()->create();
+        $this->owner->currentTeam->addMember($member, TeamRole::Member);
+        $body = ['type' => 'slack', 'channel' => '#translations', 'slack_url' => self::SLACK_HOOK, 'events' => ['key', 'translation']];
+
+        $this->actingAs($member)->post(route('webhooks.store', $this->params()), $body)->assertForbidden();
+
+        // Only Slack's own incoming webhook host is accepted, and a rejected address is not kept in the session.
+        $this->actingAs($this->owner)->post(route('webhooks.store', $this->params()), [...$body, 'slack_url' => 'https://169.254.169.254/services/x'])
+            ->assertSessionHasErrors('slack_url');
+        $this->assertNull(session()->getOldInput('slack_url'));
+        $this->assertSame(0, Webhook::count());
+
+        $this->post(route('webhooks.store', $this->params()), $body)->assertSessionHasNoErrors();
+
+        $webhook = Webhook::sole();
+        $this->assertSame(['slack', '#translations', null, ['key', 'translation']], [$webhook->type, $webhook->channel, $webhook->url, $webhook->events]);
+        $this->assertSame(self::SLACK_HOOK, $webhook->secret);
+        $this->assertNoSlackSecret((string) DB::connection('mongodb')->getCollection('webhooks')->findOne()['secret']);
+
+        $page = $this->get(route('projects.webhooks', $this->params()))
+            ->assertInertia(fn ($page) => $page->where('webhooks.0.type', 'slack')->where('webhooks.0.label', 'Slack #translations')->where('webhooks.0.url', null));
+        $this->assertNoSlackSecret($page->getContent());
+
+        $this->delete(route('webhooks.destroy', [...$this->params(), 'webhook' => $webhook->id]))->assertSessionHasNoErrors();
+        $this->assertSame(0, Webhook::count());
+
+        $audit = AuditEvent::whereIn('action', ['webhook.created', 'webhook.deleted'])->get();
+        $this->assertCount(2, $audit);
+        $this->assertSame(['Slack #translations', 'Slack #translations'], $audit->pluck('subject.label')->all());
+        $this->assertSame(['before' => null, 'after' => '#translations'], $audit->firstWhere('action', 'webhook.created')->changes['channel']);
+        $this->assertNoSlackSecret(json_encode($audit->toArray()));
+    }
+
+    public function test_slack_gets_a_message_for_selected_groups_only_while_generic_payloads_stay_unchanged()
+    {
+        Http::fake(['hooks.slack.com/*' => Http::response('ok'), 'example.com/*' => Http::response()]);
+        $this->connectSlack(['key']);
+        app(CreateWebhook::class)->handle($this->project, 'https://example.com/hook', ['key'], Actor::user($this->owner));
+
+        app(CreateKey::class)->handle($this->project, 'checkout', 'pay', null, 'Pay', Actor::user($this->owner), ['pt-BR' => 'Pagar']);
+
+        // key.created to each; the translation.updated of the same save is a skipped group.
+        Http::assertSentCount(2);
+        $link = route('projects.show', [...$this->params(), 'search' => 'checkout:pay']);
+        Http::assertSent(fn (HttpRequest $request) => $request->url() === self::SLACK_HOOK
+            && ! $request->hasHeader('Locally-Signature')
+            && $request['text'] === "*Checkout* · `key.created` · <{$link}|checkout:pay> by {$this->owner->name}"
+            && $request['unfurl_links'] === false);
+        Http::assertSent(fn (HttpRequest $request) => $request->url() === 'https://example.com/hook'
+            && array_keys($request->data()) === ['id', 'action', 'occurred_at', 'project_id', 'actor', 'subject', 'changes']
+            && $request->hasHeader('Locally-Signature'));
+        Http::assertNotSent(fn (HttpRequest $request) => str_contains($request->body(), 'translation.updated'));
+    }
+
+    public function test_slack_messages_escape_text_and_link_translations_to_the_review_queue()
+    {
+        $message = DeliverWebhook::slackMessage($this->slackPayload([
+            'action' => 'translation.updated',
+            'actor' => ['type' => 'user', 'display' => 'Ana <@here>'],
+            'subject' => ['type' => 'translation_key', 'id' => 'k1', 'label' => 'a&b:<!channel>', 'locale' => 'pt-BR'],
+        ]), $this->project);
+
+        $review = route('projects.review', [...$this->params(), 'locale' => 'pt-BR']);
+        $this->assertSame("*Checkout* · `translation.updated` · <{$review}|a&amp;b:&lt;!channel&gt; (pt-BR)> by Ana &lt;@here&gt;", $message['text']);
+
+        $project = DeliverWebhook::slackMessage($this->slackPayload([
+            'action' => 'project.delivery_changed',
+            'subject' => ['type' => 'project', 'id' => $this->project->id, 'label' => 'Checkout'],
+        ]), $this->project);
+        $this->assertStringContainsString('<'.route('projects.show', $this->params()).'|Checkout>', $project['text']);
+    }
+
+    public function test_a_retried_slack_delivery_that_already_succeeded_is_not_sent_again()
+    {
+        Http::fake(['hooks.slack.com/*' => Http::response('ok')]);
+        $webhook = $this->connectSlack();
+
+        (new DeliverWebhook($webhook->id, $this->slackPayload()))->handle();
+        (new DeliverWebhook($webhook->id, $this->slackPayload()))->handle();
+
+        Http::assertSentCount(1);
+        $this->assertSame(1, WebhookDelivery::where('webhook_id', $webhook->id)->count());
+    }
+
+    public function test_slack_rate_limits_are_waited_out_as_slack_asks()
+    {
+        Http::fake(['hooks.slack.com/*' => Http::response('rate_limited', 429, ['Retry-After' => '17'])]);
+        $webhook = $this->connectSlack();
+
+        $job = (new DeliverWebhook($webhook->id, $this->slackPayload()))->withFakeQueueInteractions();
+        $job->handle();
+
+        $job->assertReleased(17);
+        $delivery = WebhookDelivery::where('webhook_id', $webhook->id)->sole();
+        $this->assertSame([false, 429, 'HTTP 429'], [$delivery->succeeded, $delivery->response_status, $delivery->error]);
+    }
+
+    public function test_a_disconnected_slack_channel_gets_nothing_more()
+    {
+        Http::fake(['hooks.slack.com/*' => Http::response('no_service', 404)]);
+        $webhook = $this->connectSlack();
+
+        // Removed in Slack: failed at once instead of retried four more times.
+        $job = (new DeliverWebhook($webhook->id, $this->slackPayload()))->withFakeQueueInteractions();
+        $job->handle();
+        $job->assertFailed();
+        $this->assertNoSlackSecret($job->job->failedWith->getMessage());
+
+        // Disconnected here: a delivery still in the queue sends nothing.
+        app(DeleteWebhook::class)->handle($this->project, $webhook, Actor::user($this->owner));
+        (new DeliverWebhook($webhook->id, $this->slackPayload(['id' => 'evt-2'])))->handle();
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_failed_slack_deliveries_are_retried_and_logged_without_the_address()
+    {
+        $calls = 0;
+        // The default failed-connection message quotes the full address, as Guzzle's does.
+        Http::fake(['hooks.slack.com/*' => function (HttpRequest $request) use (&$calls) {
+            return ++$calls === 1 ? Http::response('oops', 500) : Http::failedConnection()($request);
+        }]);
+        $webhook = $this->connectSlack();
+
+        foreach (['evt-1', 'evt-2'] as $id) {
+            try {
+                (new DeliverWebhook($webhook->id, $this->slackPayload(['id' => $id])))->handle();
+                $this->fail('The failed delivery should be retried.');
+            } catch (RuntimeException $exception) {
+                $this->assertNoSlackSecret($exception->getMessage());
+            }
+        }
+
+        $deliveries = WebhookDelivery::where('webhook_id', $webhook->id)->orderBy('event_id')->get();
+        $this->assertSame([[500, 'HTTP 500'], [null, 'Connection failed']], $deliveries->map(fn ($d) => [$d->response_status, $d->error])->all());
+        $this->assertNoSlackSecret(json_encode($deliveries->toArray()));
     }
 }

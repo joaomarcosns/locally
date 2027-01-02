@@ -23,6 +23,8 @@ class ProjectResource extends JsonResource
             'base_locale' => $this->base_locale,
             'locales' => $this->locales,
             'require_review' => $this->requiresReview(),
+            // Object, not list, when empty: "pt-PT" => "pt-BR".
+            'fallback_locales' => (object) $this->fallbackLocales(),
             'version' => $this->version,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

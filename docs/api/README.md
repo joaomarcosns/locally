@@ -1,8 +1,7 @@
 # Locally API
 
-**Implemented**, except where a section says **Planned**: changing a key's `description`, `tags`, or
-`max_length` after it is created. This document is the
-contract the implementation must meet.
+**Implemented**, except where a section says **Planned**. This document is the contract the implementation
+must meet.
 
 ## Reference
 
@@ -46,12 +45,13 @@ token cannot be used to discover which projects exist.
 
 ### Scopes
 
-| Scope                | Allows                                                                            |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `translations:read`  | Read project info, keys, translations; export.                                    |
-| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.    |
-| `keys:delete`        | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
-| `audit:read`         | Read the project's audit events.                                                  |
+| Scope                | Allows                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `translations:read`  | Read project info, keys, translations; export.                                                     |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.                     |
+| `keys:delete`        | Delete and restore keys; delete branches. Separate so CI tokens cannot remove content by accident. |
+| `audit:read`         | Read the project's audit events.                                                                   |
+| `screenshots:write`  | Attach screenshots to keys. For the JS SDK's development collector; nothing else.                  |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -108,7 +108,7 @@ Scope: `translations:read`. This is the endpoint apps and build steps call.
 | `format`        | `json`                                                                               | `json` (nested by namespace and dots), `json-flat` (`"checkout:button.pay": "..."`), `android-xml`, `apple-strings`, `xliff`, `arb` (Flutter, getter names with the key in `@name.x-locally-key`), `po` (gettext, key in `msgctxt`, base text in `msgid`). |
 | `states`        | `approved,outdated` (plus `reviewed,draft` when the project does not require review) | Comma-separated states to include.                                                                                                                                                                                                                         |
 | `namespace`     | all                                                                                  | Restrict to one namespace.                                                                                                                                                                                                                                 |
-| `fallback`      | `true`                                                                               | Fill missing values from the project's fallback locale.                                                                                                                                                                                                    |
+| `fallback`      | `true`                                                                               | Fill missing values from the language's fallback languages (project settings), then the base text. `false` leaves them out.                                                                                                                                |
 
 Response with `format=json`:
 
@@ -125,10 +125,16 @@ Response with `format=json`:
 
 `outdated` values (the source changed after approval) are exported by default: an older translation beats
 none while someone reviews it. So the default `states` are `approved,outdated`, plus `reviewed,draft` when the project
-does not require review. The fallback is the base text, which is always approved.
+does not require review. A missing value takes the first text in those states along the language's fallback
+languages (for example `pt-PT` → `pt-BR`), then the base text, which is always approved.
 
 The response carries an `ETag`. Send it back as `If-None-Match` and Locally answers `304 Not Modified` with
 no body when nothing changed. Polling clients must do this.
+
+`apple-strings` applies each key's iOS length limit, `android-xml` the Android one, and `json`/`json-flat` the
+web one (a platform without its own limit uses `max_length`). Texts over the limit are exported unchanged and
+reported in `X-Locally-Length-Violations` (count) and `X-Locally-Length-Violation-Keys` (the first 50 keys,
+comma-separated). Other formats report none.
 
 ### List keys
 
@@ -146,6 +152,7 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
 | `state`         | `locale:state`, for example `pt-BR:outdated`.                           |
 | `updated_since` | ISO 8601 time; returns keys changed after it. Use for incremental sync. |
 | `q`             | Search in key, description, and values.                                 |
+| `branch`        | List the keys of this [branch](#branches) instead of main.              |
 
 ```json
 {
@@ -154,8 +161,10 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
             "id": "checkout:button.pay",
             "namespace": "checkout",
             "key": "button.pay",
+            "branch": "main",
             "description": "Primary button on the payment step.",
             "max_length": 20,
+            "length_limits": { "ios": 16 },
             "tags": ["mobile", "critical"],
             "version": 3,
             "translations": {
@@ -178,6 +187,80 @@ Scope: `translations:read`. Cursor-paginated; see [pagination](#pagination).
     "next_cursor": "eyJpZCI6IjY2NWYxYzJlOWIxZThhM2Q0YzJhMDMwMCJ9"
 }
 ```
+
+### Branches
+
+Every key endpoint (list, get, create, update, translations, state, delete, restore) and the import take an
+optional `branch`, as a query parameter or a body field. A branch is a name of 1 to 100 letters, numbers, `.`, `/`,
+`-` and `_`, starting with a letter or number, such as `feature/login`; any other name is a `422`. Without
+`branch`, or with `branch=main`, requests work on main as they always have, so clients written before branches
+keep working.
+
+A branch holds only the keys created on it, apart from main and from other branches: the same `namespace:key` can
+exist on main and on each branch, each with its own versions. A key on another branch is not found (`404`). Keys
+report their `branch` (`main` for main). Branch keys never reach the export, the delivery link, releases, the
+review queue, translation memory or webhooks until the branch is merged into main. See
+[data model: branches](../architecture/data-model.md#branches).
+
+```
+GET    /projects/{project}/branches                     translations:read
+GET    /projects/{project}/branches/merge?branch=…      translations:read
+POST   /projects/{project}/branches/merge               translations:write
+DELETE /projects/{project}/branches?branch=…            keys:delete
+```
+
+`GET /branches` lists the branches that hold keys: `{"data": [{"name": "feature/login", "keys": 3}]}`.
+
+`GET /branches/merge` previews a merge and saves nothing. Each branch key is compared with main: `created` (main
+has no such key), `updated`, `unchanged` (main already has the same texts), or `conflict`. Per text, the branch
+value is compared with main's current value and with the main version the branch key started from: a text main
+did not change since then is `updated`; one main changed too is a `conflict`. `version` is main's current
+version of that text (`null` when main has none). A branch without keys is `404`.
+
+```json
+{
+    "data": {
+        "branch": "feature/login",
+        "counts": { "created": 0, "updated": 0, "unchanged": 0, "conflict": 1 },
+        "keys": [
+            {
+                "key": "checkout:pay",
+                "change": "conflict",
+                "translations": [
+                    {
+                        "locale": "en",
+                        "change": "conflict",
+                        "branch": "Pay now",
+                        "main": "Pay today",
+                        "version": 2
+                    },
+                    {
+                        "locale": "pt-BR",
+                        "change": "updated",
+                        "branch": "Pagar agora",
+                        "main": "Pagar",
+                        "version": 1
+                    }
+                ]
+            }
+        ]
+    }
+}
+```
+
+`POST /branches/merge` takes `branch`, optional `keys` (the `namespace:key` ids to merge; all when absent) and
+`choices`, one per conflict: `{"key": "checkout:pay", "locale": "en", "choice": "main", "version": 2}`, where
+`choice` is `branch` (replace main's text) or `main` (keep it) and `version` is the one the preview showed. When a
+selected conflict has no choice, or main changed it again since the preview, the response is `409`
+([`merge-conflict`](../guides/errors.md#merge-conflict)) with the current `conflicts`, and nothing is merged.
+Otherwise each key is published on its own: new keys are created on main (the base text approved, the others as
+drafts for review), changed texts are saved version-checked, then the key leaves the branch with a `key.merged`
+event. The response lists `merged` and `conflicts`: keys main changed during the merge, which stay on the branch
+for another preview. Running a merge again after an interruption finishes it.
+
+`DELETE /branches?branch=…` discards the branch's keys and import baselines and returns `{"data": {"deleted": 3}}`;
+main and other branches are untouched, and one `branch.deleted` event lists the discarded keys. Main can be
+neither merged nor deleted: `branch=main` or no `branch` is a `422`.
 
 ### Get one key
 
@@ -207,6 +290,35 @@ Scope: `translations:write`.
 ```
 
 Returns `201` with the key. Returns `409` if the key already exists; use the update endpoint instead.
+
+### Update a key's metadata
+
+```
+PATCH /projects/{project}/keys/{namespace:key}
+```
+
+Scope: `translations:write`.
+
+```json
+{
+    "description": "Shown after a failed payment.",
+    "tags": ["mobile", "critical"],
+    "expected_version": 3
+}
+```
+
+Changes the key's `description` (up to 1000 characters), `max_length` (1 to 10000), `length_limits`, and `tags`
+(up to 20, lowercase letters, digits, `-` and `_`; duplicates are dropped). `length_limits` is an object with
+optional `ios`, `android`, and `web` limits (1 to 10000); it replaces every platform limit, and a platform
+without one uses `max_length`. A field you leave out keeps its value; `null`
+clears it (`tags: null` is the same as `[]`). `expected_version` is required: it is the key's top-level
+`version`, not a translation's. Texts and their states are never touched.
+
+- `200` with the updated key; its `version` goes up by one and the change is recorded as `key.updated` in the
+  audit log, with your token as the actor.
+- `409` (`version-conflict`) with the current key under `current` when someone changed the key first. Nothing
+  is written; re-read, decide, and retry.
+- `422` with `errors` per field for invalid values or a missing `expected_version`.
 
 ### Update a translation
 
@@ -262,6 +374,14 @@ Scope: `translations:write`. Multipart upload with `file`, `locale`, `format` (s
 | `add_missing` | Creates keys and fills empty values. Never overwrites. Safe default for CI. |
 | `overwrite`   | Also replaces existing values. Each replaced value is audited.              |
 
+With `overwrite`, a text changed both in Locally and in the file since that file's last import (same file name)
+is a conflict. The API cannot choose a side, so it rejects the row (it appears in `rejected_rows`) and keeps
+Locally's text; resolve it from the import page in the web app. A text only Locally changed is kept. See
+[import baselines](../architecture/data-model.md#import_baselines).
+
+With `branch`, the file is compared with and written to that [branch](#branches)'s keys and baselines only;
+the import reports its `branch`.
+
 Imports run in the background. The response is `202` with an import id:
 
 ```json
@@ -292,6 +412,22 @@ one, under the same id so its history continues. Texts in languages the project 
 `restore` returns `201` with the key, `404` if the key was never deleted, or `409` (`key-exists`) if a key with
 that name exists again. Owners and admins can also restore a key from the project's activity page.
 
+### Attach a screenshot
+
+```
+POST /projects/{project}/keys/{namespace:key}/screenshots
+```
+
+Scope: `screenshots:write`. Multipart upload with `screenshot` (PNG, JPEG or WebP, up to 5 MB; no SVG) and an
+optional `branch`. Returns `201` with `{"data": {"id", "name", "mime", "size", "created_at"}}`. The picture is
+stored like one added in the web app: on the private screenshots disk, at most 10 per key, in the key's side
+panel, audited as `key.screenshot_added` with the token as actor. A key of another project or another branch is
+`404`; a missing, non-image or oversized file, or an eleventh screenshot, is `422`.
+
+[`locally-js/screenshots`](../../packages/js/README.md#development-screenshots) calls this once per key it sees
+on a captured surface, only in development builds. Use a token with only this scope, kept in a local development
+environment file.
+
 ### Delivery link
 
 ```http
@@ -301,7 +437,8 @@ GET /api/v1/delivery/{delivery_key}/{locale}
 No token. For apps that fetch translations at runtime (over the air) instead of shipping them in the build.
 Owners and admins turn the link on in project settings → Delivery link, and can replace or turn off the key
 there at any time. It returns the nested JSON of the export, with approved and outdated texts only (both were
-approved by a reviewer) and the base text where a language has none. Responses are cached for 60 seconds, send
+approved by a reviewer); where a language has none, the approved text of its fallback languages, then the base
+text. Responses are cached for 60 seconds, send
 `ETag` and `Access-Control-Allow-Origin: *`, and answer `If-None-Match` with `304`. An unknown key or language
 returns `404`. Limited to 300 requests a minute per IP.
 
@@ -386,6 +523,29 @@ Agents use the same API and tokens as any other client. Additional rules:
 - **On `409`, stop and re-read.** Someone else edited the string. Do not overwrite a person's change to make
   your write succeed.
 - **Prefer `add_missing` imports** over `overwrite` when filling many strings at once.
+
+## Figma plugin
+
+**Implemented.** The [Figma plugin](../../packages/figma/README.md) is a client of the endpoints above, with a
+project token scoped to `translations:read` and `translations:write`; there is no Figma-specific endpoint.
+
+| Step                      | Call                                                                                                                 |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Preview the import        | `GET /projects/{project}` for the base language, then `GET /keys/{namespace:key}` per layer (`404`: create it).      |
+| Import a new layer        | `POST /keys` with `translations.<base locale>` and `tags: ["figma"]`. A `409` means it exists: the plugin re-reads.  |
+| Import a changed layer    | `PUT /keys/{key}/translations/{base locale}` with the version read in the preview. A `409` is reported, not retried. |
+| Preview a language's copy | `GET /locales/{locale}/translations?format=json-flat&fallback=false`, so absent translations stay absent.            |
+
+Decisions for RF-17:
+
+- Repeated labels in one import share a key, and a layer maps to `<namespace>:<slug of its text>`, with a suffix
+  when that key holds another text. The layer-to-key map is stored on the Figma document, not on the layers, so
+  the original frame is never written to.
+- Copies use approved texts only (`approved` and `outdated` by default), and a layer without one keeps its base
+  text. Applying a language again replaces its copy.
+- The plugin interface is English only: Figma gives plugins no interface language to follow.
+- Cross-origin calls work with the default CORS settings (`api/*`, any origin): Figma plugins send requests from
+  the origin `null`, with the token in the `Authorization` header and no cookies.
 
 ## Example: CI pipeline
 

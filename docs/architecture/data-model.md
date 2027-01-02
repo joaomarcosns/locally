@@ -49,13 +49,15 @@ erDiagram
 | `translation_keys`                | New         | One document per key, with every locale's translation embedded.                                                                                |
 | `api_tokens`                      | Implemented | Hashed project-scoped tokens with scopes.                                                                                                      |
 | `imports`                         | Implemented | One document per import job: status, counts, rejected rows.                                                                                    |
-| `webhooks`                        | Implemented | Project webhook URLs, event groups, and encrypted signing secrets. See [backend: webhooks](backend.md#webhooks).                               |
+| `import_baselines`                | Implemented | The last value each imported file brought per key and locale, for conflict checks. See [import baselines](#import_baselines).                  |
+| `webhooks`                        | Implemented | Project webhook URLs or Slack channels, event groups, and encrypted secrets. See [backend: webhooks](backend.md#webhooks).                     |
 | `glossary_terms`                  | Implemented | Project terms with their agreed translation per locale and a note. See [glossary](#glossary-and-translation-memory).                           |
 | `key_screenshots`                 | Implemented | Pictures of where a key's text appears. See [screenshots](#screenshots).                                                                       |
 | `key_comments`                    | Implemented | Questions and answers on a key, with @mentions. See [comments](#comments).                                                                     |
 | `releases`                        | Implemented | One document per frozen version of the delivery link. See [releases](#releases).                                                               |
 | `release_files`                   | Implemented | The JSON of one language in one release. See [releases](#releases).                                                                            |
 | `webhook_deliveries`              | Implemented | One document per webhook delivery attempt, removed after 30 days. See [backend: webhooks](backend.md#webhooks).                                |
+| `github_connections`              | Implemented | A project's GitHub repository, base branch and file layout, with its pull request. See [backend: GitHub](backend.md#github-pull-requests).     |
 | `audit_events`                    | New         | Insert-only change log. See [audit log](audit.md).                                                                                             |
 | `sessions`, `jobs`, `failed_jobs` | Framework   | Laravel infrastructure, stored in MongoDB. The cache is in Redis.                                                                              |
 
@@ -104,8 +106,7 @@ Per-project grants can come later on top of team roles.
 
 ### `projects`
 
-**Implemented**, except `settings.fallback_locale`, which is still planned. Foreign keys are hex strings, as
-in `team_members`.
+**Implemented.** Foreign keys are hex strings, as in `team_members`.
 
 ```json
 {
@@ -117,7 +118,7 @@ in `team_members`.
     "locales": ["en", "pt-BR", "es"],
     "settings": {
         "require_review": true,
-        "fallback_locale": "en"
+        "fallback_locales": { "pt-PT": "pt-BR" }
     },
     "locale_access": { "665f1c2e9b1e8a3d4c2a0101": ["pt-BR"] },
     "version": 3,
@@ -133,6 +134,20 @@ audited as `project.locale_access_changed` with the member as subject) and enfor
 `ProjectPolicy::translate` on every web save, including the base text and the New key dialog. API tokens
 belong to the project and are not limited by it.
 
+`settings.fallback_locales` maps a language to the language it falls back to (absent or `{}` for none). A
+language without an edge falls back to the base language, as before. **Decision:** edges are per language and
+may chain (`pt-AO` → `pt-PT` → `pt-BR`), always ending at the base language; the base language has none. Owners
+and admins set them in project settings → Fallback languages (`SetFallbackLocales`, version-checked, audited as
+`project.fallbacks_changed`); unknown languages, the base language, self-links and cycles are rejected.
+`Project::resolveText` is the one resolver: a language's own text when its state is exported, else the first
+language on its chain whose text is, else the base text. Export, the delivery link and new releases all use it
+through `ExportTranslations`, so a draft is never exposed through a fallback. Nothing is copied: progress counts
+and the `missing` filter still count the language's own texts, and the editor shows the fallback text and its
+language next to the empty cell (the base text is not repeated there). Saving the edges purges the delivery link's
+cache for every language; existing releases keep the texts they froze. A removed language stops a chain until it is
+added again. The SDKs take the same map as `fallbackLocales`, for offline starts only: the link already fills the
+texts.
+
 `delivery_key` (`dlv_…`, absent when off) is the public key of the project's delivery link
 (`GET /api/v1/delivery/{key}/{locale}`). **Decision:** it is stored in plain text with a unique sparse index,
 unlike API tokens, because it is meant to ship inside apps and only reads approved texts. Owners and admins turn
@@ -144,7 +159,7 @@ it on, replace it, or turn it off in project settings (`SetDelivery`, version-ch
 A release freezes what the delivery link serves at one moment, so an app can ask for `?release=v2.3` and keep
 those texts while the project goes on changing. `releases` holds one document per release (`project_id`,
 `name`, `locales`, `keys`, `created_by` as the user's name, `created_at`) and `release_files` one per language,
-with `body` holding the exact JSON the link returns (approved and outdated texts, base text as fallback), so
+with `body` holding the exact JSON the link returns (approved and outdated texts, then the fallback languages' and the base text where a language has none), so
 serving a version is one indexed read. Names are 1 to 40 letters, numbers, dots, dashes or underscores, unique per
 project; a project keeps at most 50 (`Release::MAX_PER_PROJECT`). Owners and admins create and delete them in
 project settings (`CreateRelease`, `DeleteRelease`, audited as `release.created` and `release.deleted`). Releases
@@ -165,7 +180,8 @@ Translation memory is the same endpoint's `memory`: up to five approved translat
 whose base text is the same or similar, in any of the team's projects with the same base language
 (`App\Support\TranslationMemory`). Similarity is 100 minus the edit distance as a share of the longer text,
 ignoring case; matches below 75% are left out, and each match shows its score. A translator with access to the
-language can use one with a click, which saves it as a draft. The lookup scans up to 20,000 approved keys
+language can use one with a click, which saves it as a draft. AI requests send up to three of them per language as examples; see
+[backend: translation memory in AI requests](backend.md#configuration). The lookup scans up to 20,000 approved keys
 without an index. **Open question:** a search index for teams beyond that.
 
 Removing a locale from `locales` hides its translations from exports but does not delete them. Deleting
@@ -187,6 +203,107 @@ removes the document instead of setting `deleted_at`; the `key.deleted` audit ev
 `max_length`, tags, and every translation, so `RestoreKey` can recreate it under the same `_id` (its history
 continues) and the unique index stays simple. Restored texts start again at version 1.
 
+**Implemented: branch isolation (RF-11).** <a id="branches"></a>A key can live on a translation branch: work that
+is not published yet, such as the keys of a feature branch in the product's repository. This part keeps branches
+apart; [merging and deleting](#branch-merge) a branch follows. **Decided:**
+
+- A branch is a name inside one project, stored on the key as `branch` (1 to 100 letters, numbers, `.`, `/`, `-`
+  and `_`, starting with a letter or number, so `feature/login` works). Main is no `branch` field at all (or
+  `null`), and `main` is accepted as its name. Keys from before branches are on main without being rewritten.
+- The unique index is `{ project_id, branch, namespace, key }`: the same `namespace:key` can exist once on main
+  and once on each branch, as separate documents with their own versions. A branch holds only the keys added on it,
+  not a copy of main.
+- `TranslationKey` has a global scope that reads main only. Every query that does not ask for a branch (the
+  editor and its search and namespace filter, review and bulk review, the review digest, export, releases and the
+  delivery link, translation memory, AI batches, project progress, comments, screenshots and key history) never
+  sees branch keys. Code that works on a branch calls `TranslationKey::onBranch($branch)`; the Actions that update
+  a key they were given (`SaveTranslation`, `UpdateKey`, `MarkReviewed`, `ApproveTranslation`) match it on its own
+  branch. Raw aggregations filter `branch: null` themselves.
+- The public API takes an optional `branch` (query or body field) on every key endpoint and on imports
+  (`docs/api/README.md#branches`). Without it a request works on main exactly as before. A key on another branch,
+  or on a branch when the request names main, is not found (`404`), for reads and writes alike. `KeyResource` and
+  the API `ImportResource` report `branch` (`main` for main).
+- Audit events of a branch key carry `subject.branch` (main events keep their old shape). `RestoreKey` brings a
+  deleted key back on the branch it was deleted from. Webhooks are not sent for events with a `subject.branch`:
+  branch work is unpublished. The progress dashboard leaves those events out; the audit log and activity feed
+  still list them.
+- An import on a branch (`imports.branch`) compares the file with that branch's keys and moves that branch's
+  baselines only, so the same file imported on main and on a branch never conflicts with itself.
+- Migration `2027_01_02_000001_scope_keys_by_branch` builds the new unique indexes on `translation_keys` and
+  `import_baselines` first, then drops the old ones if they are still there, so it can run again after a failure
+  and uniqueness holds at every step. Rolling back fails while a branch shares a key name with main.
+
+**Implemented: switching, merging and deleting branches (RF-11).** <a id="branch-merge"></a>`MergeBranch` and
+`DeleteBranch` (`app/Actions/Translations`) serve both the editor and the API (`docs/api/README.md#branches`),
+and the CLI calls the API, so all three agree. **Decided:**
+
+- A branch key records `base_versions`: main's translation versions (by locale) when `CreateKey` added it, or
+  `null` when main had no such key. It is the merge base.
+- The preview compares each branch text three ways. Main has no key: `created`. Main has no text in that locale:
+  `added`. Same text: `unchanged`. Main's version still equals the base: `updated` (the branch wins). Otherwise
+  main changed it too: `conflict`. Keys without a base (restored on a branch, or added before the base existed) treat
+  every differing text as a conflict. Texts only main has are kept; key metadata on main is kept, and a new
+  key takes the branch key's description, tags and `max_length`.
+- A merge publishes the selected keys (all by default). Every conflict of a selected key needs a choice, `branch`
+  or `main`, carrying the main version the preview showed; a missing or stale choice merges nothing
+  (`UnresolvedMergeConflicts`, API `409 merge-conflict`, editor validation error).
+- Each key is published on its own, not in one transaction for the whole branch: new keys go through `CreateKey`
+  (base text approved, others drafts, so they enter main's review queue) and changed texts through
+  `SaveTranslation` with main's version (target languages first, the base language last, because saving the base
+  outdates approved translations). Then one transaction records `key.merged` on the main key and removes the
+  branch key. A key whose main text changes between the check and the write stays on the branch and is reported.
+  An interrupted merge is finished by running it again: texts already written are `unchanged` the next time, so
+  only the removal is left. Main events of a merge (`key.created`, `translation.updated`, `key.merged`) reach
+  webhooks like any main change.
+- Deleting a branch removes its keys and its import baselines in one transaction with one `branch.deleted` event
+  that lists the discarded keys; main and other branches are never touched. Main can be neither merged nor
+  deleted. Comments, screenshots and history stay with the branch key's id; they do not follow a merged key to main.
+- The editor takes `?branch=` and shows only that branch's keys, with a switcher listing `main` and every branch
+  that holds keys (`TranslationKey::branchesIn`). Saves and new keys on that view go to the branch. Merging and
+  deleting are for people who can change the project, with a preview dialog for merges and a confirmation for
+  deletion. A branch starts with its first key, added through the API or a CLI `push --branch`.
+- The CLI takes `--branch` on `push` (import and metadata) and `scan`; `pull` reads main only and refuses it. New
+  commands: `branches`, `merge --branch <name>` (prints the preview; conflicts need `--prefer branch|main`;
+  `--dry-run` changes nothing) and `delete-branch --branch <name> --yes`.
+
+**Implemented: editor search.** <a id="editor-search"></a>The editor's search box uses one native MongoDB text index
+(`translation_keys_search`, migration `2026_12_27_000002_index_translation_keys_for_search`). **Decided:** a text
+index, not Atlas Search, so local development and self-hosted installs need no Atlas. It covers three fields
+only:
+
+- `key` and `description`, as stored.
+- `search_values`, a derived list of the translation texts in the project's current `locales`. Language codes,
+  states, authors, tags and namespaces are not searchable, and the texts of a removed language are not found
+  (they stay in `translations`). `TranslationKey::reindexSearch()` rebuilds it in one server-side update from the
+  stored translations, inside the caller's transaction: `CreateKey`, `SaveTranslation` (so the editor, imports,
+  AI batches and the API), `ApproveTranslation` when the reviewer corrects the text, `RestoreKey`, and
+  `UpdateProject` when languages are added or removed (the whole project). A deleted key leaves the index with its
+  document. The migration backfills existing keys.
+
+Matching is whole words, case- and accent-insensitive, with no stemming (`default_language: none`, since texts
+come in every language). The search combines with the state, tag and namespace filters and the project. Results
+are ranked by text score (a key name match weighs 10, a description 5, a text 1), then by `_id`, so tied keys
+keep one order. A search cursor holds the score, the ID and a hash of the filters (`TranslationKey::searchCursor`):
+a cursor from other filters, or an editor-order cursor, starts again at the first page. An empty or blank search
+lists keys in editor order.
+
+**Implemented: length limits per platform.** `length_limits` holds an optional positive limit for `ios`,
+`android`, and `web` (1 to 10000 characters each; absent or `null` when none is set). A platform without its
+own limit uses the legacy `max_length`, so keys from before stay as they were. **Decided:**
+
+- Length is counted in characters (code points, `mb_strlen`), not bytes; the editor counts the same way.
+- The editor warns (`too_long`) against the strictest limit that applies and names every platform that shares
+  it, so a tie (`ios` and `android` both 8) names both. `TranslationKeyResource` sends it as `length_limit`.
+- `UpdateKey` replaces the whole `length_limits` object when given one (all empty clears it) and keeps it when
+  the caller leaves it out, so a metadata patch that does not mention it never drops platform settings. The
+  change is part of `key.updated`, and `key.deleted` keeps it for `RestoreKey`.
+- Exports apply the limit of the format's platform (`TranslationFile::PLATFORMS`): `apple-strings` is `ios`,
+  `android-xml` is `android`, `json` and `json-flat` are `web`. XLIFF, ARB, and PO reach several platforms or
+  translators' tools, so no limit applies to them. A text over the limit is exported unchanged (never
+  truncated) and reported in the `X-Locally-Length-Violations` (count) and `X-Locally-Length-Violation-Keys`
+  (first 50 keys) headers of both the web download and `GET /api/v1/…/translations`. The delivery link and
+  releases do not report them.
+
 ```json
 {
     "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0300" },
@@ -196,6 +313,7 @@ continues) and the unique index stays simple. Restored texts start again at vers
     "description": "Primary button on the payment step. Max 20 characters.",
     "tags": ["mobile", "critical"],
     "max_length": 20,
+    "length_limits": { "ios": 16, "android": 18 },
     "translations": {
         "en": {
             "value": "Pay now",
@@ -226,7 +344,8 @@ continues) and the unique index stays simple. Restored texts start again at vers
 }
 ```
 
-The top-level `version` covers the key's own metadata (`description`, `tags`, `max_length`, rename). Each
+The top-level `version` covers the key's own metadata (`description`, `tags`, `max_length`, `length_limits`,
+rename). Each
 translation has its own `version`, so a pt-BR save never conflicts with an es save on the same key.
 
 **Key identity.** `namespace` is required; keys created without one go to `common`. Namespaces match
@@ -264,6 +383,8 @@ stateDiagram-v2
     [*] --> missing
     missing --> draft: value saved
     draft --> reviewed: reviewer accepts
+    reviewed --> draft: returned for correction
+    outdated --> draft: returned for correction
     reviewed --> approved: approver accepts
     draft --> draft: value edited
     reviewed --> draft: value edited
@@ -281,8 +402,21 @@ translation straight to `approved`. `reviewed` is an optional middle state that 
 **Implemented** (`ApproveTranslation`, permission `translation:review`). The review queue lists `draft`, `reviewed`,
 and `outdated` translations of one language, oldest first. Approving is version-checked like any save, and the
 reviewer may correct the text in the same step. An approved translation also stores `reviewed_by` and
-`reviewed_at`. There is no "send back" state: a reviewer who disagrees edits the text and approves it, or leaves
-it waiting.
+`reviewed_at`.
+
+**Implemented** (RF-12, `ApproveTranslation::handleMany`, `POST /{team}/projects/{project}/review`). Reviewers select
+rows on the current page and approve them or return them for correction in one request of at most 100 rows, each
+with its key, locale and version. Every row goes through the single-item path on its own, with its own version
+predicate, transaction and audit event, so a stale row never blocks the others. The response flashes
+`reviewResults`, one `{key, locale, status}` per row: `approved` or `returned`, or `conflict` (stale or no longer
+pending), `duplicate` (the same key and locale earlier in the request, not applied again), `not_found` (no such key
+in this project, including keys of other projects) or `invalid` (not a target language). The page shows the count
+and the reason on each failed row, and keeps the failed rows selected; a retry uses the versions the queue reloaded.
+
+**Decided:** returning is not a new state. A returned translation becomes `draft`, keeps its text, and stores
+`returned_by` and `returned_at`; the queue skips it until its translator saves it again, which replaces the
+translation and drops the marker. Approving also removes it. Returning records `translation.state_changed` with
+`returned` going from `false` to `true`. A reviewer who only wants to fix the text still edits and approves it.
 
 Base-locale text is the source, so saving it sets `approved`; target-locale saves set `draft`.
 
@@ -300,6 +434,15 @@ the project sees a key's screenshots in its side panel; people who can change th
 PNG, JPEG and WebP only (SVG can carry scripts), up to 5 MB each and 10 per key. Deleting a key keeps its
 screenshots, so restoring the key brings them back; the files of a key that is never restored, or of a deleted team, stay on disk.
 
+**Implemented.** API tokens with the `screenshots:write` scope attach screenshots through
+`POST /api/v1/projects/{project}/keys/{key}/screenshots`, with the same `AddKeyScreenshot`, checks and path.
+Decision (RF-16): an API upload stores the token's creator as `uploaded_by` and records the token as the audit
+actor. The JS SDK's collector (`locally-js/screenshots`) is the intended client: it is off unless `enabled: true`
+and the build is a development build (`process.env.NODE_ENV === 'development'`), so production builds and builds
+without `NODE_ENV` never capture or send. It captures only elements marked `data-locally-surface`, never one with
+a password field, and attaches the one capture to each visible `data-locally-key` on it (at most 20). The app
+supplies the capture function, so the SDK stays without dependencies.
+
 ### Comments
 
 **Implemented.** `key_comments` holds `{project_id, key_id, author_id, body, mentions}`. Anyone on the project
@@ -308,7 +451,15 @@ and people who can change the project remove them (`RemoveKeyComment`, `key.comm
 the team's members by name only, never their e-mail. A mention counts when the person was picked from that list,
 is on the team, is not the author, and `@Name` is still in the text; each one gets an e-mail with a link to the
 key, sent after the comment is saved. The audit events keep the comment's text, so removing a comment does not
-erase it from the log ([audit log](audit.md) is append-only). **Open question:** a way to turn mention e-mails off.
+erase it from the log ([audit log](audit.md) is append-only).
+
+**Implemented.** Each person can turn mention e-mails off, in profile settings next to the review digest or
+with the signed one-click link in every mention e-mail (`users.mention_emails = false`; a personal preference,
+so not audited). Decision (RF-05): a missing field means on, so existing accounts keep getting the e-mails until
+they opt out. The link is signed for that person and this preference only; opening it again keeps the e-mails
+off, even after they were turned back on in settings. The queued e-mail checks the preference when it is sent,
+so turning it off also stops e-mails already waiting in the queue. The comment and its `mentions` are saved
+either way, and the mention still shows in the app.
 
 ### `api_tokens`
 
@@ -353,6 +504,9 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
             "reason": "Key contains invalid characters."
         }
     ],
+    "resolutions": [
+        { "key": "checkout:button.pay", "choice": "file", "version": 4 }
+    ],
     "actor": {
         "type": "api_token",
         "id": "665f1c2e9b1e8a3d4c2a0400",
@@ -367,7 +521,49 @@ and lets secret scanners match leaked tokens. Scopes are listed in [the API docs
 import stopped. The uploaded file is stored on the local filesystem disk under `path` and deleted when the job
 finishes, whatever the outcome; only this summary is kept. With `namespace`, every key in the file goes into
 that namespace (an app's own `en.json`); without it, the file's top level names the namespaces, as in
-Locally's exports. At most 100 `rejected_rows` are kept; `counts.rejected` has the full number.
+Locally's exports. At most 100 `rejected_rows` are kept; `counts.rejected` has the full number. `resolutions`
+holds the side chosen on the preview for each conflict (see [import baselines](#import_baselines)) and the
+translation version the choice was made against.
+
+### `import_baselines`
+
+```json
+{
+    "_id": { "$oid": "665f1c2e9b1e8a3d4c2a0b00" },
+    "project_id": { "$oid": "665f1c2e9b1e8a3d4c2a0200" },
+    "source": "en.json",
+    "locale": "en",
+    "key": "checkout:button.pay",
+    "value": "Pay {amount}",
+    "updated_at": { "$date": "2026-12-06T22:00:04Z" }
+}
+```
+
+**Implemented.** One document per project, branch, source, locale and key: the value this file brought the last
+time the row was imported. `branch` is absent (main) unless the import ran on a [branch](#branches). The source is the uploaded file's name, so `en.json` and `app.json` keep separate baselines
+(decision: the file name is the only identity an upload has; renaming a file starts it over without a
+baseline). With `overwrite`, an import compares three values per key: the base, the file's value and the
+current text in Locally.
+
+| Base, file, current                    | Result                                                               |
+| -------------------------------------- | -------------------------------------------------------------------- |
+| No baseline yet (first import)         | The file's text replaces the current one, as before.                 |
+| File equals current                    | Kept, nothing to do.                                                 |
+| Only the file changed (current = base) | The file's text replaces the current one.                            |
+| Only Locally changed (file = base)     | Locally's text is kept.                                              |
+| Both changed, differently              | A conflict: the preview shows all three values and a person chooses. |
+
+`add_missing` never replaces a text, so it never conflicts. The web import refuses to start until every
+conflict on the preview has a choice (`file` or `current`). The API cannot choose, so it rejects each
+conflicting row when the import runs. The queued import checks each choice against the translation's version
+from the preview: a text edited after the preview is rejected, not overwritten, and needs a new preview.
+
+A row's baseline moves to the file's value only after the row is written successfully: when Locally now holds
+the file's text, or a person chose to keep Locally's text (so the same file does not ask again). A rejected or
+failed row, or a text kept by `add_missing`, keeps its old baseline. The baseline is written after the row's
+transaction, not inside it, because `SaveTranslation` and `CreateKey` open their own; if that write is lost,
+the next import sees the file's text already in Locally and moves it then. Running the same import again
+therefore changes nothing. Baselines are bookkeeping, not user data, so they record no audit event.
 
 ### `audit_events`
 
@@ -375,28 +571,31 @@ Described in full in [audit log](audit.md#event-shape).
 
 ## Indexes
 
-| Collection           | Index                                                                      | Why                                                                                                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `users`              | `{ email: 1 }` unique                                                      | Login lookup; one account per email.                                                                                                                                                                   |
-| `teams`              | `{ slug: 1 }` unique                                                       | Teams are routed by slug.                                                                                                                                                                              |
-| `team_members`       | `{ team_id: 1, user_id: 1 }` unique, `{ user_id: 1 }`                      | One membership per user and team; "which teams am I in?"                                                                                                                                               |
-| `team_invitations`   | `{ code: 1 }` unique                                                       | The invitation link's code (starter kit).                                                                                                                                                              |
-| `team_invitations`   | `{ team_id: 1, email: 1 }` (not unique)                                    | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of _pending_ invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
-| `projects`           | `{ team_id: 1, slug: 1 }` unique                                           | Project URLs are unique per team.                                                                                                                                                                      |
-| `translation_keys`   | `{ project_id: 1, namespace: 1, key: 1 }` unique                           | Key identity and the export scan.                                                                                                                                                                      |
-| `translation_keys`   | `{ project_id: 1, updated_at: -1 }`                                        | "Recently changed" list and incremental sync.                                                                                                                                                          |
-| `translation_keys`   | `{ project_id: 1, tags: 1 }`                                               | Tag filters in the editor.                                                                                                                                                                             |
-| `translation_keys`   | text or Atlas Search index on `key`, `description`, `translations.*.value` | Editor search. **Open question:** text index (works everywhere) or Atlas Search (better, Atlas only).                                                                                                  |
-| `api_tokens`         | `{ token_hash: 1 }` unique                                                 | Authenticate a request in one lookup.                                                                                                                                                                  |
-| `projects`           | `{ delivery_key: 1 }` unique, sparse                                       | Find the project of a delivery link in one lookup.                                                                                                                                                     |
-| `webhooks`           | `{ project_id: 1 }`                                                        | The webhooks to notify for each audited change.                                                                                                                                                        |
-| `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                        | One entry per term and project.                                                                                                                                                                        |
-| `key_screenshots`    | `{ key_id: 1 }`                                                            | A key's screenshots.                                                                                                                                                                                   |
-| `key_comments`       | `{ key_id: 1, created_at: 1 }`                                             | A key's comments in order.                                                                                                                                                                             |
-| `releases`           | `{ project_id: 1, name: 1 }` unique                                        | One name per project; find a version by name.                                                                                                                                                          |
-| `release_files`      | `{ release_id: 1, locale: 1 }` unique                                      | One file per language of a release.                                                                                                                                                                    |
-| `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)     | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
-| `audit_events`       | see [audit log](audit.md#indexes)                                          |                                                                                                                                                                                                        |
+| Collection           | Index                                                                                                                       | Why                                                                                                                                                                                                    |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `users`              | `{ email: 1 }` unique                                                                                                       | Login lookup; one account per email.                                                                                                                                                                   |
+| `teams`              | `{ slug: 1 }` unique                                                                                                        | Teams are routed by slug.                                                                                                                                                                              |
+| `team_members`       | `{ team_id: 1, user_id: 1 }` unique, `{ user_id: 1 }`                                                                       | One membership per user and team; "which teams am I in?"                                                                                                                                               |
+| `team_invitations`   | `{ code: 1 }` unique                                                                                                        | The invitation link's code (starter kit).                                                                                                                                                              |
+| `team_invitations`   | `{ team_id: 1, email: 1 }` (not unique)                                                                                     | Lookup. Accepted and expired invitations stay in the collection, so uniqueness of _pending_ invitations per lowercased email is enforced by the existing `UniqueTeamInvitation` rule, not by an index. |
+| `projects`           | `{ team_id: 1, slug: 1 }` unique                                                                                            | Project URLs are unique per team.                                                                                                                                                                      |
+| `translation_keys`   | `{ project_id: 1, branch: 1, namespace: 1, key: 1 }` unique                                                                 | Key identity per branch (main is no `branch`) and the export scan. See [branches](#branches).                                                                                                          |
+| `translation_keys`   | `{ project_id: 1, updated_at: -1 }`                                                                                         | "Recently changed" list and incremental sync.                                                                                                                                                          |
+| `translation_keys`   | `{ project_id: 1, tags: 1 }`                                                                                                | Tag filters in the editor.                                                                                                                                                                             |
+| `translation_keys`   | `{ project_id: 1, namespace: 1, key: 1, _id: 1 }`                                                                           | The editor's cursor pagination (namespace, key, then ID).                                                                                                                                              |
+| `translation_keys`   | text index `translation_keys_search` on `key` (weight 10), `description` (5), `search_values` (1), `default_language: none` | Editor search, ranked by text score. **Decided:** native text index, not Atlas Search, so any MongoDB works (see [Editor search](#editor-search)).                                                     |
+| `api_tokens`         | `{ token_hash: 1 }` unique                                                                                                  | Authenticate a request in one lookup.                                                                                                                                                                  |
+| `projects`           | `{ delivery_key: 1 }` unique, sparse                                                                                        | Find the project of a delivery link in one lookup.                                                                                                                                                     |
+| `webhooks`           | `{ project_id: 1 }`                                                                                                         | The webhooks to notify for each audited change.                                                                                                                                                        |
+| `glossary_terms`     | `{ project_id: 1, term: 1 }` unique                                                                                         | One entry per term and project.                                                                                                                                                                        |
+| `key_screenshots`    | `{ key_id: 1 }`                                                                                                             | A key's screenshots.                                                                                                                                                                                   |
+| `key_comments`       | `{ key_id: 1, created_at: 1 }`                                                                                              | A key's comments in order.                                                                                                                                                                             |
+| `import_baselines`   | `{ project_id: 1, branch: 1, source: 1, locale: 1, key: 1 }` unique                                                         | One baseline per branch, file, language and key; all of a file's baselines in one read.                                                                                                                |
+| `releases`           | `{ project_id: 1, name: 1 }` unique                                                                                         | One name per project; find a version by name.                                                                                                                                                          |
+| `release_files`      | `{ release_id: 1, locale: 1 }` unique                                                                                       | One file per language of a release.                                                                                                                                                                    |
+| `webhook_deliveries` | `{ webhook_id: 1, attempted_at: -1 }`, TTL on `attempted_at` (30 days)                                                      | The newest attempts per webhook; old ones expire.                                                                                                                                                      |
+| `github_connections` | `{ project_id: 1 }` unique                                                                                                  | One repository per project.                                                                                                                                                                            |
+| `audit_events`       | see [audit log](audit.md#indexes)                                                                                           |                                                                                                                                                                                                        |
 
 Indexes are created by Laravel migrations (`Schema::create` with the MongoDB schema builder), so every
 environment gets the same set. A migration that adds a unique index to existing data must first check for

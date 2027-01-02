@@ -27,6 +27,8 @@ class ExportController extends ApiController
      * Scope: `translations:read`. The endpoint apps and build steps call. By default it returns approved and
      * outdated texts (plus drafts when the project does not require review), with the base text where a
      * translation is missing. Send the `ETag` back as `If-None-Match` to get `304` when nothing changed.
+     * Texts longer than the format's platform limit are exported unchanged and reported in the
+     * `X-Locally-Length-Violations` (count) and `X-Locally-Length-Violation-Keys` headers.
      */
     public function __invoke(Request $request, string $project, string $locale, ExportTranslations $export): Response
     {
@@ -58,6 +60,7 @@ class ExportController extends ApiController
         return response($body, 200, [
             'Content-Type' => self::CONTENT_TYPES[$format].'; charset=utf-8',
             'ETag' => $etag,
+            ...ExportTranslations::violationHeaders($export->lengthViolations($project, $entries, $format)),
         ]);
     }
 }

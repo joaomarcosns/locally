@@ -13,7 +13,8 @@ went wrong. `type` is a link to the matching section of this page.
 }
 ```
 
-Some errors add fields: `errors` on a validation failure, `current` on a version conflict.
+Some errors add fields: `errors` on a validation failure, `current` on a version conflict, `conflicts` on a
+merge conflict.
 
 | Status | Type                                        | Retry?                                  |
 | ------ | ------------------------------------------- | --------------------------------------- |
@@ -24,6 +25,7 @@ Some errors add fields: `errors` on a validation failure, `current` on a version
 | `405`  | [`method-not-allowed`](#method-not-allowed) | No. Use the documented method.          |
 | `409`  | [`key-exists`](#key-exists)                 | No. Update the key instead.             |
 | `409`  | [`version-conflict`](#version-conflict)     | After re-reading, with the new version. |
+| `409`  | [`merge-conflict`](#merge-conflict)         | After choosing, with the new versions.  |
 | `413`  | [`payload-too-large`](#payload-too-large)   | No. Send a smaller file.                |
 | `422`  | [`validation-failed`](#validation-failed)   | No. Fix the values.                     |
 | `429`  | [`too-many-requests`](#too-many-requests)   | Yes, after `Retry-After` seconds.       |
@@ -145,6 +147,34 @@ read; Locally refuses the write instead of overwriting the other change, and ret
 Look at `current`, decide whether your text should still replace theirs, and if so retry with
 `expected_version` set to the version in `current`. Never retry automatically with that version: you would
 overwrite a person's change without anyone seeing it.
+
+## Merge conflict
+
+`409`. A [branch merge](../api/README.md#branches) would replace texts that changed on main since the branch
+took them, and the request has no choice for them, or a choice made against an older main version. Nothing was
+merged. `conflicts` lists each text with the branch text, main's current text and main's current `version`.
+
+```json
+{
+    "type": "https://<your-locally-host>/docs/errors#merge-conflict",
+    "title": "The branch conflicts with main",
+    "status": 409,
+    "detail": "Some texts changed on main since the branch took them. Preview the merge again and choose which text to keep for each.",
+    "conflicts": [
+        {
+            "key": "checkout:pay",
+            "locale": "en",
+            "change": "conflict",
+            "branch": "Pay now",
+            "main": "Pay today",
+            "version": 2
+        }
+    ]
+}
+```
+
+Let a person choose `branch` or `main` for each, then send the merge again with those choices and the versions
+in `conflicts`.
 
 ## Payload too large
 

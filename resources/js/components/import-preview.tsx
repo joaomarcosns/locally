@@ -1,12 +1,14 @@
 import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
+import { xsrfToken } from '@/lib/utils';
 import { preview as previewRoute } from '@/routes/imports';
 
-type Change = 'created' | 'updated' | 'skipped' | 'rejected';
+type Change = 'created' | 'updated' | 'skipped' | 'rejected' | 'conflict';
 
 type Preview = {
     counts: Record<Change, number>;
@@ -15,6 +17,8 @@ type Preview = {
         change: Exclude<Change, 'skipped'>;
         before?: string | null;
         after?: string;
+        base?: string;
+        version?: number;
         reason?: string;
     }[];
 };
@@ -24,24 +28,22 @@ const LABELS: Record<Change, string> = {
     updated: 'Changed texts',
     skipped: 'Unchanged',
     rejected: 'Rejected',
+    conflict: 'Conflicts',
 };
-
-function xsrfToken(): string {
-    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-
-    return match ? decodeURIComponent(match[1]) : '';
-}
 
 /**
  * "Preview changes" for the import form: sends the same fields to the preview endpoint, which saves nothing,
- * and lists what the import would create, change, and reject.
+ * and lists what the import would create, change, and reject. A text both the file and Locally changed since
+ * the file's last import shows all three values, with a choice that is sent with the import.
  */
 export default function ImportPreview({
     teamSlug,
     projectSlug,
+    error: choiceError,
 }: {
     teamSlug: string;
     projectSlug: string;
+    error?: string;
 }) {
     const t = useTranslations();
     const [preview, setPreview] = useState<Preview | null>(null);
@@ -118,7 +120,7 @@ export default function ImportPreview({
                         </p>
                     ) : (
                         <ul className="max-h-80 divide-y overflow-y-auto">
-                            {preview.rows.map((row) => (
+                            {preview.rows.map((row, index) => (
                                 <li key={row.key} className="grid gap-0.5 py-2">
                                     <p className="flex items-center gap-2">
                                         <span className="font-mono text-xs break-all">
@@ -134,7 +136,9 @@ export default function ImportPreview({
                                             {t(LABELS[row.change])}
                                         </span>
                                     </p>
-                                    {row.reason ? (
+                                    {row.change === 'conflict' ? (
+                                        <Conflict row={row} index={index} />
+                                    ) : row.reason ? (
                                         <p className="text-xs text-destructive">
                                             {row.reason}
                                         </p>
@@ -155,6 +159,7 @@ export default function ImportPreview({
                             ))}
                         </ul>
                     )}
+                    <InputError message={choiceError} />
                     {preview.rows.length >= 200 && (
                         <p className="text-xs text-muted-foreground">
                             {t('Showing the first 200 changes.')}
@@ -162,6 +167,58 @@ export default function ImportPreview({
                     )}
                 </div>
             )}
+        </div>
+    );
+}
+
+function Conflict({
+    row,
+    index,
+}: {
+    row: Preview['rows'][number];
+    index: number;
+}) {
+    const t = useTranslations();
+    const name = `resolutions[${index}]`;
+    const values = [
+        [t('Last import'), row.base],
+        [t('In the file'), row.after],
+        [t('In Locally now'), row.before],
+    ] as const;
+
+    return (
+        <div className="grid gap-2">
+            <input type="hidden" name={`${name}[key]`} value={row.key} />
+            <input
+                type="hidden"
+                name={`${name}[version]`}
+                value={row.version}
+            />
+            <dl className="grid gap-1 sm:grid-cols-3">
+                {values.map(([label, value]) => (
+                    <div key={label} className="rounded-md bg-muted px-2 py-1">
+                        <dt className="text-xs text-muted-foreground">
+                            {label}
+                        </dt>
+                        <dd className="break-words">{value}</dd>
+                    </div>
+                ))}
+            </dl>
+            <fieldset className="flex flex-wrap gap-4 text-xs">
+                <legend className="sr-only">{t('Text to keep')}</legend>
+                <label className="flex items-center gap-1.5">
+                    <input type="radio" name={`${name}[choice]`} value="file" />
+                    {t('Use the file’s text')}
+                </label>
+                <label className="flex items-center gap-1.5">
+                    <input
+                        type="radio"
+                        name={`${name}[choice]`}
+                        value="current"
+                    />
+                    {t('Keep the text in Locally')}
+                </label>
+            </fieldset>
         </div>
     );
 }

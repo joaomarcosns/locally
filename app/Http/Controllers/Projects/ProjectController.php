@@ -4,20 +4,24 @@ namespace App\Http\Controllers\Projects;
 
 use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\SetDelivery;
+use App\Actions\Projects\SetFallbackLocales;
 use App\Actions\Projects\SetLocaleAccess;
 use App\Actions\Projects\UpdateProject;
 use App\Audit\Actor;
 use App\Enums\TeamRole;
 use App\Exceptions\VersionConflict;
+use App\GitHub\GitHubClient;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Projects\SaveProjectRequest;
 use App\Http\Resources\ProjectResource;
+use App\Models\GitHubConnection;
 use App\Models\Membership;
 use App\Models\Project;
 use App\Models\Release;
 use App\Models\Team;
 use App\Models\User;
 use App\Support\ProjectProgress;
+use App\Support\TranslationFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -87,7 +91,36 @@ class ProjectController extends Controller
                     'created_at' => $release->created_at?->toIso8601ZuluString(),
                 ])->values()
                 : [],
+            'github' => $request->user()->can('update', $project) ? $this->github($project) : null,
         ]);
+    }
+
+    /**
+     * The GitHub section: whether the server has an app, and the connection without any credential.
+     *
+     * @return array<string, mixed>
+     */
+    private function github(Project $project): array
+    {
+        $connection = GitHubConnection::where('project_id', $project->id)->first();
+
+        return [
+            'available' => GitHubClient::configured(),
+            'installUrl' => GitHubClient::installUrl(),
+            'formats' => array_keys(TranslationFile::FORMATS),
+            'connection' => $connection === null ? null : [
+                'repository' => $connection->repository,
+                'base_branch' => $connection->base_branch,
+                'head_branch' => $connection->head_branch,
+                'path' => $connection->path,
+                'format' => $connection->format,
+                'status' => $connection->status,
+                'pull_request_number' => $connection->pull_request_number,
+                'pull_request_url' => $connection->pull_request_url,
+                'last_error' => $connection->last_error,
+                'last_synced_at' => $connection->last_synced_at?->toIso8601ZuluString(),
+            ],
+        ];
     }
 
     public function delivery(Request $request, string $currentTeam, string $project, SetDelivery $setDelivery): RedirectResponse
@@ -107,6 +140,30 @@ class ProjectController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $data['enabled'] ? __('Delivery link ready.') : __('Delivery link turned off.')]);
+
+        return back();
+    }
+
+    public function fallbacks(Request $request, string $currentTeam, string $project, SetFallbackLocales $setFallbackLocales): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('update', $project);
+
+        $data = $request->validate([
+            'fallbacks' => ['array'],
+            'fallbacks.*' => ['nullable', 'string'],
+            'version' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $setFallbackLocales->handle($project, $data['fallbacks'] ?? [], $data['version'], Actor::user($request->user()));
+        } catch (VersionConflict) {
+            throw ValidationException::withMessages(['version' => __('Someone else changed this project while you were editing. Reload to see their changes.')]);
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['fallbacks' => __($exception->getMessage())]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Fallback languages saved.')]);
 
         return back();
     }

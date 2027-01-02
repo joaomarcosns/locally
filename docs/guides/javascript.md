@@ -20,6 +20,9 @@ const messages = await fetch(url).then((response) => response.json());
 Or use [`locally-js`](../../packages/js/README.md), which adds the `ETag` cache, offline fallback and a React
 hook (`useLocally`).
 
+In development, `locally-js/screenshots` can attach pictures of the screens where keys appear; see its
+[README](../../packages/js/README.md#development-screenshots).
+
 Ship the pulled files below as the fallback for the first start and for when the network is down.
 
 To pin a build to texts that will not change under it, freeze a version in project settings (for example

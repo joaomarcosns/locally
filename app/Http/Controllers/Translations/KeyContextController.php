@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Translations;
 
 use App\Http\Controllers\Controller;
 use App\Models\GlossaryTerm;
-use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
 use App\Support\TranslationMemory;
@@ -24,7 +23,7 @@ class KeyContextController extends Controller
         $team = Team::where('slug', $currentTeam)->firstOrFail();
         $project = $team->projects()->where('slug', $project)->firstOrFail();
         Gate::authorize('view', $project);
-        $key = TranslationKey::where('project_id', $project->id)->where('_id', $key)->firstOrFail();
+        $key = TranslationKey::anyBranch()->where('project_id', $project->id)->where('_id', $key)->firstOrFail();
         $locale = $request->validate(['locale' => ['required', 'string', Rule::in($project->locales)]])['locale'];
         $base = $key->translation($project->base_locale)['value'] ?? null;
 
@@ -38,8 +37,7 @@ class KeyContextController extends Controller
             'note' => $term->note,
         ]);
 
-        $projects = Project::where('team_id', $team->id)->where('base_locale', $project->base_locale)->get()->keyBy('id');
-        $memory = TranslationMemory::find($projects, $project->base_locale, $locale, $base, $key->id);
+        $memory = TranslationMemory::find(TranslationMemory::projectsFor($project), $project->base_locale, $locale, $base, $key->id);
 
         return response()->json(['glossary' => $glossary->values(), 'memory' => $memory]);
     }

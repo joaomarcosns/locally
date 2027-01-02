@@ -23,10 +23,12 @@ export default function Profile({
     mustVerifyEmail,
     status,
     reviewDigest,
+    mentionEmails,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     reviewDigest: boolean;
+    mentionEmails: boolean;
 }) {
     const { auth } = usePage<PageProps>().props;
     const t = useTranslations();
@@ -157,6 +159,21 @@ export default function Profile({
                         }
                     />
                     {t('Send me the daily review e-mail')}
+                </label>
+                <label className="flex items-center gap-3 text-sm">
+                    <Checkbox
+                        checked={mentionEmails}
+                        onCheckedChange={(checked) =>
+                            router.put(
+                                NotificationController.update.url(),
+                                { mention_emails: checked === true },
+                                { preserveScroll: true },
+                            )
+                        }
+                    />
+                    {t(
+                        'E-mail me when someone mentions me in a comment (mentions still show in the app)',
+                    )}
                 </label>
             </div>
 

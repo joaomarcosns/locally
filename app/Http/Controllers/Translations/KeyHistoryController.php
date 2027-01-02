@@ -21,7 +21,7 @@ class KeyHistoryController extends Controller
     {
         $project = Team::where('slug', $currentTeam)->firstOrFail()->projects()->where('slug', $project)->firstOrFail();
         Gate::authorize('view', $project);
-        $key = TranslationKey::where('project_id', $project->id)->where('_id', $key)->firstOrFail();
+        $key = TranslationKey::anyBranch()->where('project_id', $project->id)->where('_id', $key)->firstOrFail();
 
         // shortcut: the newest 100 events; a key edited more often than that needs a "load more" cursor.
         $events = AuditEvent::where('project_id', $project->id)

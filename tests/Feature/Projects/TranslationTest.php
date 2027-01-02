@@ -6,6 +6,7 @@ use App\Actions\Projects\CreateProject;
 use App\Ai\AiClient;
 use App\Audit\Actor;
 use App\Enums\TeamRole;
+use App\Http\Controllers\Translations\TranslationController;
 use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\TranslationKey;
@@ -270,6 +271,18 @@ class TranslationTest extends TestCase
                 ->where('keys.data.0.checks', ['too_long', 'punctuation']));
     }
 
+    public function test_structure_warnings_do_not_block_saving_and_reach_the_editor()
+    {
+        $key = $this->addKey('help.link', 'Read <b>the guide</b> at https://a.test in 2 minutes.');
+
+        $this->save($key, 'pt-BR', 'Leia  o guia</b> em https://b.test.', null)->assertSessionHasNoErrors();
+
+        $this->assertSame('Leia  o guia</b> em https://b.test.', $key->fresh()->translation('pt-BR')['value']);
+        $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'locale' => 'pt-BR']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('keys.data.0.checks', ['double_space', 'markup', 'numbers', 'urls']));
+    }
+
     public function test_owners_tag_keys_and_the_editor_filters_by_tag()
     {
         $pay = $this->addKey();
@@ -316,5 +329,93 @@ class TranslationTest extends TestCase
         $this->actingAs($stranger)
             ->put(route('translations.update', ['current_team' => $stranger->currentTeam->slug, 'project' => $this->project->slug, 'key' => $key->id, 'locale' => 'pt-BR']), ['value' => 'x', 'version' => null])
             ->assertNotFound();
+    }
+
+    /** Keys inserted directly: the same key names in several namespaces, enough for several editor pages. */
+    private function seedKeys(int $perNamespace, array $namespaces = ['billing', 'checkout', 'common']): void
+    {
+        foreach ($namespaces as $namespace) {
+            for ($i = 0; $i < $perNamespace; $i++) {
+                TranslationKey::create([
+                    'project_id' => $this->project->id,
+                    'namespace' => $namespace,
+                    'key' => sprintf('item.%03d', $i),
+                    'translations' => ['en' => ['value' => "Item $i", 'state' => 'approved', 'version' => 1, 'updated_by' => null]],
+                    'version' => 1,
+                ]);
+            }
+        }
+    }
+
+    /** @return array{data: list<array<string, mixed>>, total: int, next_cursor: string|null, prev_cursor: string|null} */
+    private function editorPage(array $query = []): array
+    {
+        return $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), ...$query]))
+            ->assertOk()
+            ->viewData('page')['props']['keys'];
+    }
+
+    public function test_the_editor_walks_every_key_once_across_cursor_pages_with_duplicate_key_names()
+    {
+        $this->seedKeys(90);
+        $expected = TranslationKey::orderBy('namespace')->orderBy('key')->get()->map(fn ($key) => $key->namespace.':'.$key->key)->all();
+
+        $seen = [];
+        $pages = [];
+        $cursor = null;
+        do {
+            $page = $this->editorPage(array_filter(['after' => $cursor]));
+            $this->assertLessThanOrEqual(TranslationController::PAGE_SIZE, count($page['data']));
+            $this->assertSame(270, $page['total']);
+            $pages[] = $page;
+            array_push($seen, ...array_map(fn ($row) => $row['namespace'].':'.$row['key'], $page['data']));
+            $cursor = $page['next_cursor'];
+        } while ($cursor !== null);
+
+        // No gaps, no repeats, in namespace then key order, across three pages.
+        $this->assertCount(3, $pages);
+        $this->assertSame($expected, $seen);
+        $this->assertNull($pages[0]['prev_cursor']);
+
+        // Walking back from the last page returns the same pages.
+        $back = $this->editorPage(['before' => $pages[2]['prev_cursor']]);
+        $this->assertSame(array_column($pages[1]['data'], 'id'), array_column($back['data'], 'id'));
+        $first = $this->editorPage(['before' => $back['prev_cursor']]);
+        $this->assertSame(array_column($pages[0]['data'], 'id'), array_column($first['data'], 'id'));
+        $this->assertNull($first['prev_cursor']);
+    }
+
+    public function test_a_key_added_behind_the_cursor_does_not_repeat_rows_on_the_next_page()
+    {
+        $this->seedKeys(60, ['checkout', 'common']);
+        $page1 = $this->editorPage();
+
+        $this->seedKeys(1, ['aaa']);
+        $page2 = $this->editorPage(['after' => $page1['next_cursor']]);
+
+        $this->assertSame([], array_intersect(array_column($page1['data'], 'id'), array_column($page2['data'], 'id')));
+        $this->assertCount(20, $page2['data']);
+        $this->assertSame('common:item.059', end($page2['data'])['namespace'].':'.end($page2['data'])['key']);
+    }
+
+    public function test_the_namespace_filter_narrows_the_list_and_an_unknown_one_or_bad_cursor_is_ignored()
+    {
+        $this->seedKeys(3);
+
+        $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'namespace' => 'checkout']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('namespaces', ['billing', 'checkout', 'common'])
+                ->where('filters.namespace', 'checkout')
+                ->where('keys.total', 3)
+                ->has('keys.data', 3)
+                ->where('keys.data.0.namespace', 'checkout')
+                ->where('keys.data.2.namespace', 'checkout'));
+
+        $this->actingAs($this->owner)->get(route('projects.show', [...$this->params(), 'namespace' => 'nope', 'after' => 'not-a-cursor']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.namespace', null)
+                ->where('keys.total', 9)
+                ->where('keys.prev_cursor', null)
+                ->where('keys.data.0.namespace', 'billing'));
     }
 }

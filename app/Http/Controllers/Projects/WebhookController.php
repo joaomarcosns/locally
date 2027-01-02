@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Projects;
 
+use App\Actions\Webhooks\ConnectSlack;
 use App\Actions\Webhooks\CreateWebhook;
 use App\Actions\Webhooks\DeleteWebhook;
 use App\Audit\Actor;
@@ -31,7 +32,11 @@ class WebhookController extends Controller
             'webhooks' => Webhook::where('project_id', $project->id)->orderByDesc('created_at')->get()
                 ->map(fn (Webhook $webhook) => [
                     'id' => $webhook->id,
+                    'type' => $webhook->isSlack() ? 'slack' : 'generic',
+                    // The Slack address is a credential: only its channel name is shown.
                     'url' => $webhook->url,
+                    'channel' => $webhook->channel,
+                    'label' => $webhook->label(),
                     'events' => $webhook->events,
                     // shortcut: the newest 20 attempts per webhook; add paging if people need older ones (kept 30 days).
                     'deliveries' => WebhookDelivery::where('webhook_id', $webhook->id)->orderByDesc('attempted_at')->limit(20)->get()
@@ -51,10 +56,25 @@ class WebhookController extends Controller
         ]);
     }
 
-    public function store(Request $request, string $currentTeam, string $project, CreateWebhook $createWebhook): RedirectResponse
+    public function store(Request $request, string $currentTeam, string $project, CreateWebhook $createWebhook, ConnectSlack $connectSlack): RedirectResponse
     {
         $project = $this->project($currentTeam, $project);
         Gate::authorize('update', $project);
+
+        if ($request->input('type') === 'slack') {
+            $data = $request->validate([
+                'slack_url' => ['required', 'string', 'max:500', 'regex:'.ConnectSlack::URL_PATTERN],
+                'channel' => ['required', 'string', 'max:80', 'regex:/^#?[\pL\pN._-]+$/u'],
+                'events' => ['required', 'array', 'min:1'],
+                'events.*' => [Rule::in(Webhook::EVENTS)],
+            ], ['slack_url.regex' => __('Use a Slack incoming webhook address (https://hooks.slack.com/services/…).')]);
+
+            $connectSlack->handle($project, $data['slack_url'], $data['channel'], array_values($data['events']), Actor::user($request->user()));
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Slack channel connected.')]);
+
+            return back();
+        }
 
         $data = $request->validate([
             'url' => ['required', 'url:https,http', 'max:2000', $this->publicUrl(...)],

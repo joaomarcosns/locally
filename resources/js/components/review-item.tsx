@@ -3,6 +3,7 @@ import { Check, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
 import { approve } from '@/routes/translations';
@@ -15,6 +16,10 @@ type Props = {
     baseLocale: string;
     locale: string;
     canReview: boolean;
+    selected?: boolean;
+    onSelectedChange?: (selected: boolean) => void;
+    /** Why the last bulk review skipped this row. */
+    failure?: string | null;
 };
 
 export default function ReviewItem({
@@ -24,6 +29,9 @@ export default function ReviewItem({
     baseLocale,
     locale,
     canReview,
+    selected = false,
+    onSelectedChange,
+    failure = null,
 }: Props) {
     const t = useTranslations();
     const target = row.target!;
@@ -64,12 +72,26 @@ export default function ReviewItem({
     return (
         <li className="grid gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:gap-6">
             <div className="grid content-start gap-1.5">
-                <p className="font-mono text-[12.5px] break-all">
-                    <span className="text-muted-foreground">
-                        {row.namespace}:
-                    </span>
-                    {row.key}
-                </p>
+                <div className="flex items-start gap-2.5">
+                    {canReview && onSelectedChange && (
+                        <Checkbox
+                            checked={selected}
+                            onCheckedChange={(checked) =>
+                                onSelectedChange(checked === true)
+                            }
+                            aria-label={t('Select :key', {
+                                key: `${row.namespace}:${row.key}`,
+                            })}
+                            className="mt-0.5"
+                        />
+                    )}
+                    <p className="font-mono text-[12.5px] break-all">
+                        <span className="text-muted-foreground">
+                            {row.namespace}:
+                        </span>
+                        {row.key}
+                    </p>
+                </div>
                 {row.description && (
                     <p className="text-xs text-muted-foreground">
                         {row.description}
@@ -117,7 +139,11 @@ export default function ReviewItem({
                 {warnings.length > 0 && (
                     <p className="text-xs text-review">{warnings.join(' ')}</p>
                 )}
-                {error && <p className="text-xs text-destructive">{error}</p>}
+                {(error ?? failure) && (
+                    <p className="text-xs text-destructive">
+                        {error ?? failure}
+                    </p>
+                )}
             </div>
 
             {canReview && (

@@ -18,12 +18,12 @@ class AddKeyScreenshot
     public function __construct(private AuditRecorder $audit) {}
 
     /**
-     * @param  string  $uploadedBy  the user id stored with the picture
+     * @param  string|null  $uploadedBy  the user id stored with the picture (a token's creator for API uploads)
      *
      * @throws InvalidArgumentException when the key already has the maximum number of screenshots
      * @throws RuntimeException when the disk refuses the file
      */
-    public function handle(Project $project, TranslationKey $key, UploadedFile $file, string $uploadedBy, Actor $actor): KeyScreenshot
+    public function handle(Project $project, TranslationKey $key, UploadedFile $file, ?string $uploadedBy, Actor $actor): KeyScreenshot
     {
         // shortcut: count, then insert; two uploads at the same moment can pass 10. Fine for a soft limit.
         if (KeyScreenshot::where('key_id', $key->id)->count() >= KeyScreenshot::MAX_PER_KEY) {

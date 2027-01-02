@@ -23,6 +23,7 @@ class LocallyClient {
     required this.deliveryKey,
     this.release,
     this.fallback = const {},
+    this.fallbackLocales = const {},
     this.cache,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
@@ -37,6 +38,10 @@ class LocallyClient {
 
   /// Texts shipped with the app, by locale, used until the network answers and when it fails.
   final Map<String, Map<String, dynamic>> fallback;
+
+  /// The project's fallback languages, such as `{'pt-PT': 'pt-BR'}`. The delivery link already fills missing texts
+  /// from them; this covers offline starts, when a language has no loaded or shipped copy of a key.
+  final Map<String, String> fallbackLocales;
   final LocallyCache? cache;
   final http.Client _http;
   final Map<String, Map<String, dynamic>> _messages = {};
@@ -81,12 +86,31 @@ class LocallyClient {
     return _messages[locale]!;
   }
 
-  /// The text for `checkout:button.pay` (or `checkout.button.pay`) with `{name}` placeholders filled; the key
-  /// itself when it is missing. Plurals need an ICU formatter such as `package:intl`'s `Intl.plural`.
+  /// The text for `checkout:button.pay` (or `checkout.button.pay`) with `{name}` placeholders filled. When `locale`
+  /// has none loaded or shipped, its [fallbackLocales] are tried in order; the key itself when none has it. Plurals need an ICU formatter such as `package:intl`'s `Intl.plural`.
   String t(String locale, String key, [Map<String, Object?> values = const {}]) {
-    final message = lookup(_messages[locale] ?? const {}, key) ?? lookup(fallback[locale] ?? const {}, key);
+    String? message;
+
+    for (final candidate in _chain(locale)) {
+      message = lookup(_messages[candidate] ?? const {}, key) ?? lookup(fallback[candidate] ?? const {}, key);
+
+      if (message != null) {
+        break;
+      }
+    }
 
     return message == null ? key : interpolate(message, values);
+  }
+
+  /// `locale`, then its fallback languages, nearest first; stops at a loop.
+  List<String> _chain(String locale) {
+    final locales = [locale];
+
+    for (var next = fallbackLocales[locale]; next != null && !locales.contains(next); next = fallbackLocales[next]) {
+      locales.add(next);
+    }
+
+    return locales;
   }
 }
 

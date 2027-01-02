@@ -30,18 +30,23 @@ translate them per locale, review them, and ship them to your apps through one A
 ## Features
 
 - **Translation editor.** One table per target language with search, tag chips and filters by state
-  (missing, draft, reviewed, approved, outdated). Edit inline with <kbd>Enter</kbd> to save and
-  <kbd>Esc</kbd> to cancel. Project cards show each language's progress.
-- **Key panel.** Click a key to see its description, tags and maximum length, its full history with
+  (missing, draft, reviewed, approved, outdated) and namespace. Edit inline with <kbd>Enter</kbd> to save,
+  <kbd>Esc</kbd> to cancel and <kbd>Tab</kbd> to go on to the next language. Cursor pages and a virtualised
+  table keep projects with tens of thousands of keys fast. Project cards show each language's progress.
+- **Key panel.** Click a key to see its description, tags and maximum length (one for every platform, or
+  separate iOS, Android and web limits), its full history with
   "Restore this text", the glossary terms its text uses, and translation memory: approved translations of
   the same or a similar text elsewhere in the team, with a match score, usable with one click.
-- **Quality checks.** Warnings for texts longer than the key's maximum length, and for leading or trailing
-  spaces and end punctuation that differ from the base text.
+- **Quality checks.** Warnings for texts longer than the key's strictest length limit (naming the platforms;
+  Apple, Android and JSON exports report texts over their platform's limit), for leading or trailing
+  spaces, end punctuation, HTML or Markdown tags, numbers and links that differ from the base text, and for
+  doubled spaces.
 - **ICU messages.** Variables, plurals and selects such as `{count, plural, one {# item} other {# items}}`
   are validated on save, and each key shows the variables it expects. For plurals, the editor lists the forms
   each language needs (Russian has four, Japanese one) and can insert a template with all of them.
 - **Review workflow.** Base-language saves are approved; other saves become drafts. A review queue per
-  language lets reviewers approve or edit them, oldest first. When the base text changes, translations
+  language lets reviewers approve or edit them, oldest first, one at a time or a selection at once, and
+  return a selection to its translators for correction. When the base text changes, translations
   become outdated. Review can be required or optional per project. API tokens can mark drafts `reviewed`
   for a second pass, and a daily e-mail tells reviewers what is waiting.
 - **Language access per member.** Owners and admins can limit a member to some of a project's languages.
@@ -51,7 +56,7 @@ translate them per locale, review them, and ship them to your apps through one A
   of a language in bulk, after showing how many keys and roughly how many tokens it will use. AI output is
   always saved as drafts, so it goes through review like anything else.
 - **Screenshots.** Attach pictures of where a text appears, so translators see the context in the key's
-  side panel.
+  side panel, by hand or from your app in development with `locally-js`.
 - **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail.
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
@@ -68,7 +73,7 @@ translate them per locale, review them, and ship them to your apps through one A
   off at any time. Freeze named versions (`?release=v2.3`) so an older app keeps the texts it shipped with.
   SDKs for [JavaScript and React](packages/js/README.md) and [Flutter](packages/flutter/README.md) add caching
   and offline fallback.
-- **Webhooks.** Signed HTTPS calls to your services when texts, keys, imports or project settings change.
+- **Webhooks and Slack.** Signed HTTPS calls to your services, or a Slack channel message linking to the key or the review queue, when texts, keys, imports or project settings change.
 - **Audit log and activity feed.** Every change records who made it (a person or an API token), when, and
   what it was before and after. Events are insert-only, and each project has a filterable activity feed.
 - **Safe concurrent editing.** Every edited document carries a version. If two people edit the same
@@ -224,7 +229,12 @@ The app serves the developer docs at `/docs`: step-by-step guides for
 | Frontend lint and format check           | `npm run check`       |
 | Frontend type check                      | `npm run types:check` |
 | End-to-end tests (after `npm run build`) | `npm run e2e`         |
-| Everything CI runs                       | `composer ci:check`   |
+| Lint, types, app and package tests       | `composer ci:check`   |
+
+GitHub Actions builds the frontend once per workflow run. The checks and Playwright jobs restore
+the same assets, generated Wayfinder files and installed dependencies. Each job creates its own
+application key and starts its own MongoDB instance. A third job audits both lockfiles in parallel
+with the tests.
 
 Business logic lives in Actions (`app/Actions`), and every Action that changes data records an audit
 event. Read [`AGENTS.md`](AGENTS.md), the working agreement for humans and AI agents, before your first
@@ -246,16 +256,17 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
-`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions, key history,
-tags, maximum lengths and quality checks, language access per member, the audit log and activity feed,
-import (with a preview) and export, the public REST API, the CLI, the delivery link, webhooks with a delivery
-log, and the daily review e-mail with a one-click opt-out.
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots (also captured by the JS SDK in development), comments with mentions (mention e-mails can be turned off), key history,
+tags, maximum lengths and quality checks, language access per member, fallback languages, the audit log and activity feed,
+a weekly progress chart per language built from the audit log, translation branches (switch in the editor, `--branch` in the CLI, merge into main with conflict choices, delete), import (with a preview and conflict choices) and export (one language, or every language as a ZIP by e-mail), the public REST API, the CLI, the delivery link, webhooks and Slack channel messages with a delivery
+log, GitHub pull requests with approved translations, a Figma plugin that imports frame texts and applies each language to a copy of the frame, and the daily review e-mail with a one-click opt-out.
 
 Open, as recorded in [`docs/`](docs/README.md):
 
 - [ ] A search index for translation memory on teams with more than 20,000 approved keys
 - [ ] Paging in the webhook delivery log (today: the newest 20 attempts)
 - [ ] Glossary matching on whole words (today: `cart` also matches `carts`)
+- [ ] GitHub connections for accounts with more than 100 app installations or 100 repositories per installation
 
 ## Contributing
 

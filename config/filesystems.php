@@ -29,6 +29,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Archive Disk
+    |--------------------------------------------------------------------------
+    |
+    | Where "download all languages" ZIPs are kept until their 24-hour link
+    | expires. Private, served only through a signed and authorized route; the
+    | queue worker and the app must both reach it (a shared disk or a bucket).
+    |
+    */
+
+    'archives' => env('ARCHIVES_DISK', 'local'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

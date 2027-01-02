@@ -25,6 +25,17 @@ final class TranslationFile
         'po' => 'po',
     ];
 
+    /**
+     * Format => the platform whose length limit applies to it. Other formats (XLIFF, ARB, PO) go to tools or to
+     * several platforms, so no single limit applies and their exports report none.
+     */
+    public const PLATFORMS = [
+        'apple-strings' => 'ios',
+        'android-xml' => 'android',
+        'json' => 'web',
+        'json-flat' => 'web',
+    ];
+
     /** Formats that carry the base-language text next to each translation. */
     public const WITH_SOURCES = ['xliff', 'po'];
 
@@ -60,6 +71,17 @@ final class TranslationFile
         }
 
         return $labelled;
+    }
+
+    /**
+     * A download's file name: every character that is not a letter, digit, dot, dash or underscore becomes a dash,
+     * so no part (a slug, a locale, a format) can add a directory or break the Content-Disposition header.
+     */
+    public static function fileName(string $name, string $extension): string
+    {
+        $clean = fn (string $part) => trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $part), '.-') ?: 'file';
+
+        return $clean($name).'.'.$clean($extension);
     }
 
     /**

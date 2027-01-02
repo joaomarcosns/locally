@@ -6,6 +6,7 @@ use App\Audit\Actor;
 use App\Audit\AuditRecorder;
 use App\Exceptions\VersionConflict;
 use App\Models\Project;
+use App\Models\TranslationKey;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -83,6 +84,11 @@ class UpdateProject
 
             foreach ($removed as $locale) {
                 $record('project.locale_removed', ['locale' => ['before' => $locale, 'after' => null]]);
+            }
+
+            // Editor search covers the project's languages only: a removed one's texts drop out, a re-added one's return.
+            if ($added !== [] || $removed !== []) {
+                TranslationKey::reindexSearch($project);
             }
 
             return $project;

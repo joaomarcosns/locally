@@ -21,6 +21,7 @@ final locally = LocallyClient(
   deliveryKey: 'dlv_…',
   release: 'v2.3', // optional
   fallback: {'en': {'checkout': {'button': {'pay': 'Pay {amount}'}}}},
+  fallbackLocales: {'pt-PT': 'pt-BR'}, // optional: the project's fallback languages, for offline starts
   cache: LocallyCache(read: prefs.getString, write: (key, value) => prefs.setString(key, value)),
 );
 

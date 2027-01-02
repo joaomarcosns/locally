@@ -16,6 +16,10 @@
         "./react": {
             "types": "./src/react.d.ts",
             "default": "./src/react.js"
+        },
+        "./screenshots": {
+            "types": "./src/screenshots.d.ts",
+            "default": "./src/screenshots.js"
         }
     },
     "scripts": {

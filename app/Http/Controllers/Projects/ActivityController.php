@@ -28,6 +28,8 @@ class ActivityController extends Controller
         'key.updated',
         'key.deleted',
         'key.restored',
+        'key.merged',
+        'branch.deleted',
         'key.screenshot_added',
         'key.screenshot_removed',
         'key.comment_added',
@@ -41,6 +43,7 @@ class ActivityController extends Controller
         'project.locale_removed',
         'project.locale_access_changed',
         'project.delivery_changed',
+        'project.fallbacks_changed',
         'translation.ai_batch_completed',
         'glossary.term_added',
         'glossary.term_updated',
@@ -49,6 +52,11 @@ class ActivityController extends Controller
         'api_token.revoked',
         'webhook.created',
         'webhook.deleted',
+        'github.connected',
+        'github.disconnected',
+        'github.revoked',
+        'github.pull_request_opened',
+        'github.pull_request_updated',
     ];
 
     /** Actions recorded with a team and no project, shown only in the team-wide feed. */

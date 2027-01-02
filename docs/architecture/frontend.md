@@ -72,15 +72,16 @@ Consequences worth knowing:
 
 **Planned.**
 
-| Page                | Path                                                      | Purpose                                                                                                                                                                                                                          |
-| ------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/index`    | `/{team}/projects`                                        | List and create projects, with each language's progress (`ProjectProgress`). **Implemented.**                                                                                                                                    |
-| `projects/show`     | `/{team}/projects/{project}`                              | The translation editor (below). **Implemented.**                                                                                                                                                                                 |
-| `projects/review`   | `/{team}/projects/{project}/review`                       | Approve drafts and outdated translations per language. **Implemented.**                                                                                                                                                          |
-| `projects/settings` | `/{team}/projects/{project}/settings`                     | Locales, base locale, review policy. **Implemented.**                                                                                                                                                                            |
-| `projects/tokens`   | `/{team}/projects/{project}/tokens`                       | Create and revoke API tokens; shows a new token once. **Implemented**, for owners and admins.                                                                                                                                    |
-| `projects/activity` | `/{team}/projects/{project}/activity`, `/{team}/activity` | Project audit feed with filters (what, who, language, dates). **Implemented**, for every team member. The same page is the team-wide feed (adds a project filter, includes team events); **Implemented**, for owners and admins. |
-| `projects/import`   | `/{team}/projects/{project}/import`                       | Preview what a file would create, change, and reject (`POST …/imports/preview`, saves nothing, same rules as the import), start the import job, and download each language as a file. **Implemented.**                           |
+| Page                | Path                                                      | Purpose                                                                                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects/index`    | `/{team}/projects`                                        | List and create projects, with each language's progress (`ProjectProgress`). **Implemented.**                                                                                                                                       |
+| `projects/show`     | `/{team}/projects/{project}`                              | The translation editor (below). **Implemented.**                                                                                                                                                                                    |
+| `projects/review`   | `/{team}/projects/{project}/review`                       | Approve drafts and outdated translations per language, one at a time or a selection at once (`POST …/review`), and return a selection for correction. **Implemented.**                                                              |
+| `projects/settings` | `/{team}/projects/{project}/settings`                     | Locales, base locale, review policy. **Implemented.**                                                                                                                                                                               |
+| `projects/tokens`   | `/{team}/projects/{project}/tokens`                       | Create and revoke API tokens; shows a new token once. **Implemented**, for owners and admins.                                                                                                                                       |
+| `projects/activity` | `/{team}/projects/{project}/activity`, `/{team}/activity` | Project audit feed with filters (what, who, language, dates). **Implemented**, for every team member. The same page is the team-wide feed (adds a project filter, includes team events); **Implemented**, for owners and admins.    |
+| `projects/import`   | `/{team}/projects/{project}/import`                       | Preview what a file would create, change, and reject (`POST …/imports/preview`, saves nothing, same rules as the import), start the import job, and download each language as a file. **Implemented.**                              |
+| `projects/progress` | `/{team}/projects/{project}/progress`                     | Weekly translated and approved totals per language and the period's contributors, rebuilt from the audit log (`ProjectProgress::history`, [audit](audit.md#progress-over-time)). Read-only. **Implemented**, for every team member. |
 
 All project pages sit inside the existing `{current_team}` route group, so `EnsureTeamMembership` protects them.
 
@@ -99,15 +100,32 @@ link here: each Problem Details `type` is `/docs/errors#<section>`.
 ## The translation editor
 
 **Implemented** in part: one target language at a time, inline editing with Enter, Shift+Enter, and Esc,
-version conflicts that show the other person's text, variable warnings, search, state filters, and offset
-pagination (50 keys a page), and a side panel per key (click the key name) with its description, current texts,
+version conflicts that show the other person's text, variable warnings, search, state, tag and namespace
+filters, cursor pagination with a virtualised table (see [Large projects](#large-projects) below), and a side panel per key (click the key name) with its description, current texts,
 and history from the audit log (newest 100 events, `GET …/keys/{key}/history`). "Restore this text" saves an
 older value again through the normal save, so it is version-checked and audited as a new change. Owners and admins change
-the key's description, tags, and `max_length` in the same panel; a tag under a key name filters the list by it,
+the key's description, tags, `max_length`, and per-platform limits (iOS, Android, Web) in the same panel; a tag under a key name filters the list by it,
 and a deleted key can be restored from the activity page. Each target text shows warnings from
-`App\Support\TranslationChecks` (longer than `max_length`, leading or trailing spaces, or ending punctuation
-that differ from the base text), and the cell counts characters against `max_length` while typing. Still
-**Planned:** cursor pagination with a virtualised table, Tab between locales, and a namespace filter.
+`App\Support\TranslationChecks`, and the cell counts characters against the strictest length limit while typing. Each
+warning has its own code in the key's `checks` list, and the editor shows a translated sentence per code; it
+never echoes the tags, numbers or links it compared, so source markup is not rendered. Warnings never block a
+save. The codes, in the order they are returned:
+
+| Code           | Raised when the target text…                                                              |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| `too_long`     | is longer than the strictest platform limit (characters, not bytes); names the platforms. |
+| `whitespace`   | starts or ends with spaces differently from the base text.                                |
+| `punctuation`  | ends with punctuation when the base does not, or the other way round.                     |
+| `double_space` | has two or more spaces between words and the base text does not.                          |
+| `markup`       | has different HTML tags (by name) or Markdown markers (`**`, `__`, `~~`, `` ` ``, `](`).  |
+| `numbers`      | has a different set of numbers than the base text.                                        |
+| `urls`         | has a different set of `http(s)://` or `mailto:` links than the base text.                |
+
+Decisions for the structure checks: tags, numbers and links are compared as multisets, so reordering them is
+fine but a missing or repeated one is a warning. Numbers are compared by their digits only, so `1,000.50` and
+`1.000,50` match. ICU syntax is not content: argument names (`{0}`, `{count, …}`), exact plural selectors
+(`=0`) and `offset:` are ignored, and digits inside links and tag names (`<h2>`) are not counted as numbers.
+The structure checks and `double_space` need a base text; `too_long` does not.
 Variable
 warnings come from the server after a save rather than while typing. The screen translators live in. Sketch:
 
@@ -135,16 +153,101 @@ Behaviour:
   Nothing is overwritten silently.
 - **Large projects.** Keys are paginated server-side (cursor based) and the table is virtualised, so a project
   with 20,000 keys stays responsive. Search and filters (state, tag, namespace, missing in locale) run on the
-  server.
+  server. **Implemented**; see [Large projects](#large-projects).
 - **Validation in the cell.** Placeholder mismatches against the base locale (`{count}` missing) and
-  `max_length` overflows show as warnings before saving.
+  length-limit overflows show as warnings before saving.
 - **History.** The side panel lists audit events for the key and offers "restore", which saves the old value
   as a new change.
 - **Keyboard first.** Enter saves and moves down, Tab moves across locales, Esc cancels.
+- **Download all.** A header menu lists the export formats; choosing one queues a ZIP of every language and
+  e-mails a 24-hour link (see [backend: archive of every language](backend.md#archive-of-every-language)).
+  **Implemented.**
 
-**Open question:** real-time presence (showing who else is editing a key). It needs a WebSocket server
-(Laravel Reverb), which adds a process to self-hosted installs. Version conflicts already prevent data loss
-without it.
+- **Live key presence.** While you edit a key, the people who also have it open show as initials on its row,
+  and the open editor warns "Also editing this key: …" before you save. **Implemented**; see
+  [Live key presence](#live-key-presence).
+
+### Live key presence
+
+**Implemented.** Decision (RF-07): Laravel Reverb with authorized presence channels, and a disabled mode for
+installs without a Reverb server. Presence is advisory: version-checked saves stay the source of truth for
+conflicts, and a save never waits for presence.
+
+- **Channels.** One presence channel per key, `presence-project.{project id}.key.{key id}`. The browser speaks
+  the Pusher protocol to Reverb over a plain `WebSocket` (`PresenceClient` in `resources/js/lib/presence.ts`,
+  `useKeyPresence` in `resources/js/hooks/use-key-presence.ts`), one connection per tab.
+- **Authorization.** Reverb only accepts a presence subscription signed with the app secret. The editor asks for
+  the signature at `POST …/keys/{key}/presence` (`TranslationController::presence`, route `keys.presence`, 60 a
+  minute) with its `socket_id`. The route checks team membership and `view` on the project, and that the key
+  belongs to the project. It chooses the channel itself, so the browser cannot ask for another key's channel. The
+  signed member is the person's ID and name (`App\Support\KeyPresence`).
+- **What counts as open.** A key is open while one of its cells has the inline editor open. Opening another key
+  leaves the old channel and joins the new one. A hidden tab (`visibilitychange`) leaves its channels and joins
+  again when it is shown.
+- **Several tabs.** Members are keyed by user ID, so a person with two tabs shows once, and never to themselves.
+- **Reconnect and expiry.** When the connection drops, everyone shown disappears at once. The client reconnects
+  with backoff (1 s, doubling, at most 30 s) and joins again with the new socket ID. After Reverb's
+  `activity_timeout` without a message the client pings; with no answer within 30 s it treats the connection as
+  expired and reconnects. Reverb removes a member whose connection is gone, and the others get `member_removed`,
+  so stale presence disappears.
+- **Outages.** A refused signature, a Reverb server that is down, or a socket error only means no avatars. Saving
+  goes through the usual HTTP request, and a concurrent save still returns the version conflict.
+
+**Disabled mode.** Without `REVERB_APP_KEY` and `REVERB_APP_SECRET` (the default in `.env.example`), the editor
+gets `presence: null`, opens no connection, and `keys.presence` answers 404. Everything else works as before.
+
+**Local startup.** Reverb is not a dependency yet, so add it once, then run it next to `composer run dev`:
+
+```bash
+composer require laravel/reverb
+php artisan reverb:start --port=8080
+```
+
+Set the same values for the app and for Reverb in `.env`. Locally, any key and secret will do:
+
+```dotenv
+REVERB_APP_ID=locally
+REVERB_APP_KEY=local-key
+REVERB_APP_SECRET=local-secret
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+```
+
+`REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` are the address the browser connects to (`services.reverb` in
+`config/services.php`). Behind TLS, use `https` and the public host. To check it, open the same key in two
+browsers signed in as two team members: each shows the other's initials on the row.
+
+### Large projects
+
+**Implemented.** `TranslationController::show` returns `keys` as a cursor page: `data` (up to 100 rows,
+`TranslationController::PAGE_SIZE`), `total` (keys matching the filters), and `next_cursor` / `prev_cursor`.
+The editor sorts by namespace, then key, then `_id` (indexed as `{ project_id, namespace, key, _id }`), and a
+cursor is that triple of one row, base64url-encoded JSON (`TranslationKey::cursor()`). `?after=<cursor>` lists
+the rows after it, `?before=<cursor>` the rows before it, so a key added or deleted elsewhere never shifts a
+page: no gaps and no repeats, even when the same key name exists in several namespaces. An invalid cursor shows
+the first page. Changing a filter, the search or the language from the picker drops the cursor and starts again
+from the first page.
+
+- **Search.** `?search=` finds keys by key name, description and the texts of the project's languages, best
+  match first, with its own score cursors bound to the filters. See
+  [editor search](data-model.md#editor-search).
+- **Namespace filter.** `?namespace=` narrows the list to one namespace; the picker shows the project's
+  namespaces (`TranslationKey::namespacesIn`) when it has more than one. An unknown namespace is ignored.
+- **Virtualised table.** The rows scroll inside the table's own viewport, which renders only the rows in view
+  plus six on each side; spacer rows keep the full scroll height (`viewportSegments` in
+  `resources/js/lib/editor-viewport.ts`). Row heights are measured as they render. Rows are keyed by key ID, so
+  React keeps each row's state while scrolling. A row with an open editor (perhaps with unsaved text) or the
+  focused cell stays rendered when scrolled away, so drafts and focus survive scrolling.
+- **Keyboard.** <kbd>Tab</kbd> in an open target cell saves a changed draft and opens the same key in the next
+  target language the person may edit, on the same page. In the last such language, Tab leaves the cell as
+  usual. On a cell that is not being edited, <kbd>↑</kbd> and <kbd>↓</kbd> move to the same column in the row
+  above or below (`adjacentRowId`), rendering it first when it is off screen.
+
+Decisions: a page is 100 keys, so a save (which reloads the current page) stays small; the virtualised table
+works within the page. Previous and Next move between pages. Tab moves between languages only while editing; on
+a cell that is not being edited it is the browser's normal Tab order. When Tab lands on a language where a
+state filter hides the key, the key is not focused.
 
 ## Interface language
 

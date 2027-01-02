@@ -28,6 +28,7 @@ use MongoDB\Laravel\Auth\User as Authenticatable;
  * @property string|null $remember_token
  * @property string|null $current_team_id
  * @property bool|null $review_digest false when the person turned the daily review e-mail off
+ * @property bool|null $mention_emails false when the person turned the e-mails about @mentions off
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team|null $currentTeam
@@ -48,6 +49,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->review_digest !== false;
     }
 
+    /** Missing means yes, as for the digest: accounts made before the setting keep getting mention e-mails. */
+    public function wantsMentionEmails(): bool
+    {
+        return $this->mention_emails !== false;
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -57,6 +64,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     {
         return [
             'review_digest' => 'boolean',
+            'mention_emails' => 'boolean',
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
