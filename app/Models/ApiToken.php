@@ -29,7 +29,7 @@ use MongoDB\Laravel\Eloquent\Model;
 class ApiToken extends Model
 {
     /** Scopes a token can have. See docs/api/README.md#scopes. */
-    public const SCOPES = ['translations:read', 'translations:write', 'keys:delete', 'audit:read'];
+    public const SCOPES = ['translations:read', 'translations:write', 'keys:delete', 'audit:read', 'screenshots:write'];
 
     protected function casts(): array
     {

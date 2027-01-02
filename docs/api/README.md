@@ -51,6 +51,7 @@ token cannot be used to discover which projects exist.
 | `translations:write` | Create and update keys and translations; import. Implies nothing about delete.                     |
 | `keys:delete`        | Delete and restore keys; delete branches. Separate so CI tokens cannot remove content by accident. |
 | `audit:read`         | Read the project's audit events.                                                                   |
+| `screenshots:write`  | Attach screenshots to keys. For the JS SDK's development collector; nothing else.                  |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -410,6 +411,22 @@ audit event keeps its description, `max_length`, tags, and texts, and `restore` 
 one, under the same id so its history continues. Texts in languages the project no longer has are left out.
 `restore` returns `201` with the key, `404` if the key was never deleted, or `409` (`key-exists`) if a key with
 that name exists again. Owners and admins can also restore a key from the project's activity page.
+
+### Attach a screenshot
+
+```
+POST /projects/{project}/keys/{namespace:key}/screenshots
+```
+
+Scope: `screenshots:write`. Multipart upload with `screenshot` (PNG, JPEG or WebP, up to 5 MB; no SVG) and an
+optional `branch`. Returns `201` with `{"data": {"id", "name", "mime", "size", "created_at"}}`. The picture is
+stored like one added in the web app: on the private screenshots disk, at most 10 per key, in the key's side
+panel, audited as `key.screenshot_added` with the token as actor. A key of another project or another branch is
+`404`; a missing, non-image or oversized file, or an eleventh screenshot, is `422`.
+
+[`locally-js/screenshots`](../../packages/js/README.md#development-screenshots) calls this once per key it sees
+on a captured surface, only in development builds. Use a token with only this scope, kept in a local development
+environment file.
 
 ### Delivery link
 

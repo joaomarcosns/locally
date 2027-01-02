@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\DeliveryController;
 use App\Http\Controllers\Api\V1\ExportController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\KeyController;
+use App\Http\Controllers\Api\V1\KeyScreenshotController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\StatusController;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +39,10 @@ Route::prefix('projects/{project}')->name('api.v1.')->group(function () {
         Route::delete('keys/{key}', [KeyController::class, 'destroy'])->name('keys.destroy');
         Route::post('keys/{key}/restore', [KeyController::class, 'restore'])->name('keys.restore');
         Route::delete('branches', [BranchController::class, 'destroy'])->name('branches.destroy');
+    });
+
+    Route::middleware(['api.token:screenshots:write', 'throttle:api-token'])->group(function () {
+        Route::post('keys/{key}/screenshots', [KeyScreenshotController::class, 'store'])->name('screenshots.store');
     });
 
     Route::middleware(['api.token:audit:read', 'throttle:api-token'])->group(function () {

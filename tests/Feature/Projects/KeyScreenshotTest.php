@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Projects;
 
+use App\Actions\ApiTokens\CreateApiToken;
 use App\Actions\Projects\CreateProject;
 use App\Actions\Screenshots\RemoveKeyScreenshot;
 use App\Actions\Translations\CreateKey;
@@ -112,5 +113,79 @@ class KeyScreenshotTest extends TestCase
         ]))->assertNotFound();
         $this->actingAs($other)->delete(route('keys.screenshots.destroy', [...$this->params(), 'screenshot' => $screenshot->id]))->assertForbidden();
         $this->assertSame(1, KeyScreenshot::count());
+    }
+
+    /**
+     * @param  list<string>  $scopes
+     * @return array<string, string>
+     */
+    private function token(array $scopes = ['screenshots:write'], ?Project $project = null): array
+    {
+        [, $plain] = app(CreateApiToken::class)->handle($project ?? $this->project, 'Dev screenshots', $scopes, Actor::user($this->owner));
+
+        return ['Authorization' => "Bearer {$plain}", 'Accept' => 'application/json'];
+    }
+
+    private function apiUpload(string $key, UploadedFile $file, array $headers, array $extra = [])
+    {
+        return $this->post("/api/v1/projects/{$this->project->slug}/keys/".rawurlencode($key).'/screenshots', ['screenshot' => $file, ...$extra], $headers);
+    }
+
+    public function test_a_screenshot_token_attaches_one_capture_to_each_visible_key_and_the_side_panel_shows_them()
+    {
+        $total = app(CreateKey::class)->handle($this->project, 'checkout', 'total', null, 'Total', Actor::user($this->owner));
+        $headers = $this->token();
+
+        // The collector sends the same capture once per key it saw on the surface.
+        foreach (['checkout:pay', 'checkout:total'] as $key) {
+            $this->apiUpload($key, UploadedFile::fake()->image('checkout.png'), $headers)
+                ->assertCreated()->assertJsonPath('data.name', 'checkout.png')->assertJsonPath('data.mime', 'image/png');
+        }
+
+        $this->assertSame(2, KeyScreenshot::count());
+        $this->assertSame([$this->key->id, $total->id], KeyScreenshot::orderBy('_id')->pluck('key_id')->all());
+        $this->assertSame($this->owner->id, KeyScreenshot::first()->uploaded_by);
+        KeyScreenshot::all()->each(fn (KeyScreenshot $screenshot) => Storage::disk('local')->assertExists($screenshot->path));
+        $this->assertStringStartsWith("screenshots/{$this->project->id}/", KeyScreenshot::first()->path);
+
+        $events = AuditEvent::where('action', 'key.screenshot_added')->get();
+        $this->assertCount(2, $events);
+        $this->assertSame(['api_token', 'Dev screenshots'], [$events[0]->actor['type'], $events[0]->actor['display']]);
+
+        // They appear in the key panel as manual uploads do, and the manual path still works alongside.
+        $this->upload(UploadedFile::fake()->image('manual.png'))->assertSessionHasNoErrors();
+        $this->actingAs($this->owner)->getJson(route('keys.screenshots.index', $this->params()))
+            ->assertOk()->assertJsonCount(2, 'screenshots')
+            ->assertJsonPath('screenshots.0.name', 'checkout.png')->assertJsonPath('screenshots.1.name', 'manual.png');
+    }
+
+    public function test_the_api_rejects_a_wrong_scope_a_foreign_project_or_key_an_invalid_image_and_an_oversized_file()
+    {
+        $png = fn () => UploadedFile::fake()->image('cart.png');
+
+        $this->apiUpload('checkout:pay', $png(), ['Accept' => 'application/json'])->assertUnauthorized();
+        $this->apiUpload('checkout:pay', $png(), $this->token(['translations:read', 'translations:write']))->assertForbidden();
+
+        // A token of another project, and a key that only exists in another project.
+        $other = app(CreateProject::class)->handle($this->owner->currentTeam, 'Admin', 'en', [], Actor::user($this->owner));
+        app(CreateKey::class)->handle($other, 'admin', 'title', null, 'Admin', Actor::user($this->owner));
+        $this->apiUpload('checkout:pay', $png(), $this->token(project: $other))->assertNotFound();
+        $headers = $this->token();
+        $this->apiUpload('admin:title', $png(), $headers)->assertNotFound();
+        $this->apiUpload('checkout:pay', $png(), $headers, ['branch' => 'feature/login'])->assertNotFound();
+
+        $this->apiUpload('checkout:pay', UploadedFile::fake()->create('logo.svg', 1, 'image/svg+xml'), $headers)->assertUnprocessable();
+        $this->apiUpload('checkout:pay', UploadedFile::fake()->create('fake.png', 1, 'text/plain'), $headers)->assertUnprocessable();
+        $this->apiUpload('checkout:pay', $png()->size(KeyScreenshot::MAX_KB + 1), $headers)->assertUnprocessable();
+        $this->post("/api/v1/projects/{$this->project->slug}/keys/checkout:pay/screenshots", [], $headers)->assertUnprocessable();
+
+        $this->assertSame(0, KeyScreenshot::count());
+        $this->assertSame(0, AuditEvent::where('action', 'key.screenshot_added')->count());
+        $this->assertSame([], Storage::disk('local')->allFiles('screenshots'));
+
+        foreach (range(1, KeyScreenshot::MAX_PER_KEY) as $n) {
+            $this->apiUpload('checkout:pay', $png(), $headers)->assertCreated();
+        }
+        $this->apiUpload('checkout:pay', $png(), $headers)->assertUnprocessable()->assertJsonPath('errors.screenshot.0', 'A key can have at most 10 screenshots.');
     }
 }

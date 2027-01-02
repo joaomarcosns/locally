@@ -59,9 +59,7 @@ class KeyScreenshotController extends Controller
         [$project, $key] = $this->resolve($currentTeam, $project, $key);
         Gate::authorize('update', $project);
 
-        $request->validate([
-            'screenshot' => ['required', 'file', 'image', 'mimes:'.implode(',', KeyScreenshot::MIMES), 'max:'.KeyScreenshot::MAX_KB],
-        ]);
+        $request->validate(KeyScreenshot::rules());
 
         try {
             $addKeyScreenshot->handle($project, $key, $request->file('screenshot'), $request->user()->id, Actor::user($request->user()));

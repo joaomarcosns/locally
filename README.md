@@ -56,7 +56,7 @@ translate them per locale, review them, and ship them to your apps through one A
   of a language in bulk, after showing how many keys and roughly how many tokens it will use. AI output is
   always saved as drafts, so it goes through review like anything else.
 - **Screenshots.** Attach pictures of where a text appears, so translators see the context in the key's
-  side panel.
+  side panel, by hand or from your app in development with `locally-js`.
 - **Comments.** Ask and answer questions on a key, and mention teammates with `@` so they get an e-mail.
 - **Glossary.** Terms with an agreed translation per language (or "keep as is"). Translators see them next
   to each key, and every AI request follows them.
@@ -251,7 +251,7 @@ change.
 ## Roadmap
 
 Built: authentication, teams, projects and languages, the editor, ICU validation, the review queue with the
-`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots, comments with mentions (mention e-mails can be turned off), key history,
+`reviewed` state, AI suggestions and batch translation, the glossary and translation memory, key screenshots (also captured by the JS SDK in development), comments with mentions (mention e-mails can be turned off), key history,
 tags, maximum lengths and quality checks, language access per member, fallback languages, the audit log and activity feed,
 a weekly progress chart per language built from the audit log, translation branches (switch in the editor, `--branch` in the CLI, merge into main with conflict choices, delete), import (with a preview and conflict choices) and export (one language, or every language as a ZIP by e-mail), the public REST API, the CLI, the delivery link, webhooks with a delivery
 log, and the daily review e-mail with a one-click opt-out.

@@ -433,6 +433,15 @@ the project sees a key's screenshots in its side panel; people who can change th
 PNG, JPEG and WebP only (SVG can carry scripts), up to 5 MB each and 10 per key. Deleting a key keeps its
 screenshots, so restoring the key brings them back; the files of a key that is never restored, or of a deleted team, stay on disk.
 
+**Implemented.** API tokens with the `screenshots:write` scope attach screenshots through
+`POST /api/v1/projects/{project}/keys/{key}/screenshots`, with the same `AddKeyScreenshot`, checks and path.
+Decision (RF-16): an API upload stores the token's creator as `uploaded_by` and records the token as the audit
+actor. The JS SDK's collector (`locally-js/screenshots`) is the intended client: it is off unless `enabled: true`
+and the build is a development build (`process.env.NODE_ENV === 'development'`), so production builds and builds
+without `NODE_ENV` never capture or send. It captures only elements marked `data-locally-surface`, never one with
+a password field, and attaches the one capture to each visible `data-locally-key` on it (at most 20). The app
+supplies the capture function, so the SDK stays without dependencies.
+
 ### Comments
 
 **Implemented.** `key_comments` holds `{project_id, key_id, author_id, body, mentions}`. Anyone on the project

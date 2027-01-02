@@ -19,7 +19,7 @@ use MongoDB\Laravel\Eloquent\Model;
  * @property string $name the uploaded file name
  * @property string $mime
  * @property int $size bytes
- * @property string $uploaded_by user id
+ * @property string|null $uploaded_by user id; for an API upload, the person who made the token
  * @property Carbon|null $created_at
  */
 #[Fillable(['project_id', 'key_id', 'path', 'name', 'mime', 'size', 'uploaded_by'])]
@@ -32,6 +32,16 @@ class KeyScreenshot extends Model
 
     /** No SVG: it can carry scripts. */
     public const MIMES = ['png', 'jpg', 'jpeg', 'webp'];
+
+    /**
+     * Validation of an uploaded screenshot, the same for the web app and the API.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function rules(): array
+    {
+        return ['screenshot' => ['required', 'file', 'image', 'mimes:'.implode(',', self::MIMES), 'max:'.self::MAX_KB]];
+    }
 
     /** The private disk screenshots live on (filesystems.screenshots). */
     public static function disk(): Filesystem

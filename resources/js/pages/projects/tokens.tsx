@@ -25,6 +25,8 @@ const SCOPE_HINTS: Record<string, string> = {
     'translations:write': 'Create keys, change translations, import files.',
     'keys:delete': 'Delete and restore keys. Leave it off for CI tokens.',
     'audit:read': 'Read the project’s audit log.',
+    'screenshots:write':
+        'Attach screenshots to keys, for the JS SDK in development only.',
 };
 
 export default function ProjectTokens({ project, tokens, scopes }: Props) {

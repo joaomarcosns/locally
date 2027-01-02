@@ -22,6 +22,7 @@ the scopes it needs:
 | `translations:read`  | Pulling translations. Enough for local development. |
 | `translations:write` | Pushing new keys and imports, usually only in CI.   |
 | `audit:read`         | Reading who changed what, for reports and agents.   |
+| `screenshots:write`  | Development screenshots from `locally-js` only.     |
 
 The token is shown once and starts with `lcl_`. Keep it out of your repository: put it in an environment
 variable on your machine and in your CI secrets.
