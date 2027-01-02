@@ -60,10 +60,11 @@ class TranslationController extends Controller
         $state = in_array($request->query('state'), self::STATES, true) ? $request->query('state') : null;
         $search = trim((string) $request->query('search'));
         $tag = is_string($request->query('tag')) && preg_match(TranslationKey::TAG_PATTERN, $request->query('tag')) ? $request->query('tag') : null;
-        $namespaces = TranslationKey::namespacesIn($project->id);
+        $branch = $this->branch($request);
+        $namespaces = TranslationKey::namespacesIn($project->id, $branch);
         $namespace = in_array($request->query('namespace'), $namespaces, true) ? $request->query('namespace') : null;
 
-        $query = TranslationKey::where('project_id', $project->id);
+        $query = TranslationKey::onBranch($branch)->where('project_id', $project->id);
 
         if ($namespace !== null) {
             $query->where('namespace', $namespace);
@@ -88,7 +89,7 @@ class TranslationController extends Controller
         $total = (clone $query)->count();
 
         [$rows, $nextCursor, $prevCursor] = $search !== ''
-            ? $this->rankedPage($request, $query, [$locale, $state, $search, $tag, $namespace])
+            ? $this->rankedPage($request, $query, [$locale, $state, $search, $tag, $namespace, $branch])
             : $this->orderedPage($request, $query);
 
         return Inertia::render('projects/show', [
@@ -97,6 +98,9 @@ class TranslationController extends Controller
             'targetLocale' => $locale,
             'filters' => ['state' => $state, 'search' => $search, 'tag' => $tag, 'namespace' => $namespace],
             'namespaces' => $namespaces,
+            // The branch shown (main is "main") and the branches that hold keys, for the switcher.
+            'branch' => $branch ?? TranslationKey::MAIN_BRANCH,
+            'branches' => TranslationKey::branchesIn($project->id),
             'keys' => [
                 'data' => $rows->map(fn (TranslationKey $key) => (new TranslationKeyResource($key, $project->base_locale, $locale, $project))->resolve())->all(),
                 'total' => $total,
@@ -140,6 +144,7 @@ class TranslationController extends Controller
                 $request->validated('value'),
                 Actor::user($request->user()),
                 $translations,
+                branch: $this->branch($request),
             );
         } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['key' => __('This project already has this key.')]);
@@ -403,7 +408,7 @@ class TranslationController extends Controller
             $hits = $hits->reverse()->values();
         }
 
-        $models = TranslationKey::whereIn('_id', $hits->pluck('id')->all())->get()->keyBy(fn (TranslationKey $key) => (string) $key->id);
+        $models = TranslationKey::anyBranch()->whereIn('_id', $hits->pluck('id')->all())->get()->keyBy(fn (TranslationKey $key) => (string) $key->id);
         // A key deleted between the two reads is left out.
         $hits = $hits->filter(fn (array $hit) => $models->has($hit['id']))->values();
         $rows = $hits->map(fn (array $hit) => $models[$hit['id']]);
@@ -424,8 +429,17 @@ class TranslationController extends Controller
         return Team::where('slug', $teamSlug)->firstOrFail()->projects()->where('slug', $slug)->firstOrFail();
     }
 
+    /** A key by ID, on any branch: the editor works on the branch it shows, and IDs are unique across branches. */
     private function key(Project $project, string $id): TranslationKey
     {
-        return TranslationKey::where('project_id', $project->id)->where('_id', $id)->firstOrFail();
+        return TranslationKey::anyBranch()->where('project_id', $project->id)->where('_id', $id)->firstOrFail();
+    }
+
+    /** The editor's branch from the `branch` query or body field: null (main) when absent, "main" or not a branch name. */
+    private function branch(Request $request): ?string
+    {
+        $branch = $request->input('branch');
+
+        return is_string($branch) && preg_match(TranslationKey::BRANCH_PATTERN, $branch) ? TranslationKey::branchName($branch) : null;
     }
 }

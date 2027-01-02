@@ -26,6 +26,8 @@ type Props = PropsWithChildren<{
     teamSlug: string;
     project: Project;
     canSuggest: boolean;
+    /** The branch to add the key on; main when absent. */
+    branch?: string | null;
 }>;
 
 type Fields = {
@@ -42,6 +44,7 @@ export default function CreateKeyModal({
     teamSlug,
     project,
     canSuggest,
+    branch = null,
     children,
 }: Props) {
     const t = useTranslations();
@@ -138,6 +141,13 @@ export default function CreateKeyModal({
                         <>
                             <DialogHeader>
                                 <DialogTitle>{t('New key')}</DialogTitle>
+                                {branch && (
+                                    <input
+                                        type="hidden"
+                                        name="branch"
+                                        value={branch}
+                                    />
+                                )}
                                 <DialogDescription>
                                     {t(
                                         'Your app looks up text by namespace and key, like checkout:button.pay.',

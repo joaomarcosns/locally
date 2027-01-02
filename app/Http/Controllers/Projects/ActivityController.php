@@ -28,6 +28,8 @@ class ActivityController extends Controller
         'key.updated',
         'key.deleted',
         'key.restored',
+        'key.merged',
+        'branch.deleted',
         'key.screenshot_added',
         'key.screenshot_removed',
         'key.comment_added',

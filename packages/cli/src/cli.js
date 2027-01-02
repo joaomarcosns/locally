@@ -9,6 +9,9 @@ Commands:
   pull                 Download every project language into "path".
   push                 Upload one language file and wait for the import.
   scan                 Compare the keys your code uses with the project's keys.
+  branches             List the project's translation branches.
+  merge                Merge --branch into main (preview first; conflicts need --prefer).
+  delete-branch        Discard --branch and its keys (needs --yes). Main is never touched.
 
 Options:
   --config <file>      Config file (default: locally.json).
@@ -19,6 +22,11 @@ Options:
   --src <dir>          scan: a folder to read (repeatable; default: "scan.src" from the config, or .).
   --fail-on-unused     scan: also fail when project keys are not found in the code.
   --json               scan: print the result as JSON.
+  --branch <name>      push, scan, merge, delete-branch: work on this translation branch
+                       instead of main. pull always reads main.
+  --prefer <side>      merge: resolve every conflict with "branch" or "main".
+  --dry-run            merge: print the preview and change nothing.
+  --yes                delete-branch: confirm the deletion.
   -h, --help           Show this help.
 
 Environment:
@@ -27,6 +35,8 @@ Environment:
 `;
 
 const ALL_STATES = 'draft,reviewed,approved,outdated';
+
+const COMMANDS = ['pull', 'push', 'scan', 'branches', 'merge', 'delete-branch'];
 
 /**
  * Run the CLI. Returns the exit code instead of exiting, so tests can call it.
@@ -49,18 +59,36 @@ export async function run(argv, io = {}) {
                 src: { type: 'string', multiple: true },
                 'fail-on-unused': { type: 'boolean', default: false },
                 json: { type: 'boolean', default: false },
+                branch: { type: 'string' },
+                prefer: { type: 'string' },
+                'dry-run': { type: 'boolean', default: false },
+                yes: { type: 'boolean', default: false },
                 help: { type: 'boolean', short: 'h', default: false },
             },
         });
         const command = positionals[0];
 
-        if (values.help || !['pull', 'push', 'scan'].includes(command)) {
+        if (values.help || !COMMANDS.includes(command)) {
             log(HELP);
 
             return values.help ? 0 : 1;
         }
 
-        const client = await createClient(values.config, io);
+        const client = await createClient(values.config, io, values.branch);
+
+        if (command === 'branches') {
+            return await listBranches(client, log);
+        }
+
+        if (command === 'merge' || command === 'delete-branch') {
+            if (!client.branch) {
+                throw new Error(`${command} needs --branch <name> (not main).`);
+            }
+
+            return command === 'merge'
+                ? await mergeBranch(client, values, log)
+                : await deleteBranch(client, values, log);
+        }
 
         if (command === 'scan') {
             return await scanCommand(
@@ -81,7 +109,7 @@ export async function run(argv, io = {}) {
     }
 }
 
-async function createClient(configFile, io) {
+async function createClient(configFile, io, branch) {
     const cwd = io.cwd ?? process.cwd();
     const env = io.env ?? process.env;
     const config = JSON.parse(await readFile(resolve(cwd, configFile), 'utf8'));
@@ -112,6 +140,8 @@ async function createClient(configFile, io) {
 
     return {
         config: { format: 'json', ...config },
+        // Main is the default, so "main" means no branch: docs/api/README.md#branches.
+        branch: branch && branch !== 'main' ? branch : null,
         fileFor: (locale) =>
             resolve(cwd, config.path.replaceAll('{locale}', locale)),
         metadataFile: config.metadata && resolve(cwd, config.metadata),
@@ -139,6 +169,12 @@ async function createClient(configFile, io) {
 }
 
 async function pull(client, options, log) {
+    if (client.branch) {
+        throw new Error(
+            'pull reads main: branch keys reach the export once merged.',
+        );
+    }
+
     const { data: project } = await (await client.call('/')).json();
 
     for (const locale of project.locales) {
@@ -190,6 +226,10 @@ async function push(
     form.set('format', client.config.format);
     form.set('mode', options.mode);
 
+    if (client.branch) {
+        form.set('branch', client.branch);
+    }
+
     if (client.config.namespace) {
         form.set('namespace', client.config.namespace);
     }
@@ -197,7 +237,9 @@ async function push(
     let { data: job } = await (
         await client.call('/imports', { method: 'POST', body: form })
     ).json();
-    log(`Importing ${file} into ${locale}…`);
+    log(
+        `Importing ${file} into ${locale}${client.branch ? ` on ${client.branch}` : ''}…`,
+    );
 
     // shortcut: fixed one-second polling for up to ten minutes; fine for files of thousands of keys.
     for (
@@ -279,6 +321,7 @@ async function pushMetadata(client, log) {
                 body: JSON.stringify({
                     ...patch,
                     expected_version: key.version,
+                    ...(client.branch && { branch: client.branch }),
                 }),
             });
             updated++;
@@ -299,6 +342,10 @@ async function pushMetadata(client, log) {
 async function allKeys(client) {
     const keys = [];
     const query = new URLSearchParams({ limit: '500' });
+
+    if (client.branch) {
+        query.set('branch', client.branch);
+    }
 
     if (client.config.namespace) {
         query.set('namespace', client.config.namespace);
@@ -360,4 +407,107 @@ async function scanCommand(client, options, log, cwd) {
         (options['fail-on-unused'] && result.unused.length > 0)
         ? 1
         : 0;
+}
+
+async function listBranches(client, log) {
+    const { data } = await (await client.call('/branches')).json();
+
+    if (data.length === 0) {
+        log('No branches: every key is on main.');
+    }
+
+    for (const branch of data) {
+        log(`${branch.name}  ${branch.keys} keys`);
+    }
+
+    return 0;
+}
+
+/**
+ * Preview the merge, then publish every key of the branch into main. A conflict (main changed a text the branch
+ * also changed) needs --prefer; the server checks main's versions again, so a text changed meanwhile is a 409.
+ */
+async function mergeBranch(client, options, log) {
+    if (options.prefer && !['branch', 'main'].includes(options.prefer)) {
+        throw new Error('--prefer must be branch or main.');
+    }
+
+    const query = new URLSearchParams({ branch: client.branch });
+    const { data: preview } = await (
+        await client.call(`/branches/merge?${query}`)
+    ).json();
+    const { created, updated, unchanged, conflict } = preview.counts;
+    log(
+        `${client.branch} → main: ${created} new, ${updated} updated, ${unchanged} unchanged, ${conflict} in conflict.`,
+    );
+
+    const conflicts = preview.keys.flatMap((row) =>
+        row.translations
+            .filter((translation) => translation.change === 'conflict')
+            .map((translation) => ({ key: row.key, ...translation })),
+    );
+
+    for (const item of conflicts) {
+        log(
+            `  conflict ${item.key} [${item.locale}]: branch ${JSON.stringify(item.branch)}, main ${JSON.stringify(item.main)}`,
+        );
+    }
+
+    if (options['dry-run']) {
+        return 0;
+    }
+
+    if (conflicts.length > 0 && !options.prefer) {
+        log(
+            'Choose a side for the conflicts with --prefer branch or --prefer main.',
+        );
+
+        return 1;
+    }
+
+    const { data: result } = await (
+        await client.call('/branches/merge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                branch: client.branch,
+                keys: preview.keys.map((row) => row.key),
+                choices: conflicts.map((item) => ({
+                    key: item.key,
+                    locale: item.locale,
+                    choice: options.prefer,
+                    version: item.version,
+                })),
+            }),
+        })
+    ).json();
+    log(`Merged ${result.merged.length} keys into main.`);
+
+    for (const key of result.conflicts) {
+        log(
+            `  ${key} changed on main during the merge and stayed on the branch; run merge again.`,
+        );
+    }
+
+    return result.conflicts.length > 0 ? 1 : 0;
+}
+
+async function deleteBranch(client, options, log) {
+    if (!options.yes) {
+        log(
+            `This discards ${client.branch} and all its keys. Run again with --yes to confirm.`,
+        );
+
+        return 1;
+    }
+
+    const query = new URLSearchParams({ branch: client.branch });
+    const { data } = await (
+        await client.call(`/branches?${query}`, { method: 'DELETE' })
+    ).json();
+    log(
+        `Deleted ${client.branch} and its ${data.deleted} keys. Main is unchanged.`,
+    );
+
+    return 0;
 }

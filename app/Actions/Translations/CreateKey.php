@@ -52,6 +52,8 @@ class CreateKey
             }
 
             $translations = [];
+            // A branch key remembers main's versions when it was added: the base its merge compares against.
+            $main = $branch === null ? null : TranslationKey::where('project_id', $project->id)->where('namespace', $namespace)->where('key', $key)->first();
 
             if ($baseValue !== null && $baseValue !== '') {
                 $translations[$project->base_locale] = [
@@ -76,6 +78,7 @@ class CreateKey
             $translationKey = TranslationKey::create([
                 'project_id' => $project->id,
                 'branch' => $branch,
+                'base_versions' => $main === null ? null : (object) array_map(fn (array $translation) => (int) $translation['version'], (array) $main->translations),
                 'namespace' => $namespace,
                 'key' => $key,
                 'description' => $description,

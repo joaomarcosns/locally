@@ -5,6 +5,7 @@ import {
     ChartLine,
     CheckCheck,
     FileArchive,
+    GitBranch,
     History,
     KeyRound,
     Plus,
@@ -16,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import AiTranslateDialog from '@/components/ai-translate-dialog';
+import BranchMergeDialog from '@/components/branch-merge-dialog';
 import CreateKeyModal from '@/components/create-key-modal';
 import KeyHistorySheet from '@/components/key-history-sheet';
 import PresenceAvatars from '@/components/presence-avatars';
@@ -45,6 +47,7 @@ import { localeName } from '@/lib/locales';
 import type { PresenceConfig } from '@/lib/presence';
 import { cn } from '@/lib/utils';
 import { store as storeArchive } from '@/routes/archives';
+import { destroy as destroyBranch } from '@/routes/branches';
 import { destroy } from '@/routes/keys';
 import {
     activity,
@@ -87,6 +90,10 @@ type Props = {
     targetLocale: string;
     filters: Filters;
     namespaces: string[];
+    /** The branch shown; "main" is main. */
+    branch: string;
+    /** Branches that hold keys, for the switcher. */
+    branches: { name: string; keys: number }[];
     keys: CursorPage<TranslationKeyRow>;
     canDeleteKeys: boolean;
     canSuggest: boolean;
@@ -119,6 +126,8 @@ export default function ProjectEditor({
     targetLocale: locale,
     filters,
     namespaces,
+    branch,
+    branches,
     keys,
     canDeleteKeys,
     canSuggest,
@@ -139,6 +148,7 @@ export default function ProjectEditor({
     const aiLocales = project.locales.filter(
         (tag) => tag !== project.base_locale && canEdit(tag),
     );
+    const onBranch = branch !== 'main';
     const [openKeyId, setOpenKeyId] = useState<string | null>(null);
     // The open row comes from the latest props, so a save or restore shows in the panel at once.
     const openRow = keys.data.find((row) => row.id === openKeyId) ?? null;
@@ -146,7 +156,10 @@ export default function ProjectEditor({
     const visit = (next: Partial<EditorQuery>, onSuccess?: () => void) =>
         router.get(
             show.url([teamSlug, project.slug], {
-                query: editorQuery({ locale, ...filters }, next),
+                query: editorQuery(
+                    { locale, ...filters, branch: onBranch ? branch : null },
+                    next,
+                ),
             }),
             {},
             {
@@ -393,11 +406,30 @@ export default function ProjectEditor({
         }
     };
 
+    // Discards the branch's keys only; main is never touched.
+    const removeBranch = () => {
+        if (
+            window.confirm(
+                t(
+                    'Delete the branch :branch and all its keys? Main keeps its keys and texts.',
+                    { branch },
+                ),
+            )
+        ) {
+            router.delete(
+                destroyBranch.url([teamSlug, project.slug], {
+                    query: { branch },
+                }),
+            );
+        }
+    };
+
     const newKey = (
         <CreateKeyModal
             teamSlug={teamSlug}
             project={project}
             canSuggest={canSuggest}
+            branch={onBranch ? branch : null}
         >
             <Button>
                 <Plus />
@@ -504,6 +536,61 @@ export default function ProjectEditor({
                         {newKey}
                     </div>
                 </header>
+
+                {(onBranch || branches.length > 0) && (
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                        <label className="flex h-9 items-center gap-2 rounded-md border bg-card pr-1 pl-3 text-sm">
+                            <GitBranch className="size-4 text-muted-foreground" />
+                            <select
+                                value={branch}
+                                onChange={(event) =>
+                                    visit({
+                                        branch:
+                                            event.target.value === 'main'
+                                                ? null
+                                                : event.target.value,
+                                        namespace: null,
+                                    })
+                                }
+                                aria-label={t('Branch')}
+                                className="h-8 bg-transparent pr-1 font-mono text-sm outline-none"
+                            >
+                                <option value="main">main</option>
+                                {branches.map((option) => (
+                                    <option
+                                        key={option.name}
+                                        value={option.name}
+                                    >
+                                        {option.name} ({option.keys})
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        {onBranch && (
+                            <p className="text-sm text-muted-foreground">
+                                {t(
+                                    'Only the keys added on this branch. They reach exports and delivery once merged into main.',
+                                )}
+                            </p>
+                        )}
+                        {onBranch && canDeleteKeys && (
+                            <div className="ml-auto flex gap-2">
+                                <BranchMergeDialog
+                                    teamSlug={teamSlug}
+                                    projectSlug={project.slug}
+                                    branch={branch}
+                                />
+                                <Button
+                                    variant="outline"
+                                    onClick={removeBranch}
+                                >
+                                    <Trash2 />
+                                    {t('Delete branch')}
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                )}
 
                 {targets.length === 0 ? (
                     <div className="mt-8 rounded-xl border bg-card px-5 py-10 text-center text-sm text-muted-foreground">

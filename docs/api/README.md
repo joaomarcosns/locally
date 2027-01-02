@@ -45,12 +45,12 @@ token cannot be used to discover which projects exist.
 
 ### Scopes
 
-| Scope                | Allows                                                                            |
-| -------------------- | --------------------------------------------------------------------------------- |
-| `translations:read`  | Read project info, keys, translations; export.                                    |
-| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.    |
-| `keys:delete`        | Delete and restore keys. Separate so CI tokens cannot remove content by accident. |
-| `audit:read`         | Read the project's audit events.                                                  |
+| Scope                | Allows                                                                                             |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `translations:read`  | Read project info, keys, translations; export.                                                     |
+| `translations:write` | Create and update keys and translations; import. Implies nothing about delete.                     |
+| `keys:delete`        | Delete and restore keys; delete branches. Separate so CI tokens cannot remove content by accident. |
+| `audit:read`         | Read the project's audit events.                                                                   |
 
 Give each token the smallest set it needs. An app fetching strings at runtime needs only `translations:read`.
 
@@ -198,8 +198,68 @@ keep working.
 A branch holds only the keys created on it, apart from main and from other branches: the same `namespace:key` can
 exist on main and on each branch, each with its own versions. A key on another branch is not found (`404`). Keys
 report their `branch` (`main` for main). Branch keys never reach the export, the delivery link, releases, the
-review queue, translation memory or webhooks; merging a branch into main is planned. See
+review queue, translation memory or webhooks until the branch is merged into main. See
 [data model: branches](../architecture/data-model.md#branches).
+
+```
+GET    /projects/{project}/branches                     translations:read
+GET    /projects/{project}/branches/merge?branch=…      translations:read
+POST   /projects/{project}/branches/merge               translations:write
+DELETE /projects/{project}/branches?branch=…            keys:delete
+```
+
+`GET /branches` lists the branches that hold keys: `{"data": [{"name": "feature/login", "keys": 3}]}`.
+
+`GET /branches/merge` previews a merge and saves nothing. Each branch key is compared with main: `created` (main
+has no such key), `updated`, `unchanged` (main already has the same texts), or `conflict`. Per text, the branch
+value is compared with main's current value and with the main version the branch key started from: a text main
+did not change since then is `updated`; one main changed too is a `conflict`. `version` is main's current
+version of that text (`null` when main has none). A branch without keys is `404`.
+
+```json
+{
+    "data": {
+        "branch": "feature/login",
+        "counts": { "created": 0, "updated": 0, "unchanged": 0, "conflict": 1 },
+        "keys": [
+            {
+                "key": "checkout:pay",
+                "change": "conflict",
+                "translations": [
+                    {
+                        "locale": "en",
+                        "change": "conflict",
+                        "branch": "Pay now",
+                        "main": "Pay today",
+                        "version": 2
+                    },
+                    {
+                        "locale": "pt-BR",
+                        "change": "updated",
+                        "branch": "Pagar agora",
+                        "main": "Pagar",
+                        "version": 1
+                    }
+                ]
+            }
+        ]
+    }
+}
+```
+
+`POST /branches/merge` takes `branch`, optional `keys` (the `namespace:key` ids to merge; all when absent) and
+`choices`, one per conflict: `{"key": "checkout:pay", "locale": "en", "choice": "main", "version": 2}`, where
+`choice` is `branch` (replace main's text) or `main` (keep it) and `version` is the one the preview showed. When a
+selected conflict has no choice, or main changed it again since the preview, the response is `409`
+([`merge-conflict`](../guides/errors.md#merge-conflict)) with the current `conflicts`, and nothing is merged.
+Otherwise each key is published on its own: new keys are created on main (the base text approved, the others as
+drafts for review), changed texts are saved version-checked, then the key leaves the branch with a `key.merged`
+event. The response lists `merged` and `conflicts`: keys main changed during the merge, which stay on the branch
+for another preview. Running a merge again after an interruption finishes it.
+
+`DELETE /branches?branch=…` discards the branch's keys and import baselines and returns `{"data": {"deleted": 3}}`;
+main and other branches are untouched, and one `branch.deleted` event lists the discarded keys. Main can be
+neither merged nor deleted: `branch=main` or no `branch` is a `422`.
 
 ### Get one key
 

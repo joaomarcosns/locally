@@ -70,6 +70,26 @@ but missing in Locally, with file and line, and the project keys it found nowher
 when keys are missing (with `--fail-on-unused`, also when some are unused), so it can guard a pull request.
 Keys built at runtime, such as ``t(`errors.${code}`)``, cannot be seen: treat the unused list as candidates.
 
+### Translation branches
+
+```bash
+npx locally-cli push --branch feature/login        # import into the branch, apart from main
+npx locally-cli scan --branch feature/login        # compare the code with the branch's keys
+npx locally-cli branches                           # branches that hold keys, with key counts
+npx locally-cli merge --branch feature/login --dry-run
+npx locally-cli merge --branch feature/login --prefer main
+npx locally-cli delete-branch --branch feature/login --yes
+```
+
+`--branch` makes `push` (the import and the metadata update) and `scan` work on that branch's keys only;
+`--branch main` is the same as leaving it out. `pull` always reads main: branch keys reach the export once merged.
+`merge` (scope `translations:write`) prints the preview: new, updated, unchanged and conflicting keys, and each
+conflict's branch and main text. It exits with `1` without merging when there are conflicts, unless `--prefer
+branch` or `--prefer main` decides them all; `--dry-run` only prints. A text someone changes on main during the
+merge makes it fail or leaves that key on the branch (exit `1`); run `merge` again. `delete-branch` (scope
+`keys:delete`) needs `--yes` and never touches main. See the
+[API: branches](../../docs/api/README.md#branches).
+
 ## Develop
 
 ```bash

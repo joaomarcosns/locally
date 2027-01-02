@@ -23,7 +23,7 @@ class KeyContextController extends Controller
         $team = Team::where('slug', $currentTeam)->firstOrFail();
         $project = $team->projects()->where('slug', $project)->firstOrFail();
         Gate::authorize('view', $project);
-        $key = TranslationKey::where('project_id', $project->id)->where('_id', $key)->firstOrFail();
+        $key = TranslationKey::anyBranch()->where('project_id', $project->id)->where('_id', $key)->firstOrFail();
         $locale = $request->validate(['locale' => ['required', 'string', Rule::in($project->locales)]])['locale'];
         $base = $key->translation($project->base_locale)['value'] ?? null;
 

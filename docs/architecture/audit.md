@@ -87,6 +87,8 @@ as `"[redacted]"` so the event still shows that they changed.
 | `key.comment_added`, `key.comment_removed`                                                                | translation key (the comment text in `changes`)                                        |
 | `translation.updated`, `translation.state_changed`                                                        | translation key with `locale`                                                          |
 | `import.completed`                                                                                        | project (counts in `changes`, one `key.*` or `translation.*` event per key as well)    |
+| `key.merged`                                                                                              | the main key (`branch`, and the locales `merged` or `kept`, in `changes`)              |
+| `branch.deleted`                                                                                          | project with `branch` (the discarded keys in `changes`)                                |
 | `ai_provider.saved`, `ai_provider.removed`                                                                | AI provider (`changes` keep the key's last four characters, never the key)             |
 | `api_token.created`, `api_token.revoked`                                                                  | API token                                                                              |
 | `webhook.created`, `webhook.deleted`                                                                      | webhook (`url` and `events`; never the secret)                                         |

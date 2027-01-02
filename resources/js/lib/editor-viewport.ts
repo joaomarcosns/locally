@@ -7,6 +7,8 @@ export type EditorQuery = {
     search: string | null;
     tag: string | null;
     namespace: string | null;
+    /** A translation branch; null or absent is main. */
+    branch?: string | null;
     after: string | null;
     before: string | null;
 };

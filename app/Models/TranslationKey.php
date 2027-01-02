@@ -23,6 +23,7 @@ use stdClass;
  * @property string $namespace
  * @property string $key
  * @property string|null $branch null on main; a branch's keys stay apart from main (data-model.md#branches)
+ * @property array<string, int>|null $base_versions on a branch key: main's translation versions when it was added, null when main had no such key
  * @property string|null $description
  * @property int|null $max_length legacy limit, used on a platform without its own
  * @property array<string, int>|null $length_limits limit by platform (ios, android, web)
@@ -34,7 +35,7 @@ use stdClass;
  * @property Carbon|null $updated_at
  * @property-read Project $project
  */
-#[Fillable(['project_id', 'branch', 'namespace', 'key', 'description', 'max_length', 'length_limits', 'tags', 'translations', 'version'])]
+#[Fillable(['project_id', 'branch', 'base_versions', 'namespace', 'key', 'description', 'max_length', 'length_limits', 'tags', 'translations', 'version'])]
 class TranslationKey extends Model
 {
     public const DEFAULT_NAMESPACE = 'common';
@@ -76,6 +77,33 @@ class TranslationKey extends Model
         $query = static::withoutGlobalScope('branch');
 
         return $branch === null ? $query->whereNull('branch') : $query->where('branch', $branch);
+    }
+
+    /**
+     * Keys on every branch, main included: for lookups by `_id`, which is unique across branches.
+     *
+     * @return MongoBuilder<self>
+     */
+    public static function anyBranch(): MongoBuilder
+    {
+        return static::withoutGlobalScope('branch');
+    }
+
+    /**
+     * The branches of a project that hold keys, by name, with how many keys each holds.
+     *
+     * @return list<array{name: string, keys: int}>
+     */
+    public static function branchesIn(string $projectId): array
+    {
+        /** @var list<array{_id: mixed, keys: mixed}> $rows */
+        $rows = self::raw(fn ($collection) => $collection->aggregate([
+            ['$match' => ['project_id' => $projectId, 'branch' => ['$type' => 'string']]],
+            ['$group' => ['_id' => '$branch', 'keys' => ['$sum' => 1]]],
+            ['$sort' => ['_id' => 1]],
+        ], ['typeMap' => ['root' => 'array']])->toArray());
+
+        return array_map(fn (array $row) => ['name' => (string) $row['_id'], 'keys' => (int) $row['keys']], $rows);
     }
 
     /** The stored form of a branch name: null for main. */
@@ -162,13 +190,13 @@ class TranslationKey extends Model
     }
 
     /**
-     * Namespaces used on a project's main branch, sorted, for the editor's namespace filter.
+     * Namespaces used on one branch of a project (main by default), sorted, for the editor's namespace filter.
      *
      * @return list<string>
      */
-    public static function namespacesIn(string $projectId): array
+    public static function namespacesIn(string $projectId, ?string $branch = null): array
     {
-        $namespaces = (array) self::raw(fn ($collection) => $collection->distinct('namespace', ['project_id' => $projectId, 'branch' => null]));
+        $namespaces = (array) self::raw(fn ($collection) => $collection->distinct('namespace', ['project_id' => $projectId, 'branch' => self::branchName($branch)]));
         sort($namespaces);
 
         return $namespaces;

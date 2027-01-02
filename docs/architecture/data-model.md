@@ -203,8 +203,8 @@ removes the document instead of setting `deleted_at`; the `key.deleted` audit ev
 continues) and the unique index stays simple. Restored texts start again at version 1.
 
 **Implemented: branch isolation (RF-11).** <a id="branches"></a>A key can live on a translation branch: work that
-is not published yet, such as the keys of a feature branch in the product's repository. Merging a branch into main
-and deleting a branch are **Planned** (phase 17); this part keeps branches apart. **Decided:**
+is not published yet, such as the keys of a feature branch in the product's repository. This part keeps branches
+apart; [merging and deleting](#branch-merge) a branch follows. **Decided:**
 
 - A branch is a name inside one project, stored on the key as `branch` (1 to 100 letters, numbers, `.`, `/`, `-`
   and `_`, starting with a letter or number, so `feature/login` works). Main is no `branch` field at all (or
@@ -231,6 +231,39 @@ and deleting a branch are **Planned** (phase 17); this part keeps branches apart
 - Migration `2027_01_02_000001_scope_keys_by_branch` builds the new unique indexes on `translation_keys` and
   `import_baselines` first, then drops the old ones if they are still there, so it can run again after a failure
   and uniqueness holds at every step. Rolling back fails while a branch shares a key name with main.
+
+**Implemented: switching, merging and deleting branches (RF-11).** <a id="branch-merge"></a>`MergeBranch` and
+`DeleteBranch` (`app/Actions/Translations`) serve both the editor and the API (`docs/api/README.md#branches`),
+and the CLI calls the API, so all three agree. **Decided:**
+
+- A branch key records `base_versions`: main's translation versions (by locale) when `CreateKey` added it, or
+  `null` when main had no such key. It is the merge base.
+- The preview compares each branch text three ways. Main has no key: `created`. Main has no text in that locale:
+  `added`. Same text: `unchanged`. Main's version still equals the base: `updated` (the branch wins). Otherwise
+  main changed it too: `conflict`. Keys without a base (restored on a branch, or added before the base existed) treat
+  every differing text as a conflict. Texts only main has are kept; key metadata on main is kept, and a new
+  key takes the branch key's description, tags and `max_length`.
+- A merge publishes the selected keys (all by default). Every conflict of a selected key needs a choice, `branch`
+  or `main`, carrying the main version the preview showed; a missing or stale choice merges nothing
+  (`UnresolvedMergeConflicts`, API `409 merge-conflict`, editor validation error).
+- Each key is published on its own, not in one transaction for the whole branch: new keys go through `CreateKey`
+  (base text approved, others drafts, so they enter main's review queue) and changed texts through
+  `SaveTranslation` with main's version (target languages first, the base language last, because saving the base
+  outdates approved translations). Then one transaction records `key.merged` on the main key and removes the
+  branch key. A key whose main text changes between the check and the write stays on the branch and is reported.
+  An interrupted merge is finished by running it again: texts already written are `unchanged` the next time, so
+  only the removal is left. Main events of a merge (`key.created`, `translation.updated`, `key.merged`) reach
+  webhooks like any main change.
+- Deleting a branch removes its keys and its import baselines in one transaction with one `branch.deleted` event
+  that lists the discarded keys; main and other branches are never touched. Main can be neither merged nor
+  deleted. Comments, screenshots and history stay with the branch key's id; they do not follow a merged key to main.
+- The editor takes `?branch=` and shows only that branch's keys, with a switcher listing `main` and every branch
+  that holds keys (`TranslationKey::branchesIn`). Saves and new keys on that view go to the branch. Merging and
+  deleting are for people who can change the project, with a preview dialog for merges and a confirmation for
+  deletion. A branch starts with its first key, added through the API or a CLI `push --branch`.
+- The CLI takes `--branch` on `push` (import and metadata) and `scan`; `pull` reads main only and refuses it. New
+  commands: `branches`, `merge --branch <name>` (prints the preview; conflicts need `--prefer branch|main`;
+  `--dry-run` changes nothing) and `delete-branch --branch <name> --yes`.
 
 **Implemented: editor search.** <a id="editor-search"></a>The editor's search box uses one native MongoDB text index
 (`translation_keys_search`, migration `2026_12_27_000002_index_translation_keys_for_search`). **Decided:** a text

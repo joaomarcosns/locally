@@ -10,6 +10,7 @@ use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Projects\ReleaseController;
 use App\Http\Controllers\Projects\WebhookController;
 use App\Http\Controllers\Teams\TeamInvitationController;
+use App\Http\Controllers\Translations\BranchController;
 use App\Http\Controllers\Translations\ImportController;
 use App\Http\Controllers\Translations\KeyCommentController;
 use App\Http\Controllers\Translations\KeyContextController;
@@ -44,6 +45,9 @@ Route::prefix('{current_team}')
         Route::patch('projects/{project}', [ProjectController::class, 'update'])->name('projects.update');
         Route::get('projects/{project}', [TranslationController::class, 'show'])->name('projects.show');
         Route::post('projects/{project}/keys', [TranslationController::class, 'storeKey'])->name('keys.store');
+        Route::get('projects/{project}/branches/merge', [BranchController::class, 'preview'])->name('branches.preview');
+        Route::post('projects/{project}/branches/merge', [BranchController::class, 'merge'])->name('branches.merge');
+        Route::delete('projects/{project}/branches', [BranchController::class, 'destroy'])->name('branches.destroy');
         Route::post('projects/{project}/keys/suggest', [TranslationController::class, 'suggest'])->middleware('throttle:20,1')->name('keys.suggest');
         Route::get('projects/{project}/ai-translate', [TranslationController::class, 'aiEstimate'])->name('ai-translate.estimate');
         Route::post('projects/{project}/ai-translate', [TranslationController::class, 'aiTranslate'])->middleware('throttle:5,1')->name('ai-translate.store');

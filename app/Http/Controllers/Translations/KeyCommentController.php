@@ -87,6 +87,6 @@ class KeyCommentController extends Controller
     {
         $project = Team::where('slug', $teamSlug)->firstOrFail()->projects()->where('slug', $projectSlug)->firstOrFail();
 
-        return [$project, TranslationKey::where('project_id', $project->id)->where('_id', $keyId)->firstOrFail()];
+        return [$project, TranslationKey::anyBranch()->where('project_id', $project->id)->where('_id', $keyId)->firstOrFail()];
     }
 }
