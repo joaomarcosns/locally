@@ -8,7 +8,7 @@ must meet.
 [Browse the public Scalar reference](https://joaomarcosns.github.io/locally/) or
 [download the OpenAPI document](https://joaomarcosns.github.io/locally/openapi.json).
 GitHub Actions publishes both after the checks on `main` pass. The public page uses
-`https://example.invalid/api/v1` as a placeholder. Use your own installation for requests.
+`https://example.invalid/api/v1` as a placeholder. Replace the placeholder host with your own installation before running the Quick start examples. The public reference is read-only.
 
 The interactive reference is generated from the code by [Scramble](https://scramble.dedoc.co): routes in
 `routes/api.php`, validation rules in Form Requests, and response shapes in API Resources. The application serves it at
@@ -25,7 +25,7 @@ translations. It is written to be followed by a person or by an agent without ot
 |                |                                                                                                                                             |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Base URL       | `https://<your-locally-host>/api/v1`                                                                                                        |
-| Format         | JSON in and out, UTF-8. Send `Content-Type: application/json` and `Accept: application/json`.                                               |
+| Format         | UTF-8 JSON by default. Exports use the requested file format. Errors use `application/problem+json`.                                        |
 | Authentication | `Authorization: Bearer <token>` with a project API token.                                                                                   |
 | Versioning     | The major version is in the path. Additive changes (new fields, new endpoints) happen within `v1`; anything that breaks a client gets `v2`. |
 | Identifiers    | Projects by `slug`. Keys by `namespace` and `key`, joined in the path as `namespace:key` and URL-encoded. Locales by BCP 47 tag (`pt-BR`).  |

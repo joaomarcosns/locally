@@ -16,9 +16,17 @@ class StatusResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            /** Name of this Locally installation. @example Locally */
+            /**
+             * Name of this Locally installation.
+             *
+             * @example Locally
+             */
             'name' => $this->resource['name'],
-            /** Major API version served under this base URL. @example v1 */
+            /**
+             * Major API version served under this base URL.
+             *
+             * @example v1
+             */
             'api_version' => $this->resource['api_version'],
         ];
     }

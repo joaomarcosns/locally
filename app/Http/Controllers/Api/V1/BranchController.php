@@ -7,6 +7,8 @@ use App\Actions\Translations\MergeBranch;
 use App\Exceptions\UnresolvedMergeConflicts;
 use App\Http\ProblemDetails;
 use App\Models\TranslationKey;
+use Dedoc\Scramble\Attributes\BodyParameter;
+use Dedoc\Scramble\Attributes\QueryParameter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +36,7 @@ class BranchController extends ApiController
      *
      * Scope: `translations:read`. What merging `branch` into main would do, key by key. Saves nothing.
      */
+    #[QueryParameter('branch', 'Name of the source branch.', required: true, type: 'string', example: 'feature-login')]
     public function preview(Request $request, string $project, MergeBranch $merge): JsonResponse
     {
         $project = $this->project($request);
@@ -58,6 +61,7 @@ class BranchController extends ApiController
      * needs a `choices` entry with the main `version` the preview showed; otherwise the response is `409`
      * (`merge-conflict`) with the current `conflicts` and nothing is merged.
      */
+    #[BodyParameter('branch', 'Name of the source branch.', required: true, type: 'string', example: 'feature-login')]
     public function merge(Request $request, string $project, MergeBranch $merge): JsonResponse
     {
         $data = $request->validate([
@@ -86,6 +90,7 @@ class BranchController extends ApiController
      *
      * Scope: `keys:delete`. Discards the keys and import baselines of `branch`; main is untouched.
      */
+    #[QueryParameter('branch', 'Name of the source branch.', required: true, type: 'string', example: 'feature-login')]
     public function destroy(Request $request, string $project, DeleteBranch $deleteBranch): JsonResponse
     {
         try {
