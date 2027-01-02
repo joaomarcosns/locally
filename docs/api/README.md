@@ -5,8 +5,13 @@ must meet.
 
 ## Reference
 
+[Browse the public Scalar reference](https://joaomarcosns.github.io/locally/) or
+[download the OpenAPI document](https://joaomarcosns.github.io/locally/openapi.json).
+GitHub Actions publishes both after the checks on `main` pass. The public page uses
+`https://example.invalid/api/v1` as a placeholder. Use your own installation for requests.
+
 The interactive reference is generated from the code by [Scramble](https://scramble.dedoc.co): routes in
-`routes/api.php`, validation rules in Form Requests, and response shapes in API Resources. It is served at
+`routes/api.php`, validation rules in Form Requests, and response shapes in API Resources. The application serves it at
 `/docs/api` (OpenAPI JSON at `/docs/api.json`) and only in the `local` environment; elsewhere it needs a
 `viewApiDocs` gate. This document stays the source of intent; when they disagree, fix the code or this
 document, never the generated reference.
