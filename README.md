@@ -229,7 +229,12 @@ The app serves the developer docs at `/docs`: step-by-step guides for
 | Frontend lint and format check           | `npm run check`       |
 | Frontend type check                      | `npm run types:check` |
 | End-to-end tests (after `npm run build`) | `npm run e2e`         |
-| Everything CI runs                       | `composer ci:check`   |
+| Lint, types, app and package tests       | `composer ci:check`   |
+
+GitHub Actions builds the frontend once per workflow run. The checks and Playwright jobs restore
+the same assets, generated Wayfinder files and installed dependencies. Each job creates its own
+application key and starts its own MongoDB instance. A third job audits both lockfiles in parallel
+with the tests.
 
 Business logic lives in Actions (`app/Actions`), and every Action that changes data records an audit
 event. Read [`AGENTS.md`](AGENTS.md), the working agreement for humans and AI agents, before your first
