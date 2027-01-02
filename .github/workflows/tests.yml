@@ -54,11 +54,17 @@ jobs:
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ runner.os }}-
 
+      # Wayfinder reads MongoDB metadata to generate string IDs for passkey routes.
+      - &mongo
+        name: Start MongoDB
+        run: docker compose up -d --wait mongo
+
       - name: Install locked dependencies and build
         run: |
           composer install --no-interaction --prefer-dist
           cp .env.example .env
           php artisan key:generate
+          php artisan migrate --force
           npm ci
           npm run build
 
@@ -100,9 +106,7 @@ jobs:
           tar -xf "$RUNNER_TEMP/app.tar"
           cp .env.example .env
           php artisan key:generate
-      - &mongo
-        name: Start MongoDB
-        run: docker compose up -d --wait mongo
+      - *mongo
 
       # Includes the CLI tests and the check that every interface string has its pt-BR line.
       - name: Run CI Checks
