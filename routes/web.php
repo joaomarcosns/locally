@@ -77,6 +77,8 @@ Route::prefix('{current_team}')
         Route::post('projects/{project}/imports', [ImportController::class, 'store'])->name('imports.store');
         Route::post('projects/{project}/imports/preview', [ImportController::class, 'preview'])->name('imports.preview');
         Route::get('projects/{project}/export/{locale}', [ImportController::class, 'export'])->name('projects.export');
+        Route::post('projects/{project}/archives', [ImportController::class, 'archive'])->middleware('throttle:5,1')->name('archives.store');
+        Route::get('projects/{project}/archives/{archive}', [ImportController::class, 'downloadArchive'])->whereUuid('archive')->middleware('signed')->name('archives.download');
         Route::post('projects/{project}/keys/{key}/translations/{locale}/approve', [ReviewController::class, 'approve'])->name('translations.approve');
         Route::post('projects/{project}/review', [ReviewController::class, 'reviewSelected'])->name('translations.review-selected');
     });

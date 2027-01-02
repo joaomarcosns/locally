@@ -74,6 +74,17 @@ final class TranslationFile
     }
 
     /**
+     * A download's file name: every character that is not a letter, digit, dot, dash or underscore becomes a dash,
+     * so no part (a slug, a locale, a format) can add a directory or break the Content-Disposition header.
+     */
+    public static function fileName(string $name, string $extension): string
+    {
+        $clean = fn (string $part) => trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $part), '.-') ?: 'file';
+
+        return $clean($name).'.'.$clean($extension);
+    }
+
+    /**
      * @param  array<string, string>  $entries  text in $locale by "namespace:key"
      * @param  array<string, string>  $sources  base-locale text by "namespace:key", for XLIFF
      */

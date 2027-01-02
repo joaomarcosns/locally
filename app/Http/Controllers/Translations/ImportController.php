@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Translations\ImportRequest;
 use App\Http\Resources\ImportResource;
 use App\Http\Resources\ProjectResource;
+use App\Jobs\BuildExportArchive;
 use App\Models\Import;
 use App\Models\Project;
 use App\Models\Team;
@@ -19,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -104,15 +106,45 @@ class ImportController extends Controller
         abort_unless(in_array($locale, $project->locales, true), 404);
 
         $format = $request->validate(['format' => ['nullable', Rule::in(array_keys(TranslationFile::FORMATS))]])['format'] ?? 'json';
-        $entries = $export->handle($project, $locale);
-        $sources = in_array($format, TranslationFile::WITH_SOURCES, true) ? $export->handle($project, $project->base_locale) : [];
-        $contents = TranslationFile::render($entries, $format, $locale, $sources, $project->base_locale);
+        $file = $export->file($project, $locale, $format);
 
         return response()->streamDownload(
-            fn () => print ($contents),
-            "{$project->slug}-{$locale}.".TranslationFile::FORMATS[$format],
-            ['Content-Type' => 'text/plain; charset=utf-8', ...ExportTranslations::violationHeaders($export->lengthViolations($project, $entries, $format))],
+            fn () => print ($file['contents']),
+            $file['name'],
+            ['Content-Type' => 'text/plain; charset=utf-8', ...ExportTranslations::violationHeaders($file['violations'])],
         );
+    }
+
+    /**
+     * Queue a ZIP of every language in one format; the requester gets an e-mail with a link when it is ready.
+     */
+    public function archive(Request $request, string $currentTeam, string $project): RedirectResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('view', $project);
+
+        $format = $request->validate(['format' => ['required', Rule::in(array_keys(TranslationFile::FORMATS))]])['format'];
+        BuildExportArchive::dispatch($project->id, $request->user()->id, $format, (string) Str::uuid());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('The archive is being prepared. We will e-mail you a download link.')]);
+
+        return back();
+    }
+
+    /**
+     * The archive behind a signed link. The route checks the signature and its 24-hour expiry, the team middleware
+     * and the policy check the person's access again now, so a link stops working for someone who left the team.
+     */
+    public function downloadArchive(Request $request, string $currentTeam, string $project, string $archive): HttpResponse
+    {
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('view', $project);
+
+        $format = $request->validate(['format' => ['required', Rule::in(array_keys(TranslationFile::FORMATS))]])['format'];
+        $path = ExportTranslations::archivePath($project, $archive);
+        abort_unless(ExportTranslations::archiveDisk()->exists($path), 404);
+
+        return ExportTranslations::archiveDisk()->download($path, TranslationFile::fileName("{$project->slug}-{$format}", 'zip'));
     }
 
     private function project(string $teamSlug, string $slug): Project

@@ -159,6 +159,9 @@ Behaviour:
 - **History.** The side panel lists audit events for the key and offers "restore", which saves the old value
   as a new change.
 - **Keyboard first.** Enter saves and moves down, Tab moves across locales, Esc cancels.
+- **Download all.** A header menu lists the export formats; choosing one queues a ZIP of every language and
+  e-mails a 24-hour link (see [backend: archive of every language](backend.md#archive-of-every-language)).
+  **Implemented.**
 
 **Open question:** real-time presence (showing who else is editing a key). It needs a WebSocket server
 (Laravel Reverb), which adds a process to self-hosted installs. Version conflicts already prevent data loss

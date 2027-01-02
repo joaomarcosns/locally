@@ -22,6 +22,7 @@ use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
+use App\Support\TranslationFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -106,6 +107,8 @@ class TranslationController extends Controller
             'canSuggest' => SuggestTranslations::providerFor($project->team_id) !== null,
             // Languages this person may edit; null means all.
             'editableLocales' => $request->user()->can('update', $project) ? null : $project->localesFor($request->user()->id),
+            // For "download all languages", a ZIP in one of these formats.
+            'formats' => array_keys(TranslationFile::FORMATS),
         ]);
     }
 

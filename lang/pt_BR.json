@@ -729,5 +729,13 @@
     "Nobody changed keys or translations in this period.": "Ninguém alterou chaves ou traduções neste período.",
     ":count changes": ":count alterações",
     "The start date must be on or before the end date.": "A data inicial deve ser igual ou anterior à data final.",
-    "Choose a period of at most :weeks weeks.": "Escolha um período de no máximo :weeks semanas."
+    "Choose a period of at most :weeks weeks.": "Escolha um período de no máximo :weeks semanas.",
+    "Download all": "Baixar tudo",
+    "Every language as a ZIP, by e-mail": "Todos os idiomas em um ZIP, por e-mail",
+    "The archive is being prepared. We will e-mail you a download link.": "O arquivo está sendo preparado. Enviaremos um link de download por e-mail.",
+    "Your :project archive is ready": "O arquivo de :project está pronto",
+    "Every language of :project in :format is ready to download as :file.": "Todos os idiomas de :project em :format estão prontos para download como :file.",
+    ":count texts are longer than their platform limit. They are exported as they are.": ":count textos passam do limite da plataforma. Eles são exportados como estão.",
+    "Download the archive": "Baixar o arquivo",
+    "The link works for 24 hours, and only for members who can still open the project.": "O link funciona por 24 horas e só para membros que ainda podem abrir o projeto."
 }

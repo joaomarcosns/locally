@@ -214,13 +214,38 @@ Authorization runs in two steps:
 | ------------------------------------ | ----------------------------------------------------------------------------------- |
 | `ImportTranslations`                 | A file with thousands of keys. **Implemented**; one transaction per key.            |
 | `DeliverWebhook`                     | An HTTP call to someone else's server. **Implemented**; 5 tries with backoff.       |
+| `BuildExportArchive`                 | Every language in one ZIP. **Implemented**; 3 tries, see below.                     |
 | Review digest mail                   | **Implemented** (`ReviewDigest`, queued), sent by `locally:review-digest` at 08:00. |
 | Team invitation mail                 | Already queued (`App\Notifications\Teams\TeamInvitation` implements `ShouldQueue`). |
 | Password reset and verification mail | Not queued today (Fortify's default notifications). **Planned:** queue them.        |
 
-Exports are not queued: the API serves one locale per request, which is fast enough with the export index.
-**Open question:** a bulk "download all locales as an archive" feature, which would need a job and a place
-to keep the file.
+Single exports are not queued: the web download and the API serve one locale per request, which is fast enough
+with the export index.
+
+### Archive of every language
+
+**Implemented.** "Download all" in the editor (`POST /{team}/projects/{project}/archives` with a `format`, for
+anyone who can view the project) queues `BuildExportArchive`. The job builds one ZIP with an entry per project
+language, each exactly what the single download returns (`ExportTranslations::file`: same export states, fallback
+languages, sources and length report), named `{project}-{locale}.{ext}` through `TranslationFile::fileName`,
+which turns anything but letters, digits, `.`, `-` and `_` into a dash. Building an archive records no audit
+event: it changes no data, like the single download.
+
+**Decided** (RF-04), where the open question was:
+
+- **Storage.** A private disk, `filesystems.archives` (`ARCHIVES_DISK`, default `local`), at
+  `archives/{project_id}/{uuid}.zip`. The queue worker and the app must both reach it, so a deployment with
+  separate machines points it at a shared disk or a private bucket.
+- **Only complete archives.** The ZIP is written to a temporary file and stored only after every language is in
+  it. A failure on any language stores nothing and sends nothing; each of the 3 tries rebuilds the whole archive
+  under the same id, and after the last one `failed()` deletes anything stored.
+- **Link.** The requester gets an e-mail (`ExportArchiveReady`) with a temporary signed link to
+  `GET /{team}/projects/{project}/archives/{uuid}?format=…`, valid for 24 hours. The `signed` middleware rejects
+  an expired or altered link; the team middleware and `ProjectPolicy::view` check the person again on download, so
+  the link stops working for someone who left the team, and it never works for someone outside it. The job also
+  builds nothing when the requester lost access while it waited. The e-mail reports how many texts exceed their
+  platform's length limit; they are exported as they are.
+- **Cleanup.** `locally:prune-archives`, scheduled hourly, deletes archives older than 24 hours.
 
 Jobs call Actions and pass `Actor::system()` or the user who started them. Failed jobs land in
 `failed_jobs` and can be retried with `php artisan queue:retry`.

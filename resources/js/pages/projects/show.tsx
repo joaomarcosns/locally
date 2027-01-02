@@ -4,6 +4,7 @@ import {
     BookA,
     ChartLine,
     CheckCheck,
+    FileArchive,
     History,
     KeyRound,
     Plus,
@@ -20,6 +21,14 @@ import KeyHistorySheet from '@/components/key-history-sheet';
 import TranslationCell from '@/components/translation-cell';
 import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { useTranslations } from '@/hooks/use-translations';
 import {
@@ -32,6 +41,7 @@ import type { EditorQuery } from '@/lib/editor-viewport';
 import { LENGTH_PLATFORM_NAMES } from '@/lib/length-platforms';
 import { localeName } from '@/lib/locales';
 import { cn } from '@/lib/utils';
+import { store as storeArchive } from '@/routes/archives';
 import { destroy } from '@/routes/keys';
 import {
     activity,
@@ -78,6 +88,7 @@ type Props = {
     canDeleteKeys: boolean;
     canSuggest: boolean;
     editableLocales: string[] | null;
+    formats: string[];
 };
 
 const STATES = [
@@ -107,6 +118,7 @@ export default function ProjectEditor({
     canDeleteKeys,
     canSuggest,
     editableLocales,
+    formats,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -435,6 +447,37 @@ export default function ProjectEditor({
                                 {t('Import and export')}
                             </Link>
                         </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline">
+                                    <FileArchive />
+                                    {t('Download all')}
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>
+                                    {t('Every language as a ZIP, by e-mail')}
+                                </DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {formats.map((format) => (
+                                    <DropdownMenuItem
+                                        key={format}
+                                        onSelect={() =>
+                                            router.post(
+                                                storeArchive.url([
+                                                    teamSlug,
+                                                    project.slug,
+                                                ]),
+                                                { format },
+                                                { preserveScroll: true },
+                                            )
+                                        }
+                                    >
+                                        {format}
+                                    </DropdownMenuItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         <Button variant="outline" asChild>
                             <Link href={settings([teamSlug, project.slug])}>
                                 <Settings />
