@@ -46,6 +46,16 @@ return [
         ],
     ],
 
+    // Live key presence in the editor (Laravel Reverb, Pusher protocol). Without a key and secret it is off.
+    // The browser connects to host:port, so these are the public address of the Reverb server.
+    'reverb' => [
+        'key' => env('REVERB_APP_KEY'),
+        'secret' => env('REVERB_APP_SECRET'),
+        'host' => env('REVERB_HOST', 'localhost'),
+        'port' => env('REVERB_PORT', 8080),
+        'scheme' => env('REVERB_SCHEME', 'http'),
+    ],
+
     'api' => [
         // Requests per minute for each API token.
         'rate_limit' => env('API_RATE_LIMIT', 600),

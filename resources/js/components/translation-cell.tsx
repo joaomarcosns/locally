@@ -21,6 +21,8 @@ type Props = {
     onEditingChange?: (editing: boolean) => void;
     /** Tab in the open editor: saves a changed draft, then moves on. Without it Tab leaves the cell as usual. */
     onTabNext?: () => void;
+    /** Names of other people who have this key open; the open editor warns before saving. */
+    othersEditing?: string[];
 };
 
 /**
@@ -39,6 +41,7 @@ export default function TranslationCell({
     baseText = null,
     onEditingChange,
     onTabNext,
+    othersEditing = [],
 }: Props) {
     const t = useTranslations();
     const [editing, setEditing] = useState(false);
@@ -181,6 +184,14 @@ export default function TranslationCell({
                         setDraft(draft.slice(0, at) + text + draft.slice(end));
                     }}
                 />
+            )}
+            {othersEditing.length > 0 && !error && (
+                <p role="status" className="text-xs text-review">
+                    {t(
+                        'Also editing this key: :names. If they save first, you will choose which text to keep.',
+                        { names: othersEditing.join(', ') },
+                    )}
+                </p>
             )}
             {error ? (
                 <div className="grid gap-1 text-xs">

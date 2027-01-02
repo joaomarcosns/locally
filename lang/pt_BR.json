@@ -737,5 +737,7 @@
     "Every language of :project in :format is ready to download as :file.": "Todos os idiomas de :project em :format estão prontos para download como :file.",
     ":count texts are longer than their platform limit. They are exported as they are.": ":count textos passam do limite da plataforma. Eles são exportados como estão.",
     "Download the archive": "Baixar o arquivo",
-    "The link works for 24 hours, and only for members who can still open the project.": "O link funciona por 24 horas e só para membros que ainda podem abrir o projeto."
+    "The link works for 24 hours, and only for members who can still open the project.": "O link funciona por 24 horas e só para membros que ainda podem abrir o projeto.",
+    ":name is editing this key": ":name está editando esta chave",
+    "Also editing this key: :names. If they save first, you will choose which text to keep.": "Também editando esta chave: :names. Se salvarem primeiro, você escolherá qual texto manter."
 }

@@ -22,6 +22,7 @@ use App\Models\AuditEvent;
 use App\Models\Project;
 use App\Models\Team;
 use App\Models\TranslationKey;
+use App\Support\KeyPresence;
 use App\Support\TranslationFile;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
@@ -109,6 +110,8 @@ class TranslationController extends Controller
             'editableLocales' => $request->user()->can('update', $project) ? null : $project->localesFor($request->user()->id),
             // For "download all languages", a ZIP in one of these formats.
             'formats' => array_keys(TranslationFile::FORMATS),
+            // Reverb connection for live key presence; null when presence is off.
+            'presence' => KeyPresence::config(),
         ]);
     }
 
@@ -240,6 +243,22 @@ class TranslationController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * Signs a subscription to one key's presence channel for the Reverb connection `socket_id`.
+     * Only members who can see the project get one; 404 when presence is off.
+     */
+    public function presence(Request $request, string $currentTeam, string $project, string $key): JsonResponse
+    {
+        abort_if(KeyPresence::config() === null, 404);
+        $project = $this->project($currentTeam, $project);
+        Gate::authorize('view', $project);
+        $translationKey = $this->key($project, $key);
+
+        $socketId = $request->validate(['socket_id' => ['required', 'string', 'regex:/^\d+\.\d+\z/']])['socket_id'];
+
+        return response()->json(KeyPresence::authorize($translationKey, $request->user(), $socketId));
     }
 
     public function updateKey(Request $request, string $currentTeam, string $project, string $key, UpdateKey $updateKey): RedirectResponse

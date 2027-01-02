@@ -163,9 +163,60 @@ Behaviour:
   e-mails a 24-hour link (see [backend: archive of every language](backend.md#archive-of-every-language)).
   **Implemented.**
 
-**Open question:** real-time presence (showing who else is editing a key). It needs a WebSocket server
-(Laravel Reverb), which adds a process to self-hosted installs. Version conflicts already prevent data loss
-without it.
+- **Live key presence.** While you edit a key, the people who also have it open show as initials on its row,
+  and the open editor warns "Also editing this key: …" before you save. **Implemented**; see
+  [Live key presence](#live-key-presence).
+
+### Live key presence
+
+**Implemented.** Decision (RF-07): Laravel Reverb with authorized presence channels, and a disabled mode for
+installs without a Reverb server. Presence is advisory: version-checked saves stay the source of truth for
+conflicts, and a save never waits for presence.
+
+- **Channels.** One presence channel per key, `presence-project.{project id}.key.{key id}`. The browser speaks
+  the Pusher protocol to Reverb over a plain `WebSocket` (`PresenceClient` in `resources/js/lib/presence.ts`,
+  `useKeyPresence` in `resources/js/hooks/use-key-presence.ts`), one connection per tab.
+- **Authorization.** Reverb only accepts a presence subscription signed with the app secret. The editor asks for
+  the signature at `POST …/keys/{key}/presence` (`TranslationController::presence`, route `keys.presence`, 60 a
+  minute) with its `socket_id`. The route checks team membership and `view` on the project, and that the key
+  belongs to the project. It chooses the channel itself, so the browser cannot ask for another key's channel. The
+  signed member is the person's ID and name (`App\Support\KeyPresence`).
+- **What counts as open.** A key is open while one of its cells has the inline editor open. Opening another key
+  leaves the old channel and joins the new one. A hidden tab (`visibilitychange`) leaves its channels and joins
+  again when it is shown.
+- **Several tabs.** Members are keyed by user ID, so a person with two tabs shows once, and never to themselves.
+- **Reconnect and expiry.** When the connection drops, everyone shown disappears at once. The client reconnects
+  with backoff (1 s, doubling, at most 30 s) and joins again with the new socket ID. After Reverb's
+  `activity_timeout` without a message the client pings; with no answer within 30 s it treats the connection as
+  expired and reconnects. Reverb removes a member whose connection is gone, and the others get `member_removed`,
+  so stale presence disappears.
+- **Outages.** A refused signature, a Reverb server that is down, or a socket error only means no avatars. Saving
+  goes through the usual HTTP request, and a concurrent save still returns the version conflict.
+
+**Disabled mode.** Without `REVERB_APP_KEY` and `REVERB_APP_SECRET` (the default in `.env.example`), the editor
+gets `presence: null`, opens no connection, and `keys.presence` answers 404. Everything else works as before.
+
+**Local startup.** Reverb is not a dependency yet, so add it once, then run it next to `composer run dev`:
+
+```bash
+composer require laravel/reverb
+php artisan reverb:start --port=8080
+```
+
+Set the same values for the app and for Reverb in `.env`. Locally, any key and secret will do:
+
+```dotenv
+REVERB_APP_ID=locally
+REVERB_APP_KEY=local-key
+REVERB_APP_SECRET=local-secret
+REVERB_HOST=localhost
+REVERB_PORT=8080
+REVERB_SCHEME=http
+```
+
+`REVERB_HOST`, `REVERB_PORT` and `REVERB_SCHEME` are the address the browser connects to (`services.reverb` in
+`config/services.php`). Behind TLS, use `https` and the public host. To check it, open the same key in two
+browsers signed in as two team members: each shows the other's initials on the row.
 
 ### Large projects
 

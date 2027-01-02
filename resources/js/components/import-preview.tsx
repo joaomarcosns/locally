@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslations } from '@/hooks/use-translations';
+import { xsrfToken } from '@/lib/utils';
 import { preview as previewRoute } from '@/routes/imports';
 
 type Change = 'created' | 'updated' | 'skipped' | 'rejected' | 'conflict';
@@ -29,12 +30,6 @@ const LABELS: Record<Change, string> = {
     rejected: 'Rejected',
     conflict: 'Conflicts',
 };
-
-function xsrfToken(): string {
-    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
-
-    return match ? decodeURIComponent(match[1]) : '';
-}
 
 /**
  * "Preview changes" for the import form: sends the same fields to the preview endpoint, which saves nothing,

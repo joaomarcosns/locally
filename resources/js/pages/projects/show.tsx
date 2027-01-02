@@ -18,6 +18,7 @@ import type { KeyboardEvent } from 'react';
 import AiTranslateDialog from '@/components/ai-translate-dialog';
 import CreateKeyModal from '@/components/create-key-modal';
 import KeyHistorySheet from '@/components/key-history-sheet';
+import PresenceAvatars from '@/components/presence-avatars';
 import TranslationCell from '@/components/translation-cell';
 import TranslationStateBadge from '@/components/translation-state-badge';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { useKeyPresence } from '@/hooks/use-key-presence';
 import { useTranslations } from '@/hooks/use-translations';
 import {
     editorQuery,
@@ -40,6 +42,7 @@ import {
 import type { EditorQuery } from '@/lib/editor-viewport';
 import { LENGTH_PLATFORM_NAMES } from '@/lib/length-platforms';
 import { localeName } from '@/lib/locales';
+import type { PresenceConfig } from '@/lib/presence';
 import { cn } from '@/lib/utils';
 import { store as storeArchive } from '@/routes/archives';
 import { destroy } from '@/routes/keys';
@@ -89,6 +92,8 @@ type Props = {
     canSuggest: boolean;
     editableLocales: string[] | null;
     formats: string[];
+    /** Reverb connection for live key presence; null when presence is off. */
+    presence: PresenceConfig | null;
 };
 
 const STATES = [
@@ -119,6 +124,7 @@ export default function ProjectEditor({
     canSuggest,
     editableLocales,
     formats,
+    presence,
 }: Props) {
     const t = useTranslations();
     const page = usePage();
@@ -248,6 +254,17 @@ export default function ProjectEditor({
         6,
         pinned,
     );
+
+    // Who else has the keys open that this person is editing. Presence is advisory: saves never wait for it.
+    const othersOn = useKeyPresence(
+        presence,
+        teamSlug,
+        project.slug,
+        page.props.auth.user.id,
+        Object.keys(editingRows),
+    );
+    const othersNames = (rowId: string) =>
+        (othersOn[rowId] ?? []).map((member) => member.name);
 
     const setEditing = (rowId: string, editing: boolean) =>
         setEditingRows((current) => {
@@ -768,6 +785,15 @@ export default function ProjectEditor({
                                                                 )}
                                                             </p>
                                                         )}
+                                                        {othersOn[row.id] && (
+                                                            <PresenceAvatars
+                                                                members={
+                                                                    othersOn[
+                                                                        row.id
+                                                                    ]
+                                                                }
+                                                            />
+                                                        )}
                                                         {row.description && (
                                                             <p className="mt-1 text-xs text-muted-foreground">
                                                                 {
@@ -799,6 +825,9 @@ export default function ProjectEditor({
                                                     >
                                                         <TranslationCell
                                                             key={`${row.id}-${project.base_locale}`}
+                                                            othersEditing={othersNames(
+                                                                row.id,
+                                                            )}
                                                             onEditingChange={(
                                                                 editing,
                                                             ) =>
@@ -834,6 +863,9 @@ export default function ProjectEditor({
                                                     >
                                                         <TranslationCell
                                                             key={`${row.id}-${locale}`}
+                                                            othersEditing={othersNames(
+                                                                row.id,
+                                                            )}
                                                             onEditingChange={(
                                                                 editing,
                                                             ) =>
